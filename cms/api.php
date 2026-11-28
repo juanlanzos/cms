@@ -8,10 +8,16 @@ require __DIR__ . '/lib.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+/** Responde. Si algo cambio, antes hace el commit en GitHub (si esta configurado). */
 function out(bool $ok, $data = null, int $code = 200): void
 {
+    $git = null;
+    if ($ok) {
+        $u = cms_user();
+        $git = cms_git_flush($u ? (string) $u['username'] : '?', (string) ($GLOBALS['cms_what'] ?? 'cambios'));
+    }
     http_response_code($code);
-    echo json_encode($ok ? ['ok' => true, 'data' => $data] : ['ok' => false, 'error' => $data],
+    echo json_encode($ok ? ['ok' => true, 'data' => $data, 'git' => $git] : ['ok' => false, 'error' => $data],
         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -28,9 +34,61 @@ if (!hash_equals(cms_csrf(), (string) ($in['csrf'] ?? ''))) out(false, 'La sesi�
 $action  = (string) ($in['action'] ?? '');
 $page    = (string) ($in['page'] ?? '');
 $isSuper = $user['role'] === 'super';
+$who     = (string) $user['username'];
 
 function solo_super(bool $isSuper): void { if (!$isSuper) out(false, 'Solo el admin principal puede hacer esto', 403); }
-function pagina_ok(string $page): void { if (!cms_page_ok($page)) out(false, 'Página desconocida', 404); }
+function pagina_ok(string $page): void
+{
+    global $isSuper;
+    if (!cms_page_ok($page) || (!$isSuper && !cms_page_open($page))) out(false, 'Página desconocida', 404);
+}
+function titulo(string $page): string { return (string) (cms_pages()[$page]['title'] ?? $page); }
+
+/** Lo que el panel ve de las paginas: el admin de contenidos solo las habilitadas. */
+function paginas_para(bool $isSuper): array
+{
+    $p = cms_pages();
+    if (!$isSuper) $p = array_filter($p, fn($x) => empty($x['locked']));
+    foreach ($p as $k => $x) $p[$k]['url'] = cms_page_url($k);
+    return $p;
+}
+
+function globales_para_panel(): array
+{
+    $o = [];
+    foreach (cms_globals() as $id => $g) $o[$id] = ['label' => $g['label'] ?? $id, 'sig' => $g['sig'] ?? ''];
+    return $o;
+}
+
+/** Limpia la configuracion que manda el admin principal. */
+function limpiar_schema(array $raw, array $existen): array
+{
+    $limpio = [];
+    foreach ($raw as $k => $s) {
+        $k = (string) $k;
+        if (!isset($existen[$k]) || !preg_match(CMS_SCHEMA_KEY_RE, $k) || !is_array($s)) continue; /* sin "@": se configura el molde */
+        $type = (string) ($s['type'] ?? '');
+        $ok   = cms_props_for($type);
+        if (!$ok) continue;
+        $props = array_values(array_intersect($ok, (array) ($s['props'] ?? [])));
+        if (!$props) continue;
+        $limpio[$k] = [
+            'label' => mb_substr(trim((string) ($s['label'] ?? '')), 0, 80),
+            'type'  => $type,
+            'props' => $props,
+            'tag'   => preg_replace('/[^a-z0-9]/', '', strtolower((string) ($s['tag'] ?? ''))),
+        ];
+    }
+    return $limpio;
+}
+
+/** Datos de una pagina para el panel: lo propio mas sus partes comunes. */
+function datos_pagina(string $page): array
+{
+    $ids = cms_page_globals($page);
+    $sc  = cms_schema_all($page, $ids);
+    return ['schema' => $sc, 'content' => cms_content_all($page, $ids), 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids];
+}
 
 switch ($action) {
 
@@ -42,59 +100,146 @@ switch ($action) {
         }
         out(true, [
             'user'    => $user,
-            'pages'   => cms_pages(),
+            'pages'   => paginas_para($isSuper),
+            'globals' => globales_para_panel(),
             'catalog' => cms_catalog(),
             'types'   => $types,
             'site'    => cms_site_url(),
             'name'    => cms_config()['site_name'],
+            'git'     => cms_git_conf() ? ['repo' => cms_git_conf()['repo'], 'branch' => cms_git_conf()['branch']] : null,
             'version' => cms_read_json(cms_data() . '/version.json', ['sha' => '', 'date' => '', 'message' => '']),
         ]);
 
     case 'scan':
         solo_super($isSuper);
-        out(true, ['report' => cms_scan(), 'pages' => cms_pages()]);
+        $GLOBALS['cms_what'] = 'escanear sitio';
+        out(true, ['report' => cms_scan(), 'pages' => paginas_para($isSuper)]);
 
     case 'page':
         pagina_ok($page);
-        $sc = cms_schema($page);
-        out(true, ['schema' => $sc, 'content' => cms_content($page), 'lists' => cms_list_defaults($page, $sc)]);
+        out(true, datos_pagina($page));
 
-    /* el admin principal define que se edita */
+    /* el admin principal define que se edita (de la pagina y de sus partes comunes) */
     case 'save_schema':
         solo_super($isSuper);
         pagina_ok($page);
-        $limpio = [];
-        /* solo partes que existen de verdad en la pagina */
-        $existen = [];
+        $GLOBALS['cms_what'] = 'qué se edita en ' . titulo($page);
         $dom = cms_load($page);
-        if ($dom) cms_walk($dom['body'], '', function ($el, $k) use (&$existen) { $existen[$k] = 1; });
-        foreach ((array) ($in['schema'] ?? []) as $k => $s) {
-            if (!isset($existen[(string) $k])) continue;
-            if (!preg_match('/^\d+(\.\d+)*$/', (string) $k) || !is_array($s)) continue; /* sin "@": se configura el molde */
-            $type = (string) ($s['type'] ?? '');
-            $ok   = cms_props_for($type);
-            if (!$ok) continue;
-            $props = array_values(array_intersect($ok, (array) ($s['props'] ?? [])));
-            if (!$props) continue;
-            $limpio[(string) $k] = [
-                'label' => mb_substr(trim((string) ($s['label'] ?? '')), 0, 80),
-                'type'  => $type,
-                'props' => $props,
-                'tag'   => preg_replace('/[^a-z0-9]/', '', strtolower((string) ($s['tag'] ?? ''))),
-            ];
+        $existen = $dom ? array_fill_keys(array_map('strval', array_keys(cms_keymap($dom))), 1) : [];
+        $limpio = limpiar_schema((array) ($in['schema'] ?? []), $existen);
+        [$propio, $porG] = cms_split($limpio);
+        cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $propio);
+        $ids = cms_page_globals($page);
+        $gl = cms_globals();
+        $cambiaron = [];
+        foreach ($ids as $id) {
+            $nuevo = $porG[$id] ?? [];
+            if (($gl[$id]['schema'] ?? []) != $nuevo) { $gl[$id]['schema'] = $nuevo; $cambiaron[] = $id; }
         }
-        cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $limpio);
-        cms_publish($page, $user['username']);
-        out(true, ['schema' => $limpio, 'lists' => cms_list_defaults($page, $limpio)]);
+        if ($cambiaron) cms_save_globals($gl);
+        cms_publish($page, $who);
+        $otras = $cambiaron ? cms_publish_with($cambiaron, $who, $page) : 0;
+        out(true, ['schema' => $limpio, 'lists' => cms_list_defaults($page, $limpio), 'others' => $otras]);
 
     /* el admin de contenidos (o el principal) guarda valores */
     case 'save_content':
         pagina_ok($page);
-        [$limpio, $err] = cms_clean_content((array) ($in['content'] ?? []), cms_schema($page));
+        $GLOBALS['cms_what'] = 'contenido de ' . titulo($page);
+        $ids = cms_page_globals($page);
+        [$limpio, $err] = cms_clean_content((array) ($in['content'] ?? []), cms_schema_all($page, $ids));
         if ($err !== '') out(false, $err, 422);
-        cms_write_json(cms_data('content') . '/' . cms_fname($page) . '.json', $limpio);
-        cms_publish($page, $user['username']);
-        out(true, ['content' => $limpio]);
+        [$propio, $porG] = cms_split($limpio);
+        cms_write_json(cms_data('content') . '/' . cms_fname($page) . '.json', $propio);
+        $gl = cms_globals();
+        $cambiaron = [];
+        foreach ($ids as $id) {
+            $nuevo = $porG[$id] ?? [];
+            if (($gl[$id]['content'] ?? []) != $nuevo) { $gl[$id]['content'] = $nuevo; $cambiaron[] = $id; }
+        }
+        if ($cambiaron) cms_save_globals($gl);
+        cms_publish($page, $who);
+        $otras = $cambiaron ? cms_publish_with($cambiaron, $who, $page) : 0;
+        out(true, ['content' => $limpio, 'others' => $otras]);
+
+    /* partes comunes (menu, pie): solo el admin principal las define */
+    case 'make_global':
+        solo_super($isSuper);
+        pagina_ok($page);
+        $GLOBALS['cms_what'] = 'nueva parte común';
+        try { $id = cms_make_global($page, (string) ($in['k'] ?? ''), (string) ($in['label'] ?? '')); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        cms_publish($page, $who);
+        out(true, ['id' => $id, 'globals' => globales_para_panel()] + datos_pagina($page));
+
+    case 'suggest_globals':
+        solo_super($isSuper);
+        pagina_ok($page);
+        @set_time_limit(120);
+        out(true, cms_suggest_globals($page));
+
+    case 'remove_global':
+        solo_super($isSuper);
+        $id = (string) ($in['id'] ?? '');
+        $gl = cms_globals();
+        if (!isset($gl[$id])) out(false, 'No existe esa parte común', 404);
+        $GLOBALS['cms_what'] = 'quitar parte común ' . ($gl[$id]['label'] ?? $id);
+        $donde = array_keys(array_filter(cms_pages(), fn($x, $p) => in_array($id, cms_page_globals((string) $p), true), ARRAY_FILTER_USE_BOTH));
+        unset($gl[$id]);
+        cms_save_globals($gl);
+        foreach ($donde as $p) cms_publish((string) $p, $who);
+        out(true, ['globals' => globales_para_panel()]);
+
+    /* paginas nuevas: copia de otra */
+    case 'create_page':
+        pagina_ok((string) ($in['from'] ?? ''));
+        $GLOBALS['cms_what'] = 'nueva página ' . mb_substr((string) ($in['title'] ?? ''), 0, 60);
+        try { $nueva = cms_create_page((string) $in['from'], (string) ($in['title'] ?? ''), (string) ($in['slug'] ?? ''), $who); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['page' => $nueva, 'pages' => paginas_para($isSuper)]);
+
+    case 'delete_page':
+        pagina_ok($page);
+        $GLOBALS['cms_what'] = 'borrar página ' . titulo($page);
+        try { cms_delete_page($page); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['pages' => paginas_para($isSuper)]);
+
+    /* configuracion central (solo admin principal) */
+    case 'overview':
+        solo_super($isSuper);
+        $o = [];
+        foreach (cms_pages() as $p => $x) {
+            $o[$p] = ['title' => $x['title'] ?? $p, 'url' => cms_page_url((string) $p), 'locked' => !empty($x['locked']),
+                      'created' => !empty($x['created']), 'parts' => count(cms_schema((string) $p)), 'globals' => cms_page_globals((string) $p)];
+        }
+        $gs = [];
+        foreach (cms_globals() as $id => $g) $gs[$id] = ['label' => $g['label'] ?? $id, 'sig' => $g['sig'] ?? '', 'parts' => count((array) ($g['schema'] ?? []))];
+        out(true, ['pages' => $o, 'globals' => $gs]);
+
+    case 'set_locked':
+        solo_super($isSuper);
+        $GLOBALS['cms_what'] = 'páginas que se pueden editar';
+        cms_set_locked(array_map('boolval', (array) ($in['locked'] ?? [])));
+        out(true);
+
+    case 'enable_all':
+        solo_super($isSuper);
+        $lista = array_values(array_filter(array_map('strval', (array) ($in['pages'] ?? [])), 'cms_page_ok'));
+        $types = array_map('strval', (array) ($in['types'] ?? []));
+        $donde = in_array($in['where'] ?? '', ['pagina', 'comunes', 'todo'], true) ? (string) $in['where'] : 'pagina';
+        $GLOBALS['cms_what'] = 'habilitar todo en ' . count($lista) . ' páginas';
+        @set_time_limit(180);
+        $n = 0;
+        foreach ($lista as $p) $n += cms_enable_all($p, $types, $donde);
+        foreach (array_keys(cms_pages()) as $p) cms_publish((string) $p, $who); /* el menu/pie pudo cambiar en todas */
+        out(true, ['added' => $n]);
+
+    case 'disable_all':
+        solo_super($isSuper);
+        $lista = array_values(array_filter(array_map('strval', (array) ($in['pages'] ?? [])), 'cms_page_ok'));
+        $GLOBALS['cms_what'] = 'deshabilitar todo en ' . count($lista) . ' páginas';
+        foreach ($lista as $p) { cms_disable_all($p); cms_publish($p, $who); }
+        out(true);
 
     case 'upload':
         $f = $_FILES['file'] ?? null;
@@ -108,6 +253,8 @@ switch ($action) {
         $dir  = __DIR__ . '/uploads';
         if (!is_dir($dir)) mkdir($dir, 0755, true);
         if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) out(false, 'No se pudo guardar', 500);
+        $GLOBALS['cms_what'] = 'foto ' . $name;
+        cms_touch_abs($dir . '/' . $name);
         out(true, ['url' => cms_site_url() . 'cms/uploads/' . $name]);
 
     case 'users':

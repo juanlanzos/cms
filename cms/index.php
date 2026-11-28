@@ -54,7 +54,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="stylesheet" href="assets/admin.css?v=4">
+<link rel="stylesheet" href="assets/admin.css?v=5">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -93,24 +93,25 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
   <div id="app" data-csrf="<?= $e($csrf) ?>">
     <header class="top">
       <span class="brand"><?= $e(cms_config()['site_name']) ?></span>
-      <select id="pageSel" aria-label="Página"></select>
+      <label class="pagepicker" title="Elegí qué página editar">📄 <select id="pageSel" aria-label="Página"></select></label>
+      <button class="btn" id="btnNew" title="Crear una página nueva copiando otra">＋ Nueva página</button>
       <?php if ($user['role'] === 'super'): ?>
-        <button class="btn" id="btnScan" title="Busca todos los .html del sitio">Escanear sitio</button>
         <div class="seg" id="modeSeg" title="Qué estás haciendo">
-          <button data-mode="super" class="on">Definir qué se edita</button>
-          <button data-mode="editor">Editar contenido</button>
+          <button data-mode="super" class="on" title="Elegís qué partes puede cambiar el cliente">🛠 Qué se puede editar</button>
+          <button data-mode="editor" title="Cambiás textos, fotos y links como lo haría el cliente">✏️ Editar contenido</button>
         </div>
-        <button class="btn" id="btnUsers">Usuarios</button>
-        <button class="btn" id="btnUpdate" title="Baja la última versión del CMS desde GitHub. No toca contenidos, usuarios ni fotos">⟳ Actualizar</button>
       <?php endif; ?>
-      <div class="seg" id="devSeg" title="Cómo se ve">
-        <button data-dev="d" class="on">🖥 Compu</button>
-        <button data-dev="m">📱 Celular</button>
-      </div>
-      <button class="btn" id="btnClean" title="Muestra la página como la ve un visitante, sin los recuadros de edición">👁 Ocultar marcas</button>
       <span class="spacer"></span>
-      <a class="btn" id="btnView" target="_blank" rel="noopener">Ver sitio ↗</a>
-      <span class="who"><?= $e($user['username']) ?> · <?= $e(CMS_ROLES[$user['role']]) ?></span>
+      <div class="seg" id="devSeg" title="Cómo se ve">
+        <button data-dev="d" class="on" title="Ver como en una computadora">🖥</button>
+        <button data-dev="m" title="Ver como en un celular">📱</button>
+      </div>
+      <button class="btn" id="btnClean" title="Muestra la página como la ve un visitante, sin los recuadros de edición">👁 Vista limpia</button>
+      <a class="btn" id="btnView" target="_blank" rel="noopener" title="Abre la página publicada en otra pestaña">Ver publicada ↗</a>
+      <?php if ($user['role'] === 'super'): ?>
+        <button class="btn" id="btnSettings" title="Páginas, qué se edita, menú y pie, usuarios y mantenimiento">⚙ Configuración</button>
+      <?php endif; ?>
+      <span class="who" title="<?= $e(CMS_ROLES[$user['role']]) ?>"><?= $e($user['username']) ?></span>
       <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><button class="btn" name="action" value="logout">Salir</button></form>
     </header>
     <main class="work">
@@ -119,7 +120,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </main>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=4"></script>
+  <script src="assets/admin.js?v=5"></script>
 <?php endif; ?>
 </body>
 </html>

@@ -24,7 +24,10 @@
     device: 'd',        /* d = compu, m = celular */
     reselect: null,     /* que volver a elegir cuando recarga la vista previa */
     dirty: false,
-    view: 'main'        /* main | users */
+    view: 'main',       /* main | users | newpage | settings */
+    globals: {},        /* partes comunes del sitio: id -> {label, sig} */
+    pageGlobals: [],    /* las que aparecen en esta pagina */
+    git: null           /* repo donde se hace el commit automatico, si esta configurado */
   };
 
   var TYPE_NAMES = { texto: 'Texto', enlace: 'Botón / link', imagen: 'Imagen', bloque: 'Bloque / sección' };
@@ -35,7 +38,35 @@
     var body = Object.assign({ action: action, csrf: CSRF, page: S.page }, data || {});
     return fetch('api.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
-      .then(function (r) { if (!r.ok) throw new Error(r.error || 'Error'); return r.data; });
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'Error');
+        S.lastGit = r.git || null;
+        /* si GitHub no esta configurado no se molesta en cada guardado: se avisa en Configuracion */
+        if (r.git && !r.git.ok && S.git) setTimeout(function () { toast(r.git.msg, true); }, 2700);
+        return r.data;
+      });
+  }
+
+  /** "Publicado ✔" + lo que paso en GitHub y en otras paginas. */
+  function done(msg, others) {
+    var extra = [];
+    if (others) extra.push('también en ' + others + ' página' + (others === 1 ? '' : 's'));
+    if (S.lastGit && S.lastGit.ok) extra.push(S.lastGit.msg);
+    toast(msg + (extra.length ? ' · ' + extra.join(' · ') : ''));
+  }
+
+  /** De qué parte común es una dirección ('' si es de la página). */
+  function gid(k) { var m = String(k || '').match(/^g-([a-z0-9]+)\//); return m ? m[1] : ''; }
+  function gname(k) { var g = S.globals[gid(k)]; return g ? g.label : ''; }
+
+  /** Ordena direcciones "1.2.10" por número; las partes comunes van primero. */
+  function keyCmp(a, b) {
+    var ga = gid(a), gb = gid(b);
+    if (ga !== gb) return ga === '' ? 1 : (gb === '' ? -1 : (ga < gb ? -1 : 1));
+    var x = base(a).replace(/^g-[a-z0-9]+\//, '').split('.').map(Number);
+    var y = base(b).replace(/^g-[a-z0-9]+\//, '').split('.').map(Number);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); }
+    return 0;
   }
 
   function upload(file) {
@@ -106,9 +137,25 @@
   function boot() {
     api('state').then(function (d) {
       S.user = d.user; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
-      S.mode = d.user.role === 'super' ? 'super' : 'editor';
+      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git;
+      /* el admin principal vuelve al modo en el que estaba */
+      var guardado = '';
+      try { guardado = localStorage.getItem('cmsMode') || ''; } catch (e) { /* sin almacenamiento */ }
+      S.mode = d.user.role === 'super' ? (guardado === 'editor' ? 'editor' : 'super') : 'editor';
+      var sg = document.getElementById('modeSeg');
+      if (sg) Array.prototype.forEach.call(sg.children, function (x) { x.classList.toggle('on', x.getAttribute('data-mode') === S.mode); });
       fillPages(d.pages);
     }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /** Nombre corto y claro de una pagina: "Inicio", "/about-us/ · Discover the…". */
+  function pageName(k) {
+    var p = S.pages[k] || {};
+    var u = (p.url || k).replace(S.site, '/');
+    var t = String(p.title || '').split(/\s[|\-–]\s/)[0];
+    if (t.length > 45) t = t.slice(0, 45) + '…';
+    var n = /^index\.html?$/i.test(k) ? '🏠 Inicio' : (/^404/.test(k) ? '⚠ Página de error (404)' : u + (t ? '  ·  ' + t : ''));
+    return (p.locked ? '🔒 ' : '') + n + (p.created ? '  (nueva)' : '');
   }
 
   function fillPages(pages) {
@@ -116,13 +163,16 @@
     pageSel.innerHTML = '';
     var keys = Object.keys(S.pages);
     if (!keys.length) {
-      pageSel.appendChild(h('option', { text: 'No hay páginas: tocá "Escanear sitio"' }));
+      pageSel.appendChild(h('option', { text: 'No hay páginas todavía' }));
       side.innerHTML = '';
-      side.appendChild(h('div', { class: 'empty' }, [h('p', { text: 'Todavía no hay páginas escaneadas.' })]));
+      side.appendChild(h('div', { class: 'empty' }, [h('p', { html: 'Todavía no hay páginas. Andá a <b>⚙ Configuración → Buscar páginas nuevas</b>.' })]));
       return;
     }
+    /* la home primero, despues por direccion, y la de error al final */
+    function orden(k) { return /^index\.html?$/i.test(k) ? '0' : (/^404/.test(k) ? '9' : '1' + (S.pages[k].url || k)); }
+    keys.sort(function (a, b) { return orden(a) < orden(b) ? -1 : 1; });
     keys.forEach(function (k) {
-      pageSel.appendChild(h('option', { value: k, text: S.pages[k].title + '  (' + k + ')' }));
+      pageSel.appendChild(h('option', { value: k, text: pageName(k) }));
     });
     if (!S.pages[S.page]) S.page = keys[0];
     pageSel.value = S.page;
@@ -139,11 +189,12 @@
     setDirty(false);
     S.sel = null;
     S.view = 'main';
-    document.getElementById('btnView').href = S.site + S.page;
+    document.getElementById('btnView').href = (S.pages[S.page] && S.pages[S.page].url) || (S.site + S.page);
     api('page').then(function (d) {
       S.schema = d.schema || {};
       S.content = d.content || {};
       S.lists = d.lists || {};
+      S.pageGlobals = d.globals || [];
       if (Array.isArray(S.schema)) S.schema = {};
       if (Array.isArray(S.content)) S.content = {};
       if (Array.isArray(S.lists)) S.lists = {};
@@ -154,17 +205,17 @@
 
   /* ---------- botones de arriba (solo admin principal) ---------- */
 
-  var btnScan = document.getElementById('btnScan');
-  if (btnScan) btnScan.addEventListener('click', function () {
+  /** Busca paginas nuevas o cambiadas en el servidor (se llama desde Configuracion). */
+  function doScan(btnScan) {
     btnScan.disabled = true;
-    btnScan.textContent = 'Escaneando…';
+    btnScan.textContent = 'Buscando…';
     api('scan').then(function (d) {
       var r = d.report;
       toast('Listo: ' + r.nuevas.length + ' nuevas, ' + r.actualizadas.length + ' actualizadas, ' + r.sin_cambios.length + ' sin cambios');
       fillPages(d.pages);
     }).catch(function (e) { toast(e.message, true); })
-      .then(function () { btnScan.disabled = false; btnScan.textContent = 'Escanear sitio'; });
-  });
+      .then(function () { btnScan.disabled = false; btnScan.textContent = '🔎 Buscar páginas nuevas o cambiadas'; });
+  }
 
   var seg = document.getElementById('modeSeg');
   if (seg) seg.addEventListener('click', function (e) {
@@ -172,6 +223,7 @@
     if (!b || b.getAttribute('data-mode') === S.mode) return;
     if (S.dirty && !confirm('Hay cambios sin guardar. ¿Cambiar de modo igual?')) return;
     S.mode = b.getAttribute('data-mode');
+    try { localStorage.setItem('cmsMode', S.mode); } catch (er) { /* sin almacenamiento */ }
     Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); });
     loadPage();
   });
@@ -193,16 +245,15 @@
   function setClean(on) {
     S.clean = on;
     btnClean.classList.toggle('on', on);
-    btnClean.textContent = on ? '✏️ Mostrar marcas' : '👁 Ocultar marcas';
+    btnClean.textContent = on ? '✏️ Volver a editar' : '👁 Vista limpia';
     document.querySelector('.work').classList.toggle('clean', on);
     tell({ cmd: 'clean', on: on });
   }
   btnClean.addEventListener('click', function () { setClean(!S.clean); });
 
   /* actualizar el codigo del CMS desde GitHub */
-  var btnUpdate = document.getElementById('btnUpdate');
   function corto(v) { return v && v.sha ? v.sha.slice(0, 7) : 'desconocida'; }
-  if (btnUpdate) btnUpdate.addEventListener('click', function () {
+  function doUpdate(btnUpdate) {
     btnUpdate.disabled = true;
     toast('Buscando actualizaciones…');
     api('update_check').then(function (r) {
@@ -220,10 +271,11 @@
       });
     }).catch(function (e) { toast(e.message, true); })
       .then(function () { btnUpdate.disabled = false; });
-  });
-
-  var btnUsers = document.getElementById('btnUsers');
-  if (btnUsers) btnUsers.addEventListener('click', function () { S.view = S.view === 'users' ? 'main' : 'users'; render(); });
+  }
+  var btnNew = document.getElementById('btnNew');
+  if (btnNew) btnNew.addEventListener('click', function () { S.view = S.view === 'newpage' ? 'main' : 'newpage'; render(); });
+  var btnSettings = document.getElementById('btnSettings');
+  if (btnSettings) btnSettings.addEventListener('click', function () { S.view = S.view === 'settings' ? 'main' : 'settings'; render(); });
 
   /* ---------- mensajes del marco ---------- */
 
@@ -246,7 +298,27 @@
   function render() {
     side.innerHTML = '';
     if (S.view === 'users') return renderUsers();
+    if (S.view === 'newpage') return renderNewPage();
+    if (S.view === 'settings') return renderSettings();
     if (S.mode === 'super') renderSuper(); else renderEditor();
+    pageFoot();
+  }
+
+  /** Abajo del panel: borrar la pagina (solo las creadas desde el panel). */
+  function pageFoot() {
+    var p = S.pages[S.page];
+    if (!p || !p.created) return;
+    side.appendChild(h('div', { class: 'card' }, [
+      h('p', { class: 'muted', text: 'Esta página se creó desde el panel' + (p.from ? ' (copia de ' + ((S.pages[p.from] || {}).title || p.from) + ')' : '') + '.' }),
+      h('button', { class: 'btn small danger', on: { click: function () {
+        if (!confirm('¿Borrar la página "' + p.title + '"?\n\nSe saca del sitio (queda una copia de seguridad en el servidor). Si está en el menú, acordate de sacar el link.')) return;
+        api('delete_page').then(function (d) {
+          done('Página borrada ✔');
+          S.page = '';
+          fillPages(d.pages);
+        }).catch(function (e) { toast(e.message, true); });
+      } } }, ['🗑 Borrar esta página'])
+    ]));
   }
 
   function saveBar(label, fn) {
@@ -258,12 +330,14 @@
   function partList(title, keys, emptyMsg) {
     var box = h('div', { class: 'parts' }, [h('h3', { text: title })]);
     if (!keys.length) { box.appendChild(h('p', { class: 'muted', text: emptyMsg })); return box; }
-    keys.sort(function (a, b) {
-      var x = a.split('.').map(Number), y = b.split('.').map(Number);
-      for (var i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); }
-      return 0;
-    }).forEach(function (k) {
+    var grupo = null;
+    keys.sort(keyCmp).forEach(function (k) {
       var s = S.schema[k];
+      var g = gid(k);
+      if (g !== grupo) {
+        grupo = g;
+        box.appendChild(h('h4', { class: 'grp', text: g ? '🌐 ' + gname(k) + ' (común a todo el sitio)' : '📄 De esta página' }));
+      }
       box.appendChild(h('button', { class: 'part', on: { click: function () { tell({ cmd: 'select', k: k, tell: true, scroll: true }); } } }, [
         h('span', { class: 'tag t-' + s.type, text: TYPE_NAMES[s.type] || s.type }),
         h('span', { text: s.label || ('<' + s.tag + '>') })
@@ -302,9 +376,10 @@
   function renderSuper() {
     var keys = Object.keys(S.schema);
     side.appendChild(h('div', { class: 'intro' }, [
-      h('h2', { text: 'Definir qué se edita' }),
-      h('p', { class: 'muted', html: 'Hacé clic en cualquier parte de la página. Después decidí si el admin de contenidos la puede cambiar y <b>qué</b> puede cambiar. Con <b>Alt + clic</b> la página funciona normal (menús, pestañas).' })
+      h('h2', { text: '🛠 Qué se puede editar' }),
+      h('p', { class: 'muted', html: 'Hacé clic en cualquier parte de la página y decidí si el cliente la puede cambiar. Con <b>Alt + clic</b> la página funciona normal (abrir el menú, pestañas).' })
     ]));
+    quickStart(keys);
 
     var sel = S.sel;
     if (sel) {
@@ -321,6 +396,7 @@
       ]));
       var sibs = siblingsOf(k).length;
       if (sibs) card.appendChild(h('p', { class: 'devnote', text: '🔁 Está dentro de una lista: lo que definas acá se aplica igual en los ' + (sibs + 1) + ' bloques.' }));
+      card.appendChild(globalBox(sel, k));
       if (sel.chain.length) {
         card.appendChild(h('button', { class: 'btn small', on: { click: function () { tell({ cmd: 'select', k: sel.chain[0].k, tell: true }); } } },
           ['↑ Elegir lo que lo contiene (<' + sel.chain[0].tag + '>)']));
@@ -387,10 +463,97 @@
         S.schema = Array.isArray(d.schema) ? {} : d.schema;
         S.lists = Array.isArray(d.lists) ? {} : (d.lists || {});
         setDirty(false);
-        toast('Guardado ✔');
+        done('Guardado ✔', d.others);
         render();
       }).catch(function (e) { toast(e.message, true); });
     }));
+  }
+
+  /**
+   * Atajos para arrancar rapido: detectar menu/pie y habilitar todo de una.
+   * Solo aparecen mientras hacen falta.
+   */
+  function quickStart(keys) {
+    var propias = keys.filter(function (k) { return !gid(k); }).length;
+    var sinComunes = !Object.keys(S.globals).length;
+    if (!sinComunes && propias) return;
+    var card = h('div', { class: 'card quick' }, [h('h4', { text: '⚡ Para empezar rápido' })]);
+
+    if (sinComunes) {
+      var res = h('div');
+      var bDet = h('button', { class: 'btn', on: { click: function () {
+        bDet.disabled = true; bDet.textContent = 'Buscando…';
+        api('suggest_globals').then(function (list) {
+          res.innerHTML = '';
+          if (!list.length) { res.appendChild(h('p', { class: 'muted', text: 'No encontré un menú o pie que se repita. Podés elegirlo a mano: clic en el bloque → 🌐 Hacer común.' })); return; }
+          var chks = list.map(function (s) {
+            var c = h('input', { type: 'checkbox', checked: true });
+            res.appendChild(h('label', { class: 'chk sug' }, [c, h('span', {}, [h('b', { text: s.label }), h('br'), h('small', { class: 'muted', text: s.text + ' · está en ' + s.pages + ' de ' + s.total + ' páginas' })])]));
+            return c;
+          });
+          res.appendChild(h('button', { class: 'btn primary', on: { click: function () {
+            var elegidas = list.filter(function (s, i) { return chks[i].checked; });
+            if (!elegidas.length) return;
+            var p = Promise.resolve();
+            elegidas.forEach(function (s) { p = p.then(function () { return api('make_global', { k: s.k, label: s.label }); }).then(function (d) { S.globals = Array.isArray(d.globals) ? {} : d.globals; }); });
+            p.then(function () { done('Listo: ' + elegidas.map(function (s) { return s.label; }).join(' y ') + ' ahora son comunes a todo el sitio ✔'); loadPage(); })
+              .catch(function (e) { toast(e.message, true); loadPage(); });
+          } } }, ['🌐 Hacer comunes las elegidas']));
+        }).catch(function (e) { toast(e.message, true); })
+          .then(function () { bDet.disabled = false; bDet.textContent = '🔍 Detectar menú y pie'; });
+      } } }, ['🔍 Detectar menú y pie']);
+      card.appendChild(h('p', { class: 'muted', text: '1. El menú y el pie se repiten en todas las páginas: si los hacés comunes, se editan una sola vez.' }));
+      card.appendChild(bDet);
+      card.appendChild(res);
+    }
+    if (!propias) {
+      card.appendChild(h('p', { class: 'muted', text: (sinComunes ? '2. ' : '') + 'Habilitá de una vez todos los textos, fotos y links de esta página (después podés sacar los que no quieras).' }));
+      card.appendChild(h('button', { class: 'btn', on: { click: function (e) {
+        if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
+        e.target.disabled = true;
+        api('enable_all', { pages: [S.page], types: ['texto', 'imagen', 'enlace'], where: 'todo' }).then(function (r) {
+          done(r.added + ' partes habilitadas ✔');
+          loadPage();
+        }).catch(function (er) { toast(er.message, true); e.target.disabled = false; });
+      } } }, ['✨ Habilitar todo en esta página']));
+      card.appendChild(h('p', { class: 'muted', html: 'Para hacerlo en varias páginas juntas: <b>⚙ Configuración</b>.' }));
+    }
+    side.appendChild(card);
+  }
+
+  /**
+   * Partes comunes: si lo elegido es (o esta dentro de) una parte comun lo
+   * avisa; si no, ofrece convertirlo en una (el menu, el pie).
+   */
+  function globalBox(sel, k) {
+    var g = gid(k);
+    if (g) {
+      var raiz = /\/0$/.test(k);
+      return h('div', { class: 'devnote gnote' }, [
+        h('p', { text: '🌐 Parte común «' + gname(k) + '»: lo que definas acá vale para todas las páginas que la tienen.' }),
+        raiz ? h('button', { class: 'btn small ghost', on: { click: function () {
+          if (!confirm('¿Que «' + gname(k) + '» deje de ser común?\n\nCada página vuelve a mostrar su versión original y se pierde lo que se cargó en esta parte común.')) return;
+          api('remove_global', { id: g }).then(function (d) {
+            S.globals = Array.isArray(d.globals) ? {} : d.globals;
+            done('Ya no es común ✔');
+            loadPage();
+          }).catch(function (e) { toast(e.message, true); });
+        } } }, ['Dejar de ser común']) : null
+      ]);
+    }
+    if (sel.type !== 'bloque') return h('span');
+    return h('div', { class: 'gmake' }, [
+      h('button', { class: 'btn small', title: 'Para el menú, el pie de página o cualquier bloque que se repite igual en todas las páginas', on: { click: function () {
+        if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
+        var label = prompt('Nombre de la parte común (ej: Menú, Pie de página):', sel.tag === 'footer' ? 'Pie de página' : (sel.tag === 'header' || sel.tag === 'nav' ? 'Menú' : ''));
+        if (label === null) return;
+        api('make_global', { k: k, label: label }).then(function (d) {
+          S.globals = Array.isArray(d.globals) ? {} : d.globals;
+          done('«' + label + '» ahora es común a todo el sitio ✔');
+          loadPage();
+        }).catch(function (e) { toast(e.message, true); });
+      } } }, ['🌐 Hacer común a todo el sitio'])
+    ]);
   }
 
   /* ===== Admin de contenidos: editar ===== */
@@ -399,7 +562,8 @@
     var keys = Object.keys(S.schema);
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: 'Editar contenido' }),
-      h('p', { class: 'muted', html: 'Hacé clic en una parte <span class="green">marcada en verde</span>. Los cambios se ven al instante; se publican al tocar <b>Guardar y publicar</b>.' })
+      h('p', { class: 'muted', html: 'Hacé clic en una parte <span class="green">marcada en verde</span> (o elegila en la lista de abajo). Los cambios se ven al instante y se publican al tocar <b>Guardar y publicar</b>.' }),
+      h('p', { class: 'muted small', html: '💡 Si algo está escondido (por ejemplo, el menú cerrado), abrilo con <b>Alt + clic</b>.' })
     ]));
 
     var sel = S.sel;
@@ -413,6 +577,7 @@
         h('b', { text: s.label || ('<' + s.tag + '>') }),
         k.indexOf('@') > 0 ? h('span', { class: 'muted', text: '(copia)' }) : null
       ]));
+      if (gid(k)) card.appendChild(h('p', { class: 'devnote gnote', text: '🌐 Es parte de «' + gname(k) + '»: lo que cambies acá se publica en todas las páginas.' }));
       if (S.device === 'm') card.appendChild(h('p', { class: 'devnote', text: '📱 Estás editando la versión celular: los colores, tamaños y espacios que cambies acá solo se aplican en celular.' }));
 
       s.props.forEach(function (p) {
@@ -443,7 +608,7 @@
       api('save_content', { content: S.content }).then(function (d) {
         S.content = Array.isArray(d.content) ? {} : d.content;
         setDirty(false);
-        toast('Publicado ✔');
+        done('Publicado ✔', d.others);
         S.sel = null;
         refresh();
         render();
@@ -494,7 +659,23 @@
         wrap.appendChild(h('textarea', { rows: 3, on: { input: function (e) { set(e.target.value); } } }, [String(cur || '')]));
         break;
       case 'text':
-        wrap.appendChild(h('input', { type: 'text', value: cur || '', on: { input: function (e) { set(e.target.value); } } }));
+        var txt = h('input', { type: 'text', value: cur || '', on: { input: function (e) { set(e.target.value); } } });
+        if (p === 'enlace') {
+          /* elegir a que pagina del sitio va, sin tener que escribir la direccion */
+          var pick = h('select', { class: 'pagepick', on: { change: function (e) {
+            if (!e.target.value) return;
+            txt.value = e.target.value;
+            set(e.target.value);
+          } } }, [h('option', { value: '', text: '📄 Elegir una página del sitio…' })]);
+          Object.keys(S.pages).forEach(function (pg) {
+            var u = S.pages[pg].url || (S.site + pg);
+            if (/^404/.test(pg)) return;
+            pick.appendChild(h('option', { value: u, text: pageName(pg).replace(/^🔒 /, ''), selected: u === cur }));
+          });
+          wrap.appendChild(pick);
+          wrap.appendChild(h('small', { class: 'muted', text: 'O escribí la dirección (otra web, #sección, mailto:…):' }));
+        }
+        wrap.appendChild(txt);
         break;
       case 'size':
         wrap.appendChild(h('input', { type: 'text', value: has ? cur : '', placeholder: 'Ej: 300px, 50%, auto', on: { change: function (e) { set(e.target.value.trim()); } } }));
@@ -570,7 +751,7 @@
   function eachKeyOf(L, it, fn) {
     var pre = L + '.' + it.src;
     Object.keys(S.content).forEach(function (k) {
-      var m = k.match(/^([\d.]+)(?:@([a-z0-9]+))?$/);
+      var m = k.match(/^((?:g-[a-z0-9]+\/)?[\d.]+)(?:@([a-z0-9]+))?$/);
       if (!m || (m[2] || '') !== (it.id || '')) return;
       if (m[1] === pre || m[1].indexOf(pre + '.') === 0) fn(k, m[1]);
     });
@@ -621,17 +802,204 @@
   }
 
   /** El contenedor de la lista: todos sus bloques con sus botones. */
+  /** Lo que muestra cada bloque de la lista en la vista previa (para nombrarlo). */
+  function itemEls(L) {
+    var out = [];
+    try {
+      var doc = frame.contentDocument;
+      Array.prototype.forEach.call(doc.querySelectorAll('[data-cms-list="' + L + '"]'), function (el) {
+        out[parseInt(el.getAttribute('data-cms-item'), 10)] = el;
+      });
+    } catch (e) { /* la vista previa todavia no cargo */ }
+    return out;
+  }
+
   function listManager(L) {
     var arr = items(L);
-    var box = h('div', { class: 'field' }, [h('span', { text: 'Bloques de la lista (' + arr.length + ')' })]);
+    var els = itemEls(L);
+    var esMenu = els.some(function (el) { return el && (el.tagName === 'A' || el.querySelector('a')); });
+    var box = h('div', { class: 'field' }, [h('span', { text: (esMenu ? 'Links de la lista' : 'Bloques de la lista') + ' (' + arr.length + ')' })]);
     arr.forEach(function (it, pos) {
+      var el = els[pos];
+      /* textContent y no innerText: el menu suele estar escondido y ahi innerText viene vacio */
+      var txt = el ? (el.textContent.replace(/\s+/g, ' ').trim() || (el.querySelector('img') || {}).alt || '') : '';
       box.appendChild(h('div', { class: 'itemrow' }, [
-        h('span', { text: 'Bloque ' + (pos + 1) + (it.id ? ' (copia)' : '') }),
+        h('button', { class: 'link itemname', title: 'Editar este', on: { click: function () {
+          /* se busca de nuevo: la vista previa se pudo haber recargado */
+          var now = itemEls(L)[pos];
+          var ed = now ? (now.hasAttribute('data-cms-on') ? now : now.querySelector('[data-cms-on]')) : null;
+          if (ed) tell({ cmd: 'select', k: ed.getAttribute('data-cms-k'), tell: true, scroll: true });
+          else toast('Este bloque no tiene nada editable adentro', true);
+        } } }, [(txt ? txt.slice(0, 32) : 'Bloque ' + (pos + 1)) + (it.id ? ' (copia)' : '')]),
         itemButtons(L, pos, arr.length)
       ]));
     });
-    box.appendChild(h('small', { class: 'muted', text: 'Para cambiar el texto o la foto de un bloque, hacé clic adentro de él en la página.' }));
+    box.appendChild(h('small', { class: 'muted', text: esMenu
+      ? 'Para sumar una página: duplicá un link y después tocalo para cambiarle el texto y elegir a qué página va. Para sacarla: 🗑.'
+      : 'Para cambiar el texto o la foto de un bloque, tocá su nombre o hacé clic adentro de él en la página.' }));
     return box;
+  }
+
+  /* ===== Nueva página ===== */
+
+  function slugify(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .split('/').map(function (x) { return x.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); })
+      .filter(Boolean).join('/');
+  }
+
+  function renderNewPage() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: '＋ Nueva página' }),
+      h('p', { class: 'muted', html: 'Se crea como <b>copia de otra página</b>: mismo diseño, mismo menú y pie, y las mismas partes editables. Después le cambiás los textos y las fotos.' })
+    ]));
+    var from = h('select');
+    Array.prototype.forEach.call(pageSel.options, function (o) {
+      if (!S.pages[o.value] || /^404/.test(o.value)) return;
+      from.appendChild(h('option', { value: o.value, text: o.textContent.replace(/^🔒 /, ''), selected: o.value === S.page }));
+    });
+    var title = h('input', { type: 'text', placeholder: 'Ej: Nuevo caso de estudio' });
+    var slug = h('input', { type: 'text', placeholder: 'ej: hospitality-branding/nuevo-caso' });
+    var tocado = false;
+    /* la direccion arranca en la misma carpeta que la pagina de base */
+    function carpeta() { var u = (S.pages[from.value] || {}).url || ''; u = u.replace(S.site, '').replace(/\/$/, ''); return u.indexOf('/') > 0 ? u.slice(0, u.lastIndexOf('/') + 1) : ''; }
+    function sugerir() { if (!tocado) slug.value = carpeta() + slugify(title.value); prev.textContent = S.site + (slugify(slug.value) || '…') + '/'; }
+    var prev = h('code', { text: '' });
+    title.addEventListener('input', sugerir);
+    from.addEventListener('change', sugerir);
+    slug.addEventListener('input', function () { tocado = true; prev.textContent = S.site + (slugify(slug.value) || '…') + '/'; });
+    var btn = h('button', { class: 'btn primary', on: { click: function () {
+      if (!title.value.trim()) { toast('Poné un título', true); return; }
+      if (S.dirty && !confirm('Hay cambios sin guardar en la página actual que se van a perder. ¿Seguir?')) return;
+      btn.disabled = true;
+      api('create_page', { from: from.value, title: title.value, slug: slugify(slug.value) }).then(function (d) {
+        done('Página creada ✔');
+        S.page = d.page;
+        S.view = 'main';
+        fillPages(d.pages);
+      }).catch(function (e) { toast(e.message, true); btn.disabled = false; });
+    } } }, ['Crear página']);
+    side.appendChild(h('div', { class: 'card' }, [
+      h('label', { class: 'field' }, [h('span', { text: 'Copiar de' }), from]),
+      h('label', { class: 'field' }, [h('span', { text: 'Título (el de la pestaña del navegador)' }), title]),
+      h('label', { class: 'field' }, [h('span', { text: 'Dirección' }), slug, h('small', { class: 'muted' }, ['Va a quedar en: ', prev])]),
+      btn,
+      h('p', { class: 'muted', text: 'Para que aparezca en el menú: andá al menú (es una parte común), duplicá un link y elegí la página nueva.' })
+    ]));
+    sugerir();
+    side.appendChild(h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor']));
+  }
+
+  /* ===== Configuración central ===== */
+
+  function renderSettings() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: '⚙ Configuración' }),
+      h('p', { class: 'muted', text: 'Elegí qué páginas puede ver y editar el admin de contenidos, y habilitá de una vez todos los textos, fotos o links que quieras.' })
+    ]));
+    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
+    side.appendChild(box);
+    api('overview').then(function (d) {
+      box.innerHTML = '';
+      var pages = Array.isArray(d.pages) ? {} : d.pages;
+      var chk = {};
+
+      /* 1. paginas */
+      box.appendChild(h('h4', { text: '1. Páginas' }));
+      var todas = h('input', { type: 'checkbox', checked: true, title: 'Elegir todas', on: { change: function (e) { Object.keys(chk).forEach(function (p) { chk[p].sel.checked = e.target.checked; }); } } });
+      var tabla = h('div', { class: 'ptable' }, [
+        h('div', { class: 'prow head' }, [todas, h('span', { text: 'Página (tildá las que querés tocar abajo)' }), h('span', { text: 'Cliente la edita' })])
+      ]);
+      var orden = Array.prototype.map.call(pageSel.options, function (o) { return o.value; }).filter(function (p) { return pages[p]; });
+      Object.keys(pages).forEach(function (p) { if (orden.indexOf(p) < 0) orden.push(p); });
+      orden.forEach(function (p) {
+        var x = pages[p];
+        var sel = h('input', { type: 'checkbox', checked: true });
+        var open = h('input', { type: 'checkbox', checked: !x.locked, on: { change: function (e) {
+          var o = {}; o[p] = !e.target.checked;
+          api('set_locked', { locked: o }).then(function () {
+            if (S.pages[p]) S.pages[p].locked = !e.target.checked;
+            done(e.target.checked ? 'El cliente ya puede editarla ✔' : 'Página bloqueada para el cliente 🔒');
+          }).catch(function (er) { toast(er.message, true); e.target.checked = !e.target.checked; });
+        } } });
+        chk[p] = { sel: sel, open: open };
+        tabla.appendChild(h('div', { class: 'prow' }, [
+          h('label', { class: 'chk' }, [sel]),
+          h('span', {}, [h('b', { text: pageName(p).replace(/^🔒 /, '').split('  ·  ')[0] }), h('br'),
+            h('small', { class: 'muted', text: (x.parts ? x.parts + ' partes editables' : 'nada habilitado todavía') + (x.created ? ' · creada desde el panel' : '') })]),
+          h('label', { class: 'chk' }, [open])
+        ]));
+      });
+      box.appendChild(tabla);
+
+      /* 2. que se habilita */
+      box.appendChild(h('h4', { text: '2. ¿Qué querés que se pueda editar?' }));
+      var tipos = { texto: h('input', { type: 'checkbox', checked: true }), imagen: h('input', { type: 'checkbox', checked: true }), enlace: h('input', { type: 'checkbox', checked: true }) };
+      box.appendChild(h('div', { class: 'props' }, [
+        h('label', { class: 'chk' }, [tipos.texto, h('span', { text: 'Textos (títulos y párrafos)' })]),
+        h('label', { class: 'chk' }, [tipos.imagen, h('span', { text: 'Imágenes' })]),
+        h('label', { class: 'chk' }, [tipos.enlace, h('span', { text: 'Botones y links' })])
+      ]));
+      var donde = h('select', {}, [
+        h('option', { value: 'pagina', text: 'Solo el contenido de cada página' }),
+        h('option', { value: 'todo', text: 'El contenido y también menú / pie (partes comunes)' }),
+        h('option', { value: 'comunes', text: 'Solo menú / pie (partes comunes)' })
+      ]);
+      box.appendChild(h('label', { class: 'field' }, [h('span', { text: 'Dónde' }), donde]));
+
+      function elegidas() { return Object.keys(chk).filter(function (p) { return chk[p].sel.checked; }); }
+      var bAll = h('button', { class: 'btn primary', on: { click: function () {
+        var ps = elegidas();
+        var ts = Object.keys(tipos).filter(function (t) { return tipos[t].checked; });
+        if (!ps.length || !ts.length) { toast('Elegí al menos una página y un tipo', true); return; }
+        if (!confirm('Se van a habilitar todos los ' + ts.length + ' tipos elegidos en ' + ps.length + ' páginas. Lo que ya estaba habilitado no se toca. ¿Seguir?')) return;
+        bAll.disabled = true; toast('Habilitando…');
+        api('enable_all', { pages: ps, types: ts, where: donde.value }).then(function (r) {
+          done('Listo: ' + r.added + ' partes nuevas habilitadas ✔');
+          loadPage(); S.view = 'settings'; render();
+        }).catch(function (e) { toast(e.message, true); }).then(function () { bAll.disabled = false; });
+      } } }, ['✔ Habilitar todo en las páginas elegidas']);
+      var bNone = h('button', { class: 'btn small danger', on: { click: function () {
+        var ps = elegidas();
+        if (!ps.length) return;
+        if (!confirm('¿Deshabilitar TODO lo editable de ' + ps.length + ' páginas?\n\nLas páginas vuelven a verse como el original. Lo que se cargó no se borra: si después volvés a habilitar, reaparece. El menú y el pie no se tocan.')) return;
+        api('disable_all', { pages: ps }).then(function () { done('Deshabilitado ✔'); loadPage(); S.view = 'settings'; render(); })
+          .catch(function (e) { toast(e.message, true); });
+      } } }, ['Deshabilitar todo en las elegidas']);
+      box.appendChild(h('div', { class: 'row' }, [bAll]));
+      box.appendChild(h('p', { class: 'muted', text: 'Después podés afinar parte por parte en "Definir qué se edita" (por ejemplo, permitir cambiar colores o tamaños).' }));
+      box.appendChild(h('div', { class: 'row' }, [bNone]));
+
+      /* 3. partes comunes */
+      var gs = Array.isArray(d.globals) ? {} : d.globals;
+      var gbox = h('div', { class: 'card' }, [h('h4', { text: '3. Partes comunes (menú, pie…)' })]);
+      var ids = Object.keys(gs);
+      if (!ids.length) gbox.appendChild(h('p', { class: 'muted', html: 'Todavía ninguna. En <b>Definir qué se edita</b>, hacé clic en el menú o el pie, subí hasta el bloque entero y tocá <b>🌐 Hacer común a todo el sitio</b>.' }));
+      ids.forEach(function (id) {
+        gbox.appendChild(h('div', { class: 'urow' }, [h('b', { text: '🌐 ' + gs[id].label }), h('span', { class: 'muted', text: gs[id].parts + ' partes · ' + gs[id].sig })]));
+      });
+      side.appendChild(gbox);
+
+      /* 4. GitHub */
+      side.appendChild(h('div', { class: 'card' }, [
+        h('h4', { text: '4. Copia en GitHub' }),
+        S.git
+          ? h('p', { class: 'muted', text: 'Cada vez que se guarda se hace un commit en ' + S.git.repo + ' (rama ' + S.git.branch + ').' })
+          : h('p', { class: 'muted', html: 'Desactivado. Para activarlo, completá <code>git_repo</code> y <code>git_token</code> en <code>cms/config.php</code> del servidor.' })
+      ]));
+
+      /* 5. usuarios y mantenimiento */
+      var bScan = h('button', { class: 'btn', title: 'Si subiste o cambiaste archivos .html por FTP', on: { click: function () { doScan(bScan); } } }, ['🔎 Buscar páginas nuevas o cambiadas']);
+      var bUpd = h('button', { class: 'btn', title: 'Baja la última versión del CMS. No toca contenidos, usuarios ni fotos', on: { click: function () { doUpdate(bUpd); } } }, ['⟳ Actualizar el CMS']);
+      side.appendChild(h('div', { class: 'card' }, [
+        h('h4', { text: '5. Usuarios y mantenimiento' }),
+        h('div', { class: 'stack' }, [
+          h('button', { class: 'btn', on: { click: function () { S.view = 'users'; render(); } } }, ['👥 Usuarios']),
+          bScan, bUpd
+        ])
+      ]));
+    }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
+    side.appendChild(h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor']));
   }
 
   /* ===== Usuarios ===== */
@@ -675,7 +1043,7 @@
       h('a', { class: 'btn', href: 'installer/descargar.php' }, ['⬇ Descargar instalador']),
       h('p', { class: 'muted', text: 'Versión instalada acá: ' + (v.sha ? v.sha.slice(0, 7) + (v.message ? ' · ' + v.message : '') : 'sin dato (tocá ⟳ Actualizar)') })
     ]));
-    side.appendChild(h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor']));
+    side.appendChild(h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración']));
   }
 
   boot();

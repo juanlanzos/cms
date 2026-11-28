@@ -5,3 +5,5 @@
 .cms-ed-editor [data-cms-on]:hover { outline: 2px solid #10b981; }
 .cms-ed [data-cms-sel] { outline: 3px solid #2563eb !important; outline-offset: 3px; }
 .cms-ed-editor [data-cms-k]:not([data-cms-on]) { cursor: default; }
+/* partes comunes (menu, pie): borde violeta en "Definir que se edita" */
+.cms-ed-super [data-cms-g] { outline: 2px dashed rgba(147, 51, 234, .6); outline-offset: -2px; }

@@ -32,7 +32,7 @@
   function px(v) { var n = parseFloat(v); return isNaN(n) ? '' : Math.round(n); }
 
   function snippet(el) {
-    var t = (el.innerText || el.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+    var t = (el.innerText || el.textContent || el.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
     if (!t) { var im = el.querySelector && el.querySelector('img[alt]'); if (im) t = im.getAttribute('alt'); }
     return t.length > 50 ? t.slice(0, 50) + '…' : t;
   }
@@ -59,7 +59,8 @@
       chain: chain,
       item: item,
       now: {
-        texto: tag === 'img' ? '' : (el.innerText || '').replace(/\n{3,}/g, '\n\n').trim(),
+        /* innerText viene vacio si la parte esta escondida (menu cerrado): ahi se usa textContent */
+        texto: tag === 'img' ? '' : (el.innerText || el.textContent.replace(/\s+/g, ' ') || '').replace(/\n{3,}/g, '\n\n').trim(),
         enlace: el.getAttribute('href') || '',
         imagen: img ? (img.currentSrc || img.getAttribute('src') || '') : '',
         alt: img ? (img.getAttribute('alt') || '') : '',

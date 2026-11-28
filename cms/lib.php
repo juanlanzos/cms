@@ -37,7 +37,8 @@ function cms_config(): array
         $f = __DIR__ . '/config.php';
         $c = is_file($f) ? (array) require $f : [];
         $c += ['setup_code' => '', 'site_name' => 'Mi sitio',
-            'update_repo' => 'juanlanzos/cms', 'update_branch' => 'main', 'update_token' => ''];
+            'update_repo' => 'juanlanzos/cms', 'update_branch' => 'main', 'update_token' => '',
+            'git_repo' => '', 'git_branch' => 'contenido', 'git_path' => '', 'git_token' => ''];
     }
     return $c;
 }
@@ -61,6 +62,7 @@ function cms_write_json(string $file, $data): void
     $dir = dirname($file);
     if (!is_dir($dir)) mkdir($dir, 0755, true);
     file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    cms_touch_abs($file);
 }
 
 /** "blog/nota.html" -> "blog__nota.html" para usarlo como nombre de archivo. */
@@ -157,10 +159,12 @@ function cms_scan(): array
 
         if (!isset($pages[$rel]) || !is_file($orig)) {
             file_put_contents($orig, $html);
+            cms_touch_abs($orig);
             $pages[$rel] = ['title' => cms_title($html, $rel), 'published' => $hash, 'scanned' => gmdate('c')];
             $report['nuevas'][] = $rel;
         } elseif ($hash !== ($pages[$rel]['published'] ?? '')) {
             file_put_contents($orig, $html);
+            cms_touch_abs($orig);
             $pages[$rel]['title']     = cms_title($html, $rel);
             $pages[$rel]['published'] = $hash;
             $pages[$rel]['scanned']   = gmdate('c');
@@ -418,7 +422,401 @@ function cms_content(string $page): array { return cms_read_json(cms_data('conte
  */
 function cms_base_key(string $k): string { return (string) preg_replace('/@.*$/', '', $k); }
 
-const CMS_KEY_RE = '/^\d+(\.\d+)*(@[a-z0-9]{1,12})?$/';
+/* Direccion de una parte: "2.0.1" en la pagina, o "g-menu/0.1" dentro de la
+   parte comun "menu" (el 0 es la parte comun misma). Las copias: "...@id". */
+const CMS_KEY_RE = '/^(g-[a-z0-9]{1,20}\/)?\d+(\.\d+)*(@[a-z0-9]{1,12})?$/';
+const CMS_SCHEMA_KEY_RE = '/^(g-[a-z0-9]{1,20}\/)?\d+(\.\d+)*$/';
+
+/* ───────────────────────── partes comunes ─────────────────────────
+   Una parte comun (el menu, el pie) se configura y se edita una sola vez
+   y se aplica en todas las paginas que la tienen. Se la reconoce en cada
+   pagina por su "firma": etiqueta + id (header#siteHeader) o etiqueta +
+   clases (footer.site-footer). Lo de adentro se ubica por posicion contando
+   desde ella, asi que tiene que tener la misma forma en todas las paginas. */
+
+function cms_globals(): array { return cms_read_json(cms_data() . '/globals.json', []); }
+function cms_save_globals(array $g): void { cms_write_json(cms_data() . '/globals.json', $g); }
+
+/** De que parte comun es una direccion ('' si es de la pagina). */
+function cms_gid($k): string { return preg_match('#^g-([a-z0-9]{1,20})/#', (string) $k, $m) ? $m[1] : ''; }
+
+function cms_sig_ok(string $sig): bool
+{
+    return (bool) preg_match('/^[a-z][a-z0-9]*(#[A-Za-z][\w\-]*|(\.[A-Za-z_][\w\-]*)+)$/', $sig);
+}
+
+/** La firma de un elemento, o '' si no tiene id ni clases. */
+function cms_sig_of(DOMElement $el): string
+{
+    $tag = strtolower($el->tagName);
+    $id  = trim((string) $el->getAttribute('id'));
+    if ($id !== '' && preg_match('/^[A-Za-z][\w\-]*$/', $id)) return $tag . '#' . $id;
+    $cls = array_values(array_filter(preg_split('/\s+/', trim((string) $el->getAttribute('class'))) ?: [],
+        fn($c) => (bool) preg_match('/^[A-Za-z_][\w\-]*$/', $c)));
+    return $cls ? $tag . '.' . implode('.', $cls) : '';
+}
+
+/** El primer elemento del body con esa firma. */
+function cms_find_sig(DOMDocument $doc, string $sig): ?DOMElement
+{
+    if (!cms_sig_ok($sig) || !preg_match('/^([a-z][a-z0-9]*)(.*)$/', $sig, $m)) return null;
+    $q = '//body//' . $m[1];
+    if ($m[2][0] === '#') {
+        $q .= '[@id="' . substr($m[2], 1) . '"]';
+    } else {
+        foreach (explode('.', ltrim($m[2], '.')) as $c) $q .= '[contains(concat(" ", normalize-space(@class), " "), " ' . $c . ' ")]';
+    }
+    $n = (new DOMXPath($doc))->query($q)->item(0);
+    return $n instanceof DOMElement ? $n : null;
+}
+
+/**
+ * Todas las partes de una pagina con su direccion: las propias y las de las
+ * partes comunes que aparecen en ella. Devuelve [direccion => elemento].
+ */
+function cms_keymap(array $dom): array
+{
+    $map = [];
+    cms_walk($dom['body'], '', function (DOMElement $el, string $k) use (&$map) { $map[$k] = $el; });
+    foreach (cms_globals() as $id => $g) {
+        $root = cms_find_sig($dom['doc'], (string) ($g['sig'] ?? ''));
+        if (!$root || !in_array($root, $map, true)) continue; /* no esta, o esta dentro de otra comun */
+        $adentro = new SplObjectStorage();
+        $adentro->attach($root);
+        foreach ($root->getElementsByTagName('*') as $e) $adentro->attach($e);
+        foreach ($map as $k => $e) if ($adentro->contains($e)) unset($map[$k]);
+        $p = 'g-' . $id . '/0';
+        $map[$p] = $root;
+        cms_walk($root, $p, function (DOMElement $el, string $k) use (&$map) { $map[$k] = $el; });
+    }
+    return $map;
+}
+
+/** Que partes comunes aparecen en una pagina. */
+function cms_page_globals(string $page): array
+{
+    $dom = cms_load($page);
+    if (!$dom) return [];
+    $ids = [];
+    foreach (array_keys(cms_keymap($dom)) as $k) { $g = cms_gid($k); if ($g !== '') $ids[$g] = 1; }
+    return array_keys($ids);
+}
+
+/** Lo que el admin principal habilito: la pagina mas sus partes comunes. */
+function cms_schema_all(string $page, ?array $ids = null): array
+{
+    $out = cms_schema($page);
+    $gl  = cms_globals();
+    foreach ($ids ?? cms_page_globals($page) as $id) $out += (array) ($gl[$id]['schema'] ?? []);
+    return $out;
+}
+
+function cms_content_all(string $page, ?array $ids = null): array
+{
+    $out = cms_content($page);
+    $gl  = cms_globals();
+    foreach ($ids ?? cms_page_globals($page) as $id) $out += (array) ($gl[$id]['content'] ?? []);
+    return $out;
+}
+
+/** Separa lo que viene del panel: lo de la pagina y lo de cada parte comun. */
+function cms_split(array $all): array
+{
+    $page = [];
+    $glob = [];
+    foreach ($all as $k => $v) {
+        $g = cms_gid((string) $k);
+        if ($g === '') $page[$k] = $v; else $glob[$g][$k] = $v;
+    }
+    return [$page, $glob];
+}
+
+/** Publica de nuevo todas las paginas que tienen alguna de esas partes comunes. */
+function cms_publish_with(array $ids, string $who, string $except = ''): int
+{
+    $n = 0;
+    foreach (array_keys(cms_pages()) as $p) {
+        if ($p === $except) continue;
+        if (array_intersect($ids, cms_page_globals($p))) { cms_publish($p, $who); $n++; }
+    }
+    return $n;
+}
+
+/** Convierte un elemento de la pagina en parte comun. Devuelve el id. */
+function cms_make_global(string $page, string $k, string $label): string
+{
+    $dom = cms_load($page);
+    if (!$dom) throw new RuntimeException('Página desconocida');
+    $map = cms_keymap($dom);
+    $el  = $map[$k] ?? null;
+    if (!$el || cms_gid($k) !== '') throw new RuntimeException('Elegí una parte de la página que no sea común todavía');
+    $sig = cms_sig_of($el);
+    if ($sig === '') throw new RuntimeException('Esta parte no tiene id ni clases: elegí lo que la contiene (por ejemplo, todo el <header> o el <footer>)');
+    if (cms_find_sig($dom['doc'], $sig) !== $el) throw new RuntimeException('Hay otra parte igual más arriba en la página: elegí una que la contenga');
+    foreach (cms_globals() as $g) if (($g['sig'] ?? '') === $sig) throw new RuntimeException('Esa parte ya es común');
+    $label = trim(mb_substr($label, 0, 40)) ?: 'Parte común';
+    $base  = trim((string) preg_replace('/[^a-z0-9]+/', '', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT', $label) ?: $label)), '') ?: 'parte';
+    $base  = substr($base, 0, 16);
+    $gl = cms_globals();
+    $id = $base;
+    for ($i = 2; isset($gl[$id]); $i++) $id = $base . $i;
+    $gl[$id] = ['label' => $label, 'sig' => $sig, 'schema' => [], 'content' => []];
+    cms_save_globals($gl);
+
+    /* lo que la pagina tenia habilitado ahi adentro ya no aplica */
+    $quitar = fn(array $a) => array_filter($a, fn($x) => (string) $x !== $k && !str_starts_with(cms_base_key((string) $x), $k . '.'), ARRAY_FILTER_USE_KEY);
+    cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $quitar(cms_schema($page)));
+    cms_write_json(cms_data('content') . '/' . cms_fname($page) . '.json', $quitar(cms_content($page)));
+    return $id;
+}
+
+/**
+ * Busca en una pagina lo que parece menu, encabezado o pie y que se repite en
+ * la mayoria de las paginas del sitio, para ofrecer hacerlo comun con un clic.
+ */
+function cms_suggest_globals(string $page): array
+{
+    $dom = cms_load($page);
+    if (!$dom) return [];
+    $pages = array_keys(cms_pages());
+    $docs = [];
+    foreach ($pages as $p) { $d = cms_load((string) $p); if ($d) $docs[] = $d['doc']; }
+    $ya = array_column(cms_globals(), 'sig');
+    $out = [];
+    $elegidos = [];
+    foreach (cms_keymap($dom) as $k => $el) {
+        $k = (string) $k;
+        if (cms_gid($k) !== '' || substr_count($k, '.') > 2) continue;
+        $tag = strtolower($el->tagName);
+        $sig = cms_sig_of($el);
+        if ($sig === '' || in_array($sig, $ya, true)) continue;
+        $pareceMenu = in_array($tag, ['header', 'footer', 'nav'], true) || preg_match('/(header|footer|menu|nav|navbar|pie)/i', $sig);
+        if (!$pareceMenu || cms_find_sig($dom['doc'], $sig) !== $el) continue;
+        /* si ya se eligio algo que lo contiene, no hace falta */
+        for ($p = $el->parentNode; $p instanceof DOMElement; $p = $p->parentNode) {
+            if (in_array($p, $elegidos, true)) continue 2;
+        }
+        $n = 0;
+        foreach ($docs as $d) if (cms_find_sig($d, $sig)) $n++;
+        if ($n < max(2, (int) ceil(count($docs) * 0.6))) continue;
+        $elegidos[] = $el;
+        $label = $tag === 'footer' || preg_match('/(footer|pie)/i', $sig) ? 'Pie de página'
+               : ($tag === 'header' || preg_match('/header/i', $sig) ? 'Encabezado' : 'Menú');
+        $out[] = ['k' => $k, 'sig' => $sig, 'label' => $label, 'pages' => $n, 'total' => count($docs),
+                  'text' => mb_substr(trim((string) preg_replace('/\s+/', ' ', (string) $el->textContent)), 0, 60)];
+    }
+    /* nombres repetidos: "Menú", "Menú 2" */
+    $vistos = [];
+    foreach ($out as &$o) { $b = $o['label']; $vistos[$b] = ($vistos[$b] ?? 0) + 1; if ($vistos[$b] > 1) $o['label'] = $b . ' ' . $vistos[$b]; }
+    return $out;
+}
+
+/* ───────────────────────── crear y borrar paginas ───────────────────────── */
+
+/** Direccion publica de una pagina: "about-us/index.html" -> "/about-us/". */
+function cms_page_url(string $page): string
+{
+    $u = preg_replace('#(^|/)index\.html?$#i', '$1', $page);
+    return cms_site_url() . $u;
+}
+
+/** Normaliza la direccion que escribe el usuario: "Nueva Página" -> "nueva-pagina". */
+function cms_slug(string $s): string
+{
+    $s = strtolower(iconv('UTF-8', 'ASCII//TRANSLIT', trim($s)) ?: $s);
+    $parts = [];
+    foreach (explode('/', $s) as $seg) {
+        $seg = trim((string) preg_replace('/[^a-z0-9]+/', '-', $seg), '-');
+        if ($seg !== '') $parts[] = substr($seg, 0, 80);
+    }
+    return implode('/', array_slice($parts, 0, 4));
+}
+
+/**
+ * Crea una pagina nueva copiando otra: mismo diseño, mismas partes
+ * habilitadas y mismos contenidos. Despues se cambia lo que haga falta.
+ */
+function cms_create_page(string $from, string $title, string $slug, string $who): string
+{
+    if (!cms_page_ok($from)) throw new RuntimeException('Elegí la página de base');
+    $title = trim(mb_substr($title, 0, 120));
+    if ($title === '') throw new RuntimeException('Poné un título');
+    $slug = cms_slug($slug !== '' ? $slug : $title);
+    if ($slug === '' || $slug === 'cms' || str_starts_with($slug, 'cms/')) throw new RuntimeException('Esa dirección no se puede usar');
+
+    $plana = !preg_match('#(^|/)index\.html?$#i', $from); /* el sitio usa nombre.html en vez de carpeta/index.html */
+    $dest  = $plana ? $slug . '.html' : $slug . '/index.html';
+    if (isset(cms_pages()[$dest]) || file_exists(cms_site_dir() . '/' . $dest)) throw new RuntimeException('Ya existe una página en /' . $slug . '/');
+
+    $html = (string) file_get_contents(cms_original_file($from));
+    /* con rutas relativas (css/estilo.css, ../img) la pagina tiene que quedar a la misma profundidad */
+    $prof = fn($p) => substr_count($p, '/');
+    if ($prof($dest) !== $prof($from) && preg_match('#\s(?:src|href)=["\'](?!https?:|//|/|\#|mailto:|tel:|data:)[^"\']+#i', $html)) {
+        $dir = trim(dirname($from), './');
+        throw new RuntimeException('Esta página usa rutas relativas: la nueva tiene que ir en la misma carpeta' . ($dir !== '' ? ' (' . $dir . '/…)' : ' (sin "/")'));
+    }
+
+    $t = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+    $html = (string) preg_replace('#<title[^>]*>.*?</title>#is', '<title>' . $t . '</title>', $html, 1);
+    $html = (string) preg_replace('#(<meta[^>]+property=["\']og:title["\'][^>]+content=["\'])[^"\']*#i', '${1}' . $t, $html, 1);
+    $url  = preg_replace('#(^|/)index\.html?$#i', '$1', $dest);
+    $html = (string) preg_replace_callback('#(<link[^>]+rel=["\']canonical["\'][^>]+href=["\'])([^"\']*)#i', function ($m) use ($url) {
+        $p = parse_url($m[2]);
+        $origen = isset($p['scheme'], $p['host']) ? $p['scheme'] . '://' . $p['host'] : '';
+        return $m[1] . $origen . '/' . $url;
+    }, $html, 1);
+
+    $live = cms_site_dir() . '/' . $dest;
+    if (!is_dir(dirname($live))) mkdir(dirname($live), 0755, true);
+    file_put_contents(cms_original_file($dest), $html);
+    cms_touch_abs(cms_original_file($dest));
+    file_put_contents($live, $html, LOCK_EX);
+    cms_touch_abs($live);
+    cms_write_json(cms_data('schema') . '/' . cms_fname($dest) . '.json', cms_schema($from));
+    cms_write_json(cms_data('content') . '/' . cms_fname($dest) . '.json', cms_content($from));
+
+    $pages = cms_pages();
+    $pages[$dest] = ['title' => $title, 'published' => sha1($html), 'scanned' => gmdate('c'),
+                     'created' => gmdate('c'), 'created_by' => $who, 'from' => $from];
+    ksort($pages);
+    cms_write_json(cms_data() . '/pages.json', $pages);
+    $pages[$dest]['count'] = cms_count_parts($dest);
+    cms_write_json(cms_data() . '/pages.json', $pages);
+    cms_publish($dest, $who);
+    return $dest;
+}
+
+/** Borra una pagina creada desde el panel. Las del sitio original no se borran. */
+function cms_delete_page(string $page): void
+{
+    $pages = cms_pages();
+    if (empty($pages[$page]['created'])) throw new RuntimeException('Solo se pueden borrar páginas creadas desde el panel');
+    $live = cms_site_dir() . '/' . $page;
+    $bdir = cms_data('backups/' . cms_fname($page));
+    if (is_file($live)) { copy($live, $bdir . '/' . gmdate('Ymd-His') . '-borrada.html'); unlink($live); cms_touch_abs($live); }
+    $dir = dirname($live);
+    if ($dir !== cms_site_dir() && is_dir($dir) && count((array) scandir($dir)) === 2) @rmdir($dir);
+    foreach ([cms_original_file($page), cms_data('schema') . '/' . cms_fname($page) . '.json', cms_data('content') . '/' . cms_fname($page) . '.json'] as $f) {
+        if (is_file($f)) { unlink($f); cms_touch_abs($f); }
+    }
+    unset($pages[$page]);
+    cms_write_json(cms_data() . '/pages.json', $pages);
+}
+
+/* ───────────────────────── configuracion central ───────────────────────── */
+
+/** Si el admin de contenidos puede ver y editar esa pagina. */
+function cms_page_open(string $page): bool { return empty(cms_pages()[$page]['locked']); }
+
+function cms_set_locked(array $locked): void
+{
+    $pages = cms_pages();
+    foreach ($pages as $p => $_) {
+        if (!array_key_exists($p, $locked)) continue;
+        if ($locked[$p]) $pages[$p]['locked'] = true; else unset($pages[$p]['locked']);
+    }
+    cms_write_json(cms_data() . '/pages.json', $pages);
+}
+
+/** Un nombre corto para el panel a partir de lo que dice la parte. */
+function cms_auto_label(DOMElement $el, string $type): string
+{
+    if ($type === 'imagen') {
+        $img = strtolower($el->tagName) === 'img' ? $el : ($el->getElementsByTagName('img')->item(0));
+        $t = $img instanceof DOMElement ? trim((string) $img->getAttribute('alt')) : '';
+        return 'Imagen' . ($t !== '' ? ': ' . mb_substr($t, 0, 30) : '');
+    }
+    $t = trim((string) preg_replace('/\s+/', ' ', (string) $el->textContent));
+    $t = mb_substr($t, 0, 40);
+    if ($t !== '') return $t;
+    if ($type === 'enlace') {
+        /* links sin texto (logo, iconos): se nombran por lo que muestran o a donde van */
+        $t = trim((string) ($el->getAttribute('aria-label') ?: $el->getAttribute('title')));
+        $img = $el->getElementsByTagName('img')->item(0);
+        if ($t === '' && $img instanceof DOMElement) $t = trim((string) $img->getAttribute('alt'));
+        $href = trim((string) $el->getAttribute('href'));
+        if ($t === '' && preg_match('#(instagram|facebook|linkedin|vimeo|youtube|tiktok|twitter|x\.com|whatsapp|wa\.me)#i', $href, $m)) $t = ucfirst(strtolower($m[1]));
+        if ($t === '' && ($href === '/' || $href === './' || $href === 'index.html')) $t = 'Logo (va al inicio)';
+        if ($t === '' && str_starts_with($href, 'mailto:')) $t = 'Email';
+        if ($t === '' && $href !== '') $t = 'Link a ' . mb_substr($href, 0, 30);
+        return $t !== '' ? mb_substr($t, 0, 40) : 'Botón / link';
+    }
+    return 'Texto';
+}
+
+/**
+ * "Habilitar todo": deja editables todas las partes de los tipos elegidos
+ * (texto, imagen, enlace) de una pagina, con sus propiedades por defecto.
+ * $donde: 'pagina' (solo lo propio), 'comunes' (solo menu/pie) o 'todo'.
+ * Lo que ya estaba habilitado no se toca. Devuelve cuantas agrego.
+ */
+function cms_enable_all(string $page, array $types, string $donde = 'pagina'): int
+{
+    $types = array_values(array_intersect(['texto', 'imagen', 'enlace'], $types));
+    $dom = cms_load($page);
+    if (!$dom || !$types) return 0;
+    $map = cms_keymap($dom);
+    [$sp] = [cms_schema($page)];
+    $gl = cms_globals();
+    $n = 0;
+    foreach ($map as $k => $el) {
+        $k = (string) $k;
+        $g = cms_gid($k);
+        if (($donde === 'pagina' && $g !== '') || ($donde === 'comunes' && $g === '')) continue;
+        /* en el menu y el pie, las tiras de links quedan como lista: asi se pueden
+           agregar, sacar y ordenar paginas */
+        if ($g !== '' && in_array('enlace', $types, true) && !isset($gl[$g]['schema'][$k]) && cms_es_tira_de_links($el)) {
+            $gl[$g]['schema'][$k] = ['label' => 'Lista de links: ' . cms_auto_label($el, 'texto'), 'type' => 'bloque',
+                                     'tag' => strtolower($el->tagName), 'props' => ['lista']];
+            $n++;
+        }
+        $type = cms_type($el);
+        if (!in_array($type, $types, true)) continue;
+        $tag = strtolower($el->tagName);
+        /* la <img> de un <picture> ya va con el picture; lo de adentro de un link, con el link */
+        if ($tag === 'img' && $el->parentNode instanceof DOMElement && strtolower($el->parentNode->tagName) === 'picture') continue;
+        if ($type === 'texto') {
+            /* un texto con links o fotos adentro se perderia al reemplazarlo */
+            if ($el->getElementsByTagName('a')->length || $el->getElementsByTagName('img')->length) continue;
+            for ($p = $el->parentNode; $p instanceof DOMElement; $p = $p->parentNode) {
+                if (in_array(strtolower($p->tagName), ['a', 'button'], true) && in_array('enlace', $types, true)) continue 2;
+            }
+        }
+        $entry = ['label' => cms_auto_label($el, $type), 'type' => $type, 'tag' => $tag, 'props' => cms_default_props($type)];
+        if ($g === '') {
+            if (isset($sp[$k])) continue;
+            $sp[$k] = $entry;
+        } else {
+            if (isset($gl[$g]['schema'][$k])) continue;
+            $gl[$g]['schema'][$k] = $entry;
+        }
+        $n++;
+    }
+    if ($n) {
+        cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sp);
+        cms_save_globals($gl);
+    }
+    return $n;
+}
+
+/** Un contenedor con 3 o mas hijos donde la mayoria son (o tienen) un link: un menu. */
+function cms_es_tira_de_links(DOMElement $el): bool
+{
+    $kids = cms_children($el);
+    if (count($kids) < 3) return false;
+    $links = 0;
+    foreach ($kids as $c) {
+        $t = strtolower($c->tagName);
+        if ($t === 'a' || ($c->getElementsByTagName('a')->length === 1 && $c->getElementsByTagName('*')->length <= 3)) $links++;
+    }
+    return $links >= 3 && $links * 2 >= count($kids);
+}
+
+/** Saca todo lo habilitado de una pagina (no toca menu/pie ni los contenidos guardados). */
+function cms_disable_all(string $page): void
+{
+    cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', []);
+}
 
 /** Los hijos "de verdad" de un elemento, con el mismo numero que les da cms_walk. */
 function cms_children(DOMElement $el): array
@@ -441,11 +839,11 @@ function cms_list_defaults(string $page, array $schema): array
     if (!$lists) return $out;
     $dom = cms_load($page);
     if (!$dom) return $out;
-    cms_walk($dom['body'], '', function (DOMElement $el, string $k) use (&$out, $lists) {
-        if (!in_array($k, $lists, true)) return;
+    foreach (cms_keymap($dom) as $k => $el) {
+        if (!in_array((string) $k, $lists, true)) continue;
         $out[$k] = [];
         foreach (array_keys(cms_children($el)) as $i) $out[$k][] = ['src' => $i, 'id' => ''];
-    });
+    }
     return $out;
 }
 
@@ -513,13 +911,19 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
 {
     $dom = cms_load($page);
     if (!$dom) return '';
-    $schema  = cms_schema($page);
-    $content = $content ?? cms_content($page);
+    $map     = cms_keymap($dom);
+    $ids     = [];
+    foreach (array_keys($map) as $k) { $g = cms_gid((string) $k); if ($g !== '') $ids[$g] = 1; }
+    $schema  = cms_schema_all($page, array_keys($ids));
+    $content = $content ?? cms_content_all($page, array_keys($ids));
     $doc     = $dom['doc'];
     $xp      = new DOMXPath($doc);
 
-    /* 1. cada elemento recibe su direccion de molde */
-    cms_walk($dom['body'], '', fn(DOMElement $el, string $k) => $el->setAttribute('data-cms-p', $k));
+    /* 1. cada elemento recibe su direccion de molde (las partes comunes, la suya) */
+    foreach ($map as $k => $el) {
+        $el->setAttribute('data-cms-p', (string) $k);
+        if ($mode === 'super' && preg_match('#^g-([a-z0-9]+)/0$#', (string) $k, $gm)) $el->setAttribute('data-cms-g', $gm[1]);
+    }
 
     /* 2. listas: se reordenan, duplican o borran los bloques de adentro */
     foreach ($schema as $k => $s) {
@@ -580,11 +984,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=3');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=5');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=3');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=5');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }
@@ -711,6 +1115,7 @@ function cms_publish(string $page, string $who): void
     while (count($todas) > 20) @unlink((string) array_shift($todas));
 
     file_put_contents($live, $html, LOCK_EX);
+    cms_touch_abs($live);
 
     $pages = cms_pages();
     if (isset($pages[$page])) {
@@ -720,3 +1125,15 @@ function cms_publish(string $page, string $who): void
         cms_write_json(cms_data() . '/pages.json', $pages);
     }
 }
+
+/* ───────────────────────── GitHub ───────────────────────── */
+
+/** Anota un archivo que cambio, para el commit automatico (ver git.php). */
+function cms_touch_abs(string $abs): void
+{
+    $base = str_replace('\\', '/', cms_site_dir()) . '/';
+    $abs  = str_replace('\\', '/', $abs);
+    if (str_starts_with($abs, $base)) cms_touch(substr($abs, strlen($base)));
+}
+
+require_once __DIR__ . '/git.php';

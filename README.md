@@ -44,6 +44,7 @@ El admin principal tiene un botón **⟳ Actualizar** arriba. Busca en GitHub la
 | `cms/data/content/` | Los valores que cargó el admin de contenidos |
 | `cms/data/backups/` | Las últimas 20 versiones publicadas de cada página |
 | `cms/data/users.json` | Usuarios (contraseñas cifradas) |
+| `cms/data/globals.json` | Partes comunes (menú, pie): qué se edita y sus contenidos |
 | `cms/uploads/` | Fotos subidas desde el panel |
 
 ## Si el cliente cambia su HTML
@@ -54,6 +55,16 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 ## Carpeta de ejemplo
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
+
+## Novedades v0.3
+
+- **Panel más simple**: arriba solo lo que se usa siempre (página, ＋ Nueva página, modo, celular/compu, vista limpia, ver publicada). Escanear, Usuarios y Actualizar están dentro de **⚙ Configuración**.
+- **Para empezar rápido**: en una página sin nada habilitado aparecen dos botones: **🔍 Detectar menú y pie** (los encuentra solos y los hace comunes) y **✨ Habilitar todo en esta página** (todos los textos, fotos y links de una).
+- **Partes comunes (menú, pie)**: se configuran y se editan una sola vez y se publican en todas las páginas. Se reconocen en cada página por su id o sus clases (`header#siteHeader`, `footer.site-footer`). Las tiras de links del menú y del pie quedan como **lista**: el cliente puede sumar, sacar y ordenar páginas.
+- **Links con selector de página**: al editar un link aparece "📄 Elegir una página del sitio…".
+- **＋ Nueva página**: se crea como copia de otra (mismo diseño y partes editables), con título y dirección nuevos. Las páginas creadas desde el panel se pueden borrar (queda copia de seguridad).
+- **⚙ Configuración** (admin principal): qué páginas puede ver y editar el cliente (🔒), **Habilitar todo / Deshabilitar todo** en varias páginas a la vez, eligiendo textos, imágenes y/o links, y si incluye menú y pie.
+- **Commit automático en GitHub**: si en `cms/config.php` están `git_repo` y `git_token` (token con permiso de escritura solo para ese repo), cada guardado hace un commit en la rama `git_branch` con las páginas publicadas y `cms/data` (moldes, partes habilitadas, contenidos, partes comunes). Nunca sube `users.json`. Si falla, la página se publica igual y el panel avisa.
 
 ## Novedades v0.2
 

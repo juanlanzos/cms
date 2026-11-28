@@ -10,7 +10,7 @@ $user = cms_user();
 if (!$user) { http_response_code(401); exit('Tenés que iniciar sesión'); }
 
 $page = (string) ($_REQUEST['page'] ?? '');
-if (!cms_page_ok($page)) { http_response_code(404); exit('Página desconocida'); }
+if (!cms_page_ok($page) || ($user['role'] !== 'super' && !cms_page_open($page))) { http_response_code(404); exit('Página desconocida'); }
 
 /* el admin de contenidos siempre ve su vista; el principal puede elegir */
 $mode = ($user['role'] === 'super' && ($_REQUEST['mode'] ?? '') !== 'editor') ? 'super' : 'editor';
@@ -20,7 +20,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!hash_equals(cms_csrf(), (string) ($_POST['csrf'] ?? ''))) { http_response_code(403); exit('La sesión venció, recargá la página'); }
     $raw = json_decode((string) ($_POST['content'] ?? ''), true);
     if (is_array($raw)) {
-        [$c, $err] = cms_clean_content($raw, cms_schema($page));
+        [$c, $err] = cms_clean_content($raw, cms_schema_all($page));
         if ($err === '') $content = $c; /* si algo no es valido, se muestra lo guardado */
     }
 }

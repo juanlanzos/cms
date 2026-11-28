@@ -130,8 +130,12 @@
     var r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) { badge.style.display = 'none'; return; }
     var t = el.getAttribute('data-cms-t') || 'bloque';
-    badge.textContent = (el.hasAttribute('data-cms-g') ? '🌐 ' : '✎ ') + (NAMES[t] || t);
-    badge.className = el.hasAttribute('data-cms-on') ? 'on' : '';
+    /* la raiz de un modulo se nombra por el modulo; lo de adentro, por su tipo */
+    var mod = el.getAttribute('data-cms-gl');
+    var dentro = el.closest('[data-cms-gl]');
+    badge.textContent = mod ? '🧩 Módulo: ' + mod : '✎ ' + (NAMES[t] || t) + (dentro ? '  ·  ' + dentro.getAttribute('data-cms-gl') : '');
+    if (el.hasAttribute('data-cms-off')) badge.textContent += ' (oculto acá)';
+    badge.className = mod ? 'mod' : (el.hasAttribute('data-cms-on') ? 'on' : '');
     badge.style.display = 'block';
     var top = r.top - 20;
     badge.style.top = (top < 0 ? Math.max(0, r.top) : top) + 'px';

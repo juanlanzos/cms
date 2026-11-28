@@ -21,3 +21,4 @@
   padding: 4px 7px; border-radius: 3px 3px 0 0; white-space: nowrap; letter-spacing: .02em; }
 #cms-badge.on { background: #c2185b; }
 html:not(.cms-ed) #cms-badge { display: none !important; }
+#cms-badge.mod { background: #9333ea; }

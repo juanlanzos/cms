@@ -927,7 +927,10 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
         $el->setAttribute('data-cms-p', (string) $k);
         if (!preg_match('#^g-([a-z0-9]+)/0$#', (string) $k, $gm)) continue;
         /* la raiz de un modulo: se marca para el panel y, si esta apagado en esta pagina, se saca */
-        if ($mode !== 'live') $el->setAttribute('data-cms-g', $gm[1]);
+        if ($mode !== 'live') {
+            $el->setAttribute('data-cms-g', $gm[1]);
+            $el->setAttribute('data-cms-gl', (string) (cms_globals()[$gm[1]]['label'] ?? ''));
+        }
         if (in_array($gm[1], $ocultos, true)) {
             if ($mode === 'live') $el->parentNode->removeChild($el);
             else $el->setAttribute('data-cms-off', '1');
@@ -993,11 +996,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=9');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=10');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=9');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=10');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }

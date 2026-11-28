@@ -22,3 +22,5 @@
 #cms-badge.on { background: #c2185b; }
 html:not(.cms-ed) #cms-badge { display: none !important; }
 #cms-badge.mod { background: #9333ea; }
+/* resaltado desde el navegador de estructura */
+.cms-ed [data-cms-hov] { outline: 2px solid #3a86d6 !important; outline-offset: -2px; background-color: rgba(58, 134, 214, .06); }

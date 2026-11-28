@@ -143,9 +143,80 @@
 
   function setDirty(v) {
     S.dirty = v;
-    var b = document.getElementById('btnSave');
-    if (b) b.disabled = !v;
+    if (v) snapshot();
+    topButtons();
   }
+
+  /* ---------- deshacer / rehacer ----------
+     Se guarda una foto de lo que hay en el panel despues de cada cambio
+     (lo que se escribe seguido cuenta como un solo cambio). */
+
+  function foto() { return JSON.stringify({ schema: S.schema, content: S.content }); }
+
+  function resetHistory() {
+    S.hist = [foto()];
+    S.hi = 0;
+    S.histAt = 0;
+    topButtons();
+  }
+
+  function snapshot() {
+    if (!S.hist) resetHistory();
+    var f = foto();
+    if (f === S.hist[S.hi]) return;
+    S.hist = S.hist.slice(0, S.hi + 1);
+    var ahora = Date.now();
+    if (S.hi > 0 && ahora - S.histAt < 700) S.hist[S.hi] = f; /* escribiendo: se junta */
+    else { S.hist.push(f); S.hi++; }
+    if (S.hist.length > 60) { S.hist.shift(); S.hi--; }
+    S.histAt = ahora;
+  }
+
+  function goHistory(paso) {
+    if (!S.hist) return;
+    var i = S.hi + paso;
+    if (i < 0 || i >= S.hist.length) return;
+    S.hi = i;
+    var f = JSON.parse(S.hist[i]);
+    S.schema = f.schema; S.content = f.content;
+    S.dirty = i > 0;
+    S.histAt = 0;
+    var k = S.sel ? S.sel.k : null;
+    S.sel = null;
+    refresh(k);
+    render();
+    topButtons();
+    toast(paso < 0 ? '↶ Deshecho' : '↷ Rehecho');
+  }
+
+  /** Publicar, deshacer y rehacer viven arriba a la derecha (como en Elementor). */
+  function topButtons() {
+    var pub = document.getElementById('btnPublish');
+    if (pub) {
+      pub.disabled = !S.dirty || !S.saveFn;
+      pub.textContent = S.saveLabel || 'Publicar';
+    }
+    var u = document.getElementById('btnUndo'), r = document.getElementById('btnRedo');
+    if (u) u.disabled = !S.hist || S.hi <= 0;
+    if (r) r.disabled = !S.hist || S.hi >= S.hist.length - 1;
+  }
+
+  (function () {
+    var pub = document.getElementById('btnPublish');
+    if (pub) pub.addEventListener('click', function () { if (S.saveFn && S.dirty) S.saveFn(); });
+    var u = document.getElementById('btnUndo'), r = document.getElementById('btnRedo');
+    if (u) u.addEventListener('click', function () { goHistory(-1); });
+    if (r) r.addEventListener('click', function () { goHistory(1); });
+    document.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      var t = e.target.tagName;
+      var escribiendo = t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT';
+      var key = e.key.toLowerCase();
+      if (key === 's') { e.preventDefault(); if (S.saveFn && S.dirty) S.saveFn(); }
+      else if (key === 'z' && !escribiendo) { e.preventDefault(); goHistory(e.shiftKey ? 1 : -1); }
+      else if (key === 'y' && !escribiendo) { e.preventDefault(); goHistory(1); }
+    });
+  })();
 
   window.addEventListener('beforeunload', function (e) { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -214,9 +285,11 @@
       S.lists = d.lists || {};
       S.pageGlobals = d.globals || [];
       S.hidden = d.hidden || [];
+      S.sectionsKey = d.sections || '';
       if (Array.isArray(S.schema)) S.schema = {};
       if (Array.isArray(S.content)) S.content = {};
       if (Array.isArray(S.lists)) S.lists = {};
+      resetHistory();
       refresh();
       render();
     }).catch(function (e) { toast(e.message, true); });
@@ -254,6 +327,7 @@
     S.device = b.getAttribute('data-dev');
     Array.prototype.forEach.call(devSeg.children, function (x) { x.classList.toggle('on', x === b); });
     document.querySelector('.stage').classList.toggle('mobile', S.device === 'm');
+    document.querySelector('.stage').classList.toggle('tablet', S.device === 't');
     /* con otro ancho cambian las medidas: se vuelve a leer lo elegido */
     if (S.sel) setTimeout(function () { tell({ cmd: 'select', k: S.sel.k, tell: true }); }, 350);
     else render();
@@ -264,7 +338,8 @@
   function setClean(on) {
     S.clean = on;
     btnClean.classList.toggle('on', on);
-    btnClean.textContent = on ? '✏️ Volver a editar' : '👁 Vista limpia';
+    btnClean.textContent = on ? '✏️' : '👁';
+    btnClean.title = on ? 'Volver a editar' : 'Vista limpia: la página como la ve un visitante, sin marcas de edición';
     document.querySelector('.work').classList.toggle('clean', on);
     tell({ cmd: 'clean', on: on });
   }
@@ -295,15 +370,20 @@
   if (btnPages) btnPages.addEventListener('click', function () { S.view = (S.view === 'pages' || S.view === 'newpage') ? 'main' : 'pages'; render(); });
   var btnSettings = document.getElementById('btnSettings');
   if (btnSettings) btnSettings.addEventListener('click', function () { S.view = S.view === 'settings' ? 'main' : 'settings'; render(); });
+  var btnNav = document.getElementById('btnNav');
+  if (btnNav) btnNav.addEventListener('click', function () { S.view = S.view === 'nav' ? 'main' : 'nav'; render(); });
+  var btnSections = document.getElementById('btnSections');
+  if (btnSections) btnSections.addEventListener('click', function () { S.view = S.view === 'sections' ? 'main' : 'sections'; render(); });
   var btnModules = document.getElementById('btnModules');
   if (btnModules) btnModules.addEventListener('click', function () { S.view = S.view === 'modules' ? 'main' : 'modules'; render(); });
 
   /* los botones de arriba se marcan segun la vista abierta */
   function markTop() {
-    [['btnPages', ['pages', 'newpage']], ['btnModules', ['modules']], ['btnSettings', ['settings', 'users']]].forEach(function (x) {
+    [['btnPages', ['pages', 'newpage']], ['btnModules', ['modules']], ['btnNav', ['nav']], ['btnSections', ['sections']], ['btnSettings', ['settings', 'users']]].forEach(function (x) {
       var b = document.getElementById(x[0]);
       if (b) b.classList.toggle('on', x[1].indexOf(S.view) >= 0);
     });
+    topButtons();
   }
 
   /* ---------- mensajes del marco ---------- */
@@ -311,6 +391,9 @@
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     if (e.data.type === 'ready' && S.clean) tell({ cmd: 'clean', on: true });
+    if (e.data.type === 'ready') readPalette();
+    /* estas vistas leen la pagina: se redibujan cuando termina de cargar */
+    if (e.data.type === 'ready' && (S.view === 'sections' || S.view === 'nav')) render();
     if (e.data.type === 'ready' && S.scrollTo) { tell({ cmd: 'scrollto', g: S.scrollTo }); S.scrollTo = null; }
     if (e.data.type === 'ready' && S.reselect) {
       tell({ cmd: 'select', k: S.reselect, tell: true, scroll: true });
@@ -327,6 +410,7 @@
 
   function render() {
     side.innerHTML = '';
+    S.saveFn = null; /* solo las vistas de edicion tienen algo para publicar */
     /* al cambiar de vista (o de modulo) el panel arranca arriba */
     var vista = S.view + '|' + (S.focus || '') + '|' + (S.sel ? 1 : 0);
     if (vista !== S.lastView) { side.scrollTop = 0; S.lastView = vista; }
@@ -335,14 +419,216 @@
     if (S.view === 'newpage') return renderNewPage();
     if (S.view === 'pages') return renderPages();
     if (S.view === 'modules') return renderModules();
+    if (S.view === 'nav') return renderNav();
+    if (S.view === 'sections') return renderSections();
     if (S.view === 'settings') return renderSettings();
     if (S.mode === 'super') renderSuper(); else renderEditor();
+    topButtons();
     var bar = side.querySelector('.savebar');
     var mods = pageModules();
     var intro = side.querySelector('.intro');
     if (mods && intro) intro.parentNode.insertBefore(mods, intro.nextSibling);
     var st = pageStatus();
     if (st) side.insertBefore(st, bar);
+  }
+
+  /* ===== Navegador de estructura (como el Navigator de Elementor) ===== */
+
+  var NAV_IC = { texto: 'T', enlace: '🔗', imagen: '🖼', bloque: '▦' };
+
+  /** Los primeros elementos marcados que hay adentro de uno (sin entrar en ellos). */
+  function navKids(el) {
+    var out = [];
+    (function walk(p) {
+      Array.prototype.forEach.call(p.children, function (c) {
+        if (c.id === 'cms-badge' || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(c.tagName)) return;
+        if (c.hasAttribute('data-cms-k')) out.push(c); else walk(c);
+      });
+    })(el);
+    return out;
+  }
+
+  function navName(el) {
+    var k = el.getAttribute('data-cms-k');
+    var mod = el.getAttribute('data-cms-gl');
+    if (mod) return 'Módulo: ' + mod;
+    var s = S.schema[base(k)];
+    if (s && s.label) return s.label;
+    /* un bloque con titulo adentro se nombra por su titulo */
+    var hd = /^H[1-6]$/.test(el.tagName) ? null : el.querySelector('h1,h2,h3,h4');
+    var t = hd ? sectionName(el, 0) : (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!t) { var im = el.tagName === 'IMG' ? el : el.querySelector('img'); if (im) t = im.getAttribute('alt') || ''; }
+    var tag = el.tagName.toLowerCase();
+    var cls = (el.getAttribute('class') || '').split(/\s+/).filter(function (c) { return c && c.indexOf('cms') !== 0; })[0];
+    return t ? t.slice(0, 34) + (t.length > 34 ? '…' : '') : (cls ? tag + '.' + cls : '<' + tag + '>');
+  }
+
+  function navNode(el, depth) {
+    var k = el.getAttribute('data-cms-k');
+    var t = el.getAttribute('data-cms-t') || 'bloque';
+    var kids = navKids(el);
+    var li = h('li', { class: 'nnode' + (el.hasAttribute('data-cms-on') ? ' on' : '') + (el.hasAttribute('data-cms-off') ? ' off' : '') + (el.hasAttribute('data-cms-gl') ? ' mod' : '') });
+    var sub = null;
+    var abierto = depth < 1;
+    var caret = h('button', { class: 'ncaret', title: kids.length ? 'Abrir / cerrar' : '', on: { click: function (e) {
+      e.stopPropagation();
+      if (!kids.length) return;
+      abierto = !abierto;
+      pintar();
+    } } }, [kids.length ? '▸' : '']);
+    var row = h('div', { class: 'nrow', style: 'padding-left:' + (6 + depth * 14) + 'px', on: {
+      click: function () { tell({ cmd: 'select', k: k, tell: true, scroll: true }); },
+      mouseenter: function () { tell({ cmd: 'hover', k: k }); },
+      mouseleave: function () { tell({ cmd: 'hover', k: null }); }
+    } }, [caret, h('span', { class: 'nic t-' + t, text: el.getAttribute('data-cms-gl') ? '🧩' : (NAV_IC[t] || '▦') }), h('span', { class: 'nname', text: navName(el) })]);
+    li.appendChild(row);
+    function pintar() {
+      caret.textContent = kids.length ? (abierto ? '▾' : '▸') : '';
+      if (sub) { sub.remove(); sub = null; }
+      if (abierto && kids.length) {
+        sub = h('ul', { class: 'ntree' });
+        kids.forEach(function (c) { sub.appendChild(navNode(c, depth + 1)); });
+        li.appendChild(sub);
+      }
+    }
+    pintar();
+    return li;
+  }
+
+  function renderNav() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: '☰ Estructura de la página' }),
+      h('p', { class: 'muted', text: S.mode === 'super'
+        ? 'Todas las partes de la página, una adentro de otra. Tocá una para elegirla; ▸ abre lo que tiene adentro.'
+        : 'Las partes que podés editar, una adentro de otra. Tocá una para elegirla.' })
+    ]));
+    var doc = null;
+    try { doc = frame.contentDocument; } catch (e) { doc = null; }
+    var box = h('div', { class: 'card navcard' });
+    if (!doc || !doc.body) { box.appendChild(h('p', { class: 'muted', text: 'La página todavía está cargando…' })); }
+    else {
+      var raices = navKids(doc.body);
+      if (!raices.length) box.appendChild(h('p', { class: 'muted', text: 'No hay partes para mostrar.' }));
+      var ul = h('ul', { class: 'ntree' });
+      raices.forEach(function (el) { ul.appendChild(navNode(el, 0)); });
+      box.appendChild(ul);
+    }
+    side.appendChild(box);
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+  }
+
+  /* ===== Secciones (agregar, sacar, ordenar) ===== */
+
+  /** Nombre de una seccion: su primer titulo, o lo que dice, o su clase. */
+  function sectionName(el, pos) {
+    if (!el) return 'Sección ' + (pos + 1);
+    var hd = el.querySelector('h1,h2,h3,h4');
+    var t = '';
+    if (hd) { var cl = hd.cloneNode(true); Array.prototype.forEach.call(cl.querySelectorAll('br'), function (b) { b.replaceWith(' '); }); t = cl.textContent.replace(/\s+/g, ' ').trim(); }
+    if (!t) t = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!t) {
+      var cls = (el.getAttribute('class') || '').split(/\s+/).filter(function (c) { return c && c.indexOf('cms') !== 0 && c !== 'reveal'; })[0];
+      t = cls ? cls.replace(/[-_]+/g, ' ') : '';
+    }
+    if (!t && el.querySelector('img,video,iframe')) t = 'Imagen / video';
+    return t ? (t.length > 38 ? t.slice(0, 38) + '…' : t) : 'Sección ' + (pos + 1);
+  }
+
+  function sectionIcon(el) {
+    if (!el) return '▦';
+    if (el.querySelector('video,iframe')) return '▶';
+    if (el.querySelectorAll('img').length > 2) return '▤';
+    if (el.querySelector('img')) return '🖼';
+    if (el.querySelector('form')) return '✉';
+    return '¶';
+  }
+
+  function renderSections() {
+    var L = S.sectionsKey;
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: '🧱 Secciones' }),
+      h('p', { class: 'muted', text: 'Los bloques grandes de esta página, de arriba hacia abajo. Podés agregar (copiando una que ya existe), sacar, duplicar y cambiar el orden.' })
+    ]));
+    if (!L) {
+      side.appendChild(h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'No encontré secciones en esta página.' })]));
+    } else if (!(S.schema[L] && S.schema[L].props.indexOf('lista') >= 0)) {
+      side.appendChild(h('div', { class: 'card' }, [
+        h('p', { text: 'Las secciones de esta página todavía no se pueden mover.' }),
+        h('button', { class: 'btn primary', on: { click: function (e) {
+          if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
+          e.target.disabled = true;
+          api('sections_enable').then(function () {
+            done('Secciones activadas ✔');
+            loadPage();
+            S.view = 'sections';
+          }).catch(function (er) { toast(er.message, true); e.target.disabled = false; });
+        } } }, ['✓ Activar secciones'])
+      ]));
+    } else {
+      var arr = items(L);
+      var els = itemEls(L);
+      var box = h('div', { class: 'card' });
+      var ul = h('div', { class: 'seclist' });
+      arr.forEach(function (it, pos) {
+        var el = els[pos];
+        ul.appendChild(h('div', { class: 'secrow' }, [
+          h('span', { class: 'secic', text: sectionIcon(el) }),
+          h('button', { class: 'link itemname', title: 'Ver en la página', on: { click: function () { tell({ cmd: 'reveal', list: L, pos: pos }); } } },
+            [sectionName(el, pos) + (it.id ? ' (copia)' : '')]),
+          h('div', { class: 'itembtns' }, [
+            h('button', { class: 'btn small', title: 'Subir', disabled: pos === 0, on: { click: function () { itemOp(L, pos, 'up'); } } }, ['↑']),
+            h('button', { class: 'btn small', title: 'Bajar', disabled: pos >= arr.length - 1, on: { click: function () { itemOp(L, pos, 'down'); } } }, ['↓']),
+            h('button', { class: 'btn small', title: 'Duplicar (la copia queda abajo)', on: { click: function () { itemOp(L, pos, 'dup'); } } }, ['⧉']),
+            h('button', { class: 'btn small danger', title: 'Sacar esta sección', disabled: arr.length < 2, on: { click: function () {
+              itemOp(L, pos, 'del', '¿Sacar la sección «' + sectionName(el, pos) + '»?\n\nSe saca del sitio al publicar. Si fue un error: ↶ Deshacer.');
+            } } }, ['🗑'])
+          ])
+        ]));
+      });
+      box.appendChild(ul);
+      /* agregar: copia de cualquier seccion de la pagina, al final */
+      var pick = h('select', {}, arr.map(function (it, pos) { return h('option', { value: String(pos), text: sectionIcon(els[pos]) + '  ' + sectionName(els[pos], pos) }); }));
+      box.appendChild(h('div', { class: 'secadd' }, [
+        h('span', { class: 'muted small', text: '＋ Agregar una sección igual a:' }),
+        pick,
+        h('button', { class: 'btn primary', on: { click: function () { itemOp(L, parseInt(pick.value, 10), 'add'); } } }, ['＋ Agregar al final'])
+      ]));
+      box.appendChild(h('p', { class: 'muted small', text: 'Después de agregarla, tocá sus textos y fotos en la página para cambiarlos. Los cambios se ven al instante y salen al sitio cuando tocás Publicar (arriba a la derecha).' }));
+      side.appendChild(box);
+    }
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+    /* las secciones son contenido: se publican igual en los dos modos */
+    side.appendChild(saveBar('Publicar', publishContent));
+  }
+
+  function publishContent() {
+    api('save_content', { content: S.content }).then(function (d) {
+      S.content = Array.isArray(d.content) ? {} : d.content;
+      setDirty(false);
+      resetHistory();
+      done('Publicado ✔', d.others);
+      refresh();
+      render();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /** Los colores que mas usa la pagina (texto y fondos), para elegir rapido. */
+  function readPalette() {
+    try {
+      var doc = frame.contentDocument, win = frame.contentWindow;
+      var cuenta = {};
+      var els = doc.body.querySelectorAll('*');
+      for (var i = 0; i < els.length && i < 3000; i++) {
+        var cs = win.getComputedStyle(els[i]);
+        [cs.color, cs.backgroundColor].forEach(function (c) {
+          var m = (c || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+          if (!m || (m[4] !== undefined && parseFloat(m[4]) < 0.9)) return;
+          var hx = '#' + [m[1], m[2], m[3]].map(function (x) { return ('0' + parseInt(x, 10).toString(16)).slice(-2); }).join('');
+          cuenta[hx] = (cuenta[hx] || 0) + 1;
+        });
+      }
+      S.palette = Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a]; }).slice(0, 10);
+    } catch (e) { S.palette = []; }
   }
 
   /* ===== Módulos ===== */
@@ -518,10 +804,12 @@
     ]);
   }
 
+  /** El boton de guardar vive arriba (btnPublish); aca queda solo el ancla del pie del panel. */
   function saveBar(label, fn) {
-    return h('div', { class: 'savebar' }, [
-      h('button', { class: 'btn primary', id: 'btnSave', disabled: !S.dirty, on: { click: fn } }, [label])
-    ]);
+    S.saveLabel = label;
+    S.saveFn = fn;
+    topButtons();
+    return h('div', { class: 'savebar' });
   }
 
   /** Con una parte elegida, el panel muestra solo sus controles y este boton para volver. */
@@ -692,6 +980,7 @@
         S.schema = Array.isArray(d.schema) ? {} : d.schema;
         S.lists = Array.isArray(d.lists) ? {} : (d.lists || {});
         setDirty(false);
+        resetHistory();
         done('Guardado ✔', d.others);
         render();
       }).catch(function (e) { toast(e.message, true); });
@@ -791,7 +1080,7 @@
     var keys = Object.keys(S.schema);
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: 'Editar contenido' }),
-      h('p', { class: 'muted', html: 'Hacé clic en una parte <span class="green">marcada en verde</span> (o elegila en la lista de abajo). Los cambios se ven al instante y se publican al tocar <b>Guardar y publicar</b>.' }),
+      h('p', { class: 'muted', html: 'Hacé clic en una parte <span class="green">marcada</span> (o elegila en la lista de abajo). Los cambios se ven al instante y salen al sitio con el botón verde <b>Publicar</b> (arriba a la derecha).' }),
       h('p', { class: 'muted small', html: '💡 Si algo está escondido (por ejemplo, el menú cerrado), abrilo con <b>Alt + clic</b>.' })
     ]));
 
@@ -830,11 +1119,12 @@
     }
 
     if (S.sel && (S.schema[base(S.sel.k)] || S.sel.item)) side.appendChild(backToParts()); else side.appendChild(partList('Lo que podés editar acá (' + keys.length + ')', keys, 'Nada habilitado todavía.'));
-    side.appendChild(saveBar('Guardar y publicar', function () {
+    side.appendChild(saveBar('Publicar', function () {
       tell({ cmd: 'select', k: null });
       api('save_content', { content: S.content }).then(function (d) {
         S.content = Array.isArray(d.content) ? {} : d.content;
         setDirty(false);
+        resetHistory();
         done('Publicado ✔', d.others);
         S.sel = null;
         refresh();
@@ -945,8 +1235,14 @@
         wrap.appendChild(h('input', { type: 'text', value: has ? cur : '', placeholder: 'Ej: 300px, 50%, auto', on: { change: function (e) { set(e.target.value.trim()); } } }));
         break;
       case 'color':
+        var picker = h('input', { type: 'color', value: cur || '#ffffff', on: { input: function (e) { set(e.target.value); } } });
+        if (S.palette && S.palette.length) {
+          wrap.appendChild(h('div', { class: 'swatches', title: 'Colores del sitio' }, S.palette.map(function (c) {
+            return h('button', { class: 'sw' + (String(cur).toLowerCase() === c ? ' on' : ''), style: 'background:' + c, title: c, on: { click: function () { picker.value = c; set(c); render(); } } });
+          })));
+        }
         wrap.appendChild(h('div', { class: 'row' }, [
-          h('input', { type: 'color', value: cur || '#ffffff', on: { input: function (e) { set(e.target.value); } } }),
+          picker,
           cur ? null : h('small', { class: 'muted', text: 'sin color propio' }),
           reset
         ]));
@@ -1021,7 +1317,7 @@
     });
   }
 
-  function itemOp(L, pos, op) {
+  function itemOp(L, pos, op, msg) {
     var arr = items(L);
     var it = arr[pos];
     if (!it) return;
@@ -1032,9 +1328,14 @@
       arr.splice(pos + 1, 0, { src: it.src, id: id });
       /* la copia arranca con los mismos textos y fotos que el original */
       eachKeyOf(L, it, function (k, b) { S.content[b + '@' + id] = JSON.parse(JSON.stringify(S.content[k])); });
+    } else if (op === 'add') {
+      var id2 = newId();
+      arr.push({ src: it.src, id: id2 });
+      eachKeyOf(L, it, function (k, b) { S.content[b + '@' + id2] = JSON.parse(JSON.stringify(S.content[k])); });
+      toast('Sección agregada al final ✔ (falta Publicar)');
     } else if (op === 'del') {
       if (arr.length < 2) { toast('Tiene que quedar al menos un bloque', true); return; }
-      if (!confirm('¿Borrar este bloque?')) return;
+      if (!confirm(msg || '¿Borrar este bloque?')) return;
       arr.splice(pos, 1);
       if (it.id) eachKeyOf(L, it, function (k) { delete S.content[k]; });
     } else return;
@@ -1043,7 +1344,8 @@
     setDirty(true);
     S.sel = null;
     render();
-    refresh(L);
+    /* desde la vista de secciones no se cambia de vista: solo se recarga la pagina */
+    refresh(S.view === 'main' ? L : null);
   }
 
   function itemButtons(L, pos, total) {

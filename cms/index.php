@@ -54,7 +54,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="stylesheet" href="assets/admin.css?v=9">
+<link rel="stylesheet" href="assets/admin.css?v=11">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -96,24 +96,31 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
       <label class="pagepicker" title="Elegí qué página editar">📄 <select id="pageSel" aria-label="Página"></select></label>
       <button class="btn" id="btnPages" title="Todas las páginas: crear, pasar a borrador, activar o borrar">📄 Páginas</button>
       <button class="btn" id="btnModules" title="Encabezado, menú y pie: se editan una vez y elegís en qué páginas se muestran">🧩 Módulos</button>
+      <button class="btn" id="btnSections" title="Agregar, sacar, duplicar y ordenar las secciones de esta página">🧱 Secciones</button>
+      <button class="btn" id="btnNav" title="Estructura de la página: todas las partes, una adentro de otra">☰ Estructura</button>
+      <span class="spacer"></span>
       <?php if ($user['role'] === 'super'): ?>
         <div class="seg" id="modeSeg" title="Qué estás haciendo">
-          <button data-mode="super" class="on" title="Elegís qué partes puede cambiar el cliente">🛠 Qué se puede editar</button>
-          <button data-mode="editor" title="Cambiás textos, fotos y links como lo haría el cliente">✏️ Editar contenido</button>
+          <button data-mode="super" class="on" title="Elegís qué partes puede cambiar el cliente">🛠 Qué se edita</button>
+          <button data-mode="editor" title="Cambiás textos, fotos y links como lo haría el cliente">✏️ Editar</button>
         </div>
       <?php endif; ?>
-      <span class="spacer"></span>
       <div class="seg" id="devSeg" title="Cómo se ve">
-        <button data-dev="d" class="on" title="Ver como en una computadora">🖥</button>
-        <button data-dev="m" title="Ver como en un celular">📱</button>
+        <button data-dev="d" class="on" title="Computadora">🖥</button>
+        <button data-dev="t" title="Tablet (usa los valores de computadora)">▭</button>
+        <button data-dev="m" title="Celular">📱</button>
       </div>
-      <button class="btn" id="btnClean" title="Muestra la página como la ve un visitante, sin los recuadros de edición">👁 Vista limpia</button>
-      <a class="btn" id="btnView" target="_blank" rel="noopener" title="Abre la página publicada en otra pestaña">Ver publicada ↗</a>
+      <span class="spacer"></span>
+      <button class="btn icon" id="btnClean" title="Vista limpia: la página como la ve un visitante, sin marcas de edición">👁</button>
+      <a class="btn icon" id="btnView" target="_blank" rel="noopener" title="Ver la página publicada en otra pestaña">↗</a>
       <?php if ($user['role'] === 'super'): ?>
-        <button class="btn" id="btnSettings" title="Páginas, qué se edita, menú y pie, usuarios y mantenimiento">⚙ Configuración</button>
+        <button class="btn icon" id="btnSettings" title="Configuración: qué edita el cliente, usuarios y mantenimiento">⚙</button>
       <?php endif; ?>
+      <button class="btn icon" id="btnUndo" title="Deshacer (Ctrl+Z)" disabled>↶</button>
+      <button class="btn icon" id="btnRedo" title="Rehacer (Ctrl+Y)" disabled>↷</button>
+      <button class="btn publish" id="btnPublish" title="Publicar los cambios en el sitio (Ctrl+S)" disabled>Publicar</button>
       <span class="who" title="<?= $e(CMS_ROLES[$user['role']]) ?>"><?= $e($user['username']) ?></span>
-      <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><button class="btn" name="action" value="logout">Salir</button></form>
+      <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><button class="btn icon" name="action" value="logout" title="Salir">⏻</button></form>
     </header>
     <main class="work">
       <div class="stage"><iframe id="frame" name="frame" title="Página"></iframe></div>
@@ -121,7 +128,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </main>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=9"></script>
+  <script src="assets/admin.js?v=13"></script>
 <?php endif; ?>
 </body>
 </html>

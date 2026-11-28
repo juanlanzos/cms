@@ -87,7 +87,7 @@ function datos_pagina(string $page): array
 {
     $ids = cms_page_globals($page);
     $sc  = cms_schema_all($page, $ids);
-    return ['schema' => $sc, 'content' => cms_content_all($page, $ids), 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page)];
+    return ['schema' => $sc, 'content' => cms_content_all($page, $ids), 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page), 'sections' => cms_sections_key($page)];
 }
 
 switch ($action) {
@@ -231,6 +231,15 @@ switch ($action) {
         catch (Throwable $e) { out(false, $e->getMessage(), 422); }
         out(true, ['pages' => paginas_para($isSuper)]);
 
+    /* secciones: se habilitan con un clic (cualquiera de los dos roles) */
+    case 'sections_enable':
+        pagina_ok($page);
+        $GLOBALS['cms_what'] = 'habilitar secciones en ' . titulo($page);
+        try { cms_enable_sections($page); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        cms_publish($page, $who);
+        out(true, datos_pagina($page));
+
     case 'delete_page':
         pagina_ok($page);
         $GLOBALS['cms_what'] = 'borrar página ' . titulo($page);
@@ -264,7 +273,10 @@ switch ($action) {
         $GLOBALS['cms_what'] = 'habilitar todo en ' . count($lista) . ' páginas';
         @set_time_limit(180);
         $n = 0;
-        foreach ($lista as $p) $n += cms_enable_all($p, $types, $donde);
+        foreach ($lista as $p) {
+            $n += cms_enable_all($p, $types, $donde);
+            if ($donde !== 'comunes') { try { cms_enable_sections($p); } catch (Throwable $e) { /* pagina sin secciones */ } }
+        }
         foreach (array_keys(cms_pages()) as $p) cms_publish((string) $p, $who); /* el menu/pie pudo cambiar en todas */
         out(true, ['added' => $n]);
 

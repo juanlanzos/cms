@@ -56,6 +56,13 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.5
+
+- **Publicar arriba a la derecha** (verde), con **↶ Deshacer / ↷ Rehacer** (también Ctrl+Z, Ctrl+Y y Ctrl+S para publicar).
+- **☰ Estructura**: el árbol de la página (módulos, secciones, partes) para elegir cualquier cosa, como el Navigator de Elementor.
+- **🧱 Secciones**: agregar (copiando una existente), duplicar, ordenar y sacar las secciones de la página. Se activan con un clic; *Habilitar todo* también las activa.
+- **Vista tablet** (768 px) además de compu y celular, y **paleta con los colores del sitio** en los campos de color.
+
 ## Novedades v0.4
 
 - **Estética tipo constructor visual (estilo Elementor)**: barra oscura arriba, panel a la izquierda, partes en grilla de íconos, controles en pestañas **Contenido / Estilo / Avanzado** con secciones plegables, y una etiqueta flotante al pasar el mouse por la página.

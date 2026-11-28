@@ -260,6 +260,24 @@
       document.documentElement.classList.toggle('cms-ed', !clean);
       if (selected) { if (clean) selected.removeAttribute('data-cms-sel'); else selected.setAttribute('data-cms-sel', '1'); }
     }
+    if (d.cmd === 'reveal') {
+      /* ir hasta una seccion de una lista y resaltarla */
+      var it = document.querySelector('[data-cms-list="' + d.list + '"][data-cms-item="' + d.pos + '"]');
+      if (it) {
+        var rr = it.getBoundingClientRect();
+        window.scrollTo({ top: Math.max(0, window.scrollY + rr.top - 40), behavior: 'instant' });
+        it.setAttribute('data-cms-flash', '1');
+        setTimeout(function () { it.removeAttribute('data-cms-flash'); }, 1600);
+      }
+    }
+    if (d.cmd === 'hover') {
+      /* resaltado desde el navegador de estructura */
+      Array.prototype.forEach.call(document.querySelectorAll('[data-cms-hov]'), function (x) { x.removeAttribute('data-cms-hov'); });
+      var hv = d.k ? byK(d.k) : null;
+      if (hv) hv.setAttribute('data-cms-hov', '1');
+      hovered = hv;
+      placeBadge();
+    }
     if (d.cmd === 'scrollto') {
       /* ir hasta un modulo (encabezado, menu, pie) y resaltarlo un momento */
       var g = document.querySelector('[data-cms-g="' + d.g + '"]');

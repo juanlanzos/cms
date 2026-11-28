@@ -837,7 +837,7 @@ function cms_children(DOMElement $el): array
 function cms_list_defaults(string $page, array $schema): array
 {
     $out = [];
-    $lists = array_keys(array_filter($schema, fn($s) => in_array('lista', (array) ($s['props'] ?? []), true)));
+    $lists = array_map('strval', array_keys(array_filter($schema, fn($s) => in_array('lista', (array) ($s['props'] ?? []), true))));
     if (!$lists) return $out;
     $dom = cms_load($page);
     if (!$dom) return $out;
@@ -938,8 +938,10 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
     }
 
     /* 2. listas: se reordenan, duplican o borran los bloques de adentro */
-    foreach ($schema as $k => $s) {
-        if (!in_array('lista', (array) $s['props'], true)) continue;
+    /* de adentro hacia afuera: asi una seccion duplicada se lleva sus listas ya armadas */
+    $listas = array_filter($schema, fn($s) => in_array('lista', (array) $s['props'], true));
+    uksort($listas, fn($a, $b) => substr_count((string) $b, '.') <=> substr_count((string) $a, '.'));
+    foreach ($listas as $k => $s) {
         $el = $xp->query('//*[@data-cms-p="' . $k . '"]')->item(0);
         if (!($el instanceof DOMElement)) continue;
         $items = $content[$k]['_items'] ?? null;
@@ -996,11 +998,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=10');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=11');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=10');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=11');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }
@@ -1241,4 +1243,43 @@ function cms_modules_overview(): array
         }
     }
     return $out;
+}
+
+/* ───────────────────────── secciones ─────────────────────────
+   Las secciones de una pagina son los bloques de su contenedor principal
+   (normalmente <main>). Se manejan como una lista: duplicar, ordenar,
+   ocultar y sacar, sin tocar el molde. */
+
+/** Direccion del contenedor de secciones de una pagina ('' si no se encuentra). */
+function cms_sections_key(string $page): string
+{
+    $dom = cms_load($page);
+    if (!$dom) return '';
+    $mejor = '';
+    $max = 0;
+    foreach (cms_keymap($dom) as $k => $el) {
+        $k = (string) $k;
+        if (cms_gid($k) !== '') continue;
+        $n = count(cms_children($el));
+        if (strtolower($el->tagName) === 'main' && $n >= 2) return $k;
+        if (substr_count($k, '.') > 1 || $n < 3) continue;
+        $bloques = 0;
+        foreach (cms_children($el) as $c) if (in_array(strtolower($c->tagName), ['section', 'article', 'div'], true)) $bloques++;
+        if ($bloques >= 3 && $bloques > $max) { $max = $bloques; $mejor = $k; }
+    }
+    return $mejor;
+}
+
+/** Habilita el manejo de secciones en una pagina. Devuelve la direccion del contenedor. */
+function cms_enable_sections(string $page): string
+{
+    $k = cms_sections_key($page);
+    if ($k === '') throw new RuntimeException('No encontré las secciones de esta página');
+    $sc = cms_schema($page);
+    if (!in_array('lista', (array) ($sc[$k]['props'] ?? []), true)) {
+        $sc[$k] = ['label' => 'Secciones de la página', 'type' => 'bloque', 'tag' => 'main',
+                   'props' => array_values(array_unique(array_merge((array) ($sc[$k]['props'] ?? []), ['lista'])))];
+        cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sc);
+    }
+    return $k;
 }

@@ -1,4 +1,4 @@
 # Los archivos internos del CMS no se abren desde el navegador
-<FilesMatch "^(lib|config)\.php$">
+<FilesMatch "^(lib|config|config\.local|git|updater)\.php$">
   Require all denied
 </FilesMatch>

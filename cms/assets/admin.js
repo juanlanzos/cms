@@ -31,6 +31,23 @@
   };
 
   var TYPE_NAMES = { texto: 'Texto', enlace: 'Botón / link', imagen: 'Imagen', bloque: 'Bloque / sección' };
+  var TYPE_ICON = { texto: 'T', enlace: '🔗', imagen: '🖼', bloque: '▦' };
+
+  /* Las propiedades se agrupan como en un constructor visual:
+     Contenido / Estilo / Avanzado, y adentro en secciones. */
+  var TABS = [
+    { id: 'contenido', name: 'Contenido', ic: '✎', sects: [{ t: '', p: ['texto', 'enlace', 'imagen', 'alt', 'lista'] }] },
+    { id: 'estilo', name: 'Estilo', ic: '◐', sects: [
+      { t: 'Tipografía', p: ['color', 'tamano_letra', 'peso', 'alineacion'] },
+      { t: 'Fondo', p: ['fondo', 'fondo_imagen'] },
+      { t: 'Efectos', p: ['filtro', 'opacidad', 'redondeo'] }
+    ] },
+    { id: 'avanzado', name: 'Avanzado', ic: '⚙', sects: [
+      { t: 'Espaciado', p: ['margen', 'relleno'] },
+      { t: 'Tamaño', p: ['ancho', 'alto'] },
+      { t: 'Visibilidad', p: ['visible'] }
+    ] }
+  ];
 
   /* ---------- utilidades ---------- */
 
@@ -155,7 +172,7 @@
     var t = String(p.title || '').split(/\s[|\-–]\s/)[0];
     if (t.length > 45) t = t.slice(0, 45) + '…';
     var n = /^index\.html?$/i.test(k) ? '🏠 Inicio' : (/^404/.test(k) ? '⚠ Página de error (404)' : u + (t ? '  ·  ' + t : ''));
-    return (p.locked ? '🔒 ' : '') + n + (p.created ? '  (nueva)' : '');
+    return (p.locked ? '🔒 ' : '') + n + (p.draft ? '  — BORRADOR' : '');
   }
 
   function fillPages(pages) {
@@ -182,6 +199,7 @@
   pageSel.addEventListener('change', function () {
     if (S.dirty && !confirm('Hay cambios sin guardar. ¿Salir igual?')) { pageSel.value = S.page; return; }
     S.page = pageSel.value;
+    S.focus = null;
     loadPage();
   });
 
@@ -195,6 +213,7 @@
       S.content = d.content || {};
       S.lists = d.lists || {};
       S.pageGlobals = d.globals || [];
+      S.hidden = d.hidden || [];
       if (Array.isArray(S.schema)) S.schema = {};
       if (Array.isArray(S.content)) S.content = {};
       if (Array.isArray(S.lists)) S.lists = {};
@@ -272,16 +291,27 @@
     }).catch(function (e) { toast(e.message, true); })
       .then(function () { btnUpdate.disabled = false; });
   }
-  var btnNew = document.getElementById('btnNew');
-  if (btnNew) btnNew.addEventListener('click', function () { S.view = S.view === 'newpage' ? 'main' : 'newpage'; render(); });
+  var btnPages = document.getElementById('btnPages');
+  if (btnPages) btnPages.addEventListener('click', function () { S.view = (S.view === 'pages' || S.view === 'newpage') ? 'main' : 'pages'; render(); });
   var btnSettings = document.getElementById('btnSettings');
   if (btnSettings) btnSettings.addEventListener('click', function () { S.view = S.view === 'settings' ? 'main' : 'settings'; render(); });
+  var btnModules = document.getElementById('btnModules');
+  if (btnModules) btnModules.addEventListener('click', function () { S.view = S.view === 'modules' ? 'main' : 'modules'; render(); });
+
+  /* los botones de arriba se marcan segun la vista abierta */
+  function markTop() {
+    [['btnPages', ['pages', 'newpage']], ['btnModules', ['modules']], ['btnSettings', ['settings', 'users']]].forEach(function (x) {
+      var b = document.getElementById(x[0]);
+      if (b) b.classList.toggle('on', x[1].indexOf(S.view) >= 0);
+    });
+  }
 
   /* ---------- mensajes del marco ---------- */
 
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     if (e.data.type === 'ready' && S.clean) tell({ cmd: 'clean', on: true });
+    if (e.data.type === 'ready' && S.scrollTo) { tell({ cmd: 'scrollto', g: S.scrollTo }); S.scrollTo = null; }
     if (e.data.type === 'ready' && S.reselect) {
       tell({ cmd: 'select', k: S.reselect, tell: true, scroll: true });
       S.reselect = null;
@@ -297,28 +327,195 @@
 
   function render() {
     side.innerHTML = '';
+    /* al cambiar de vista (o de modulo) el panel arranca arriba */
+    var vista = S.view + '|' + (S.focus || '') + '|' + (S.sel ? 1 : 0);
+    if (vista !== S.lastView) { side.scrollTop = 0; S.lastView = vista; }
+    markTop();
     if (S.view === 'users') return renderUsers();
     if (S.view === 'newpage') return renderNewPage();
+    if (S.view === 'pages') return renderPages();
+    if (S.view === 'modules') return renderModules();
     if (S.view === 'settings') return renderSettings();
     if (S.mode === 'super') renderSuper(); else renderEditor();
-    pageFoot();
+    var bar = side.querySelector('.savebar');
+    var mods = pageModules();
+    var intro = side.querySelector('.intro');
+    if (mods && intro) intro.parentNode.insertBefore(mods, intro.nextSibling);
+    var st = pageStatus();
+    if (st) side.insertBefore(st, bar);
   }
 
-  /** Abajo del panel: borrar la pagina (solo las creadas desde el panel). */
-  function pageFoot() {
-    var p = S.pages[S.page];
-    if (!p || !p.created) return;
-    side.appendChild(h('div', { class: 'card' }, [
-      h('p', { class: 'muted', text: 'Esta página se creó desde el panel' + (p.from ? ' (copia de ' + ((S.pages[p.from] || {}).title || p.from) + ')' : '') + '.' }),
-      h('button', { class: 'btn small danger', on: { click: function () {
-        if (!confirm('¿Borrar la página "' + p.title + '"?\n\nSe saca del sitio (queda una copia de seguridad en el servidor). Si está en el menú, acordate de sacar el link.')) return;
-        api('delete_page').then(function (d) {
-          done('Página borrada ✔');
-          S.page = '';
-          fillPages(d.pages);
-        }).catch(function (e) { toast(e.message, true); });
-      } } }, ['🗑 Borrar esta página'])
+  /* ===== Módulos ===== */
+
+  /** Prende o apaga un modulo en una o varias paginas. usar = {pagina: true|false} */
+  function setModulePages(id, usar) {
+    return api('module_pages', { id: id, pages: usar }).then(function (d) {
+      S.pages = d.pages;
+      return d;
+    });
+  }
+
+  /** En cada pagina: interruptores para mostrar u ocultar sus modulos. */
+  function pageModules() {
+    var ids = (S.pageGlobals || []).filter(function (id) { return S.globals[id]; });
+    if (!ids.length || S.focus) return null;
+    var ocultos = ids.filter(function (id) { return (S.hidden || []).indexOf(id) >= 0; }).length;
+    var inner = h('div', { class: 'in' });
+    var box = h('details', { class: 'card mods', open: ocultos > 0 || S.modsOpen }, [
+      h('summary', { text: '🧩 Módulos en esta página · ' + (ids.length - ocultos) + ' de ' + ids.length + ' visibles' }), inner
+    ]);
+    box.addEventListener('toggle', function () { S.modsOpen = box.open; });
+    ids.forEach(function (id) {
+      var on = (S.hidden || []).indexOf(id) < 0;
+      var sw = h('input', { type: 'checkbox', checked: on, on: { change: function (e) {
+        if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) { e.target.checked = !e.target.checked; return; }
+        var usar = {}; usar[S.page] = e.target.checked;
+        setModulePages(id, usar).then(function () {
+          done(S.globals[id].label + (e.target.checked ? ' se muestra en esta página ✔' : ' oculto en esta página ✔'));
+          loadPage();
+        }).catch(function (er) { toast(er.message, true); e.target.checked = !e.target.checked; });
+      } } });
+      inner.appendChild(h('div', { class: 'modrow' }, [
+        h('label', { class: 'switch' }, [sw, h('span', { text: S.globals[id].label })]),
+        h('button', { class: 'btn small', title: 'Editar este módulo', on: { click: function () { focusModule(id); } } }, ['✎'])
+      ]));
+    });
+    return box;
+  }
+
+  /** Abre un modulo para editarlo: el panel muestra solo sus partes y la pagina va hasta el. */
+  function focusModule(id) {
+    S.focus = id;
+    S.sel = null;
+    S.view = 'main';
+    render();
+    tell({ cmd: 'scrollto', g: id });
+  }
+
+  function renderModules() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: '🧩 Módulos' }),
+      h('p', { class: 'muted', text: 'El encabezado, el menú y el pie se editan una sola vez y se publican en todas las páginas. Elegí en cuáles se muestra cada uno.' })
     ]));
+    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
+    side.appendChild(box);
+    api('modules').then(function (mods) {
+      box.remove();
+      var ids = Array.isArray(mods) ? [] : Object.keys(mods);
+      if (!ids.length) {
+        var vacio = h('div', { class: 'card' }, [
+          h('p', { html: 'Todavía no hay módulos.' }),
+          S.user.role === 'super'
+            ? h('p', { class: 'muted', html: 'Abrí cualquier página en <b>🛠 Qué se puede editar</b> y tocá <b>🔍 Detectar menú y pie</b>, o elegí un bloque y tocá <b>🧩 Convertir en módulo</b>.' })
+            : h('p', { class: 'muted', text: 'Pedile al admin principal que los cree.' })
+        ]);
+        side.appendChild(vacio);
+      }
+      var orden = Array.prototype.map.call(pageSel.options, function (o) { return o.value; });
+      ids.forEach(function (id) {
+        var m = mods[id];
+        var ps = orden.filter(function (p) { return Object.prototype.hasOwnProperty.call(m.pages, p); });
+        var visibles = ps.filter(function (p) { return m.pages[p]; }).length;
+        var chks = {};
+        var lista = h('div', { class: 'modpages' });
+        ps.forEach(function (p) {
+          chks[p] = h('input', { type: 'checkbox', checked: !!m.pages[p] });
+          lista.appendChild(h('label', { class: 'chk' }, [chks[p], h('span', { text: pageName(p).replace(/^🔒 /, '') })]));
+        });
+        var det = h('details', { class: 'sect' }, [h('summary', { text: 'Dónde se muestra (' + visibles + ' de ' + ps.length + ' páginas)' }), h('div', { class: 'in' }, [
+          h('div', { class: 'row' }, [
+            h('button', { class: 'btn small', on: { click: function () { ps.forEach(function (p) { chks[p].checked = true; }); } } }, ['Todas']),
+            h('button', { class: 'btn small', on: { click: function () { ps.forEach(function (p) { chks[p].checked = false; }); } } }, ['Ninguna'])
+          ]),
+          lista,
+          h('button', { class: 'btn primary', on: { click: function (e) {
+            var usar = {};
+            ps.forEach(function (p) { usar[p] = chks[p].checked; });
+            e.target.disabled = true;
+            setModulePages(id, usar).then(function (d) {
+              done('Listo: ' + d.changed + ' página' + (d.changed === 1 ? '' : 's') + ' actualizada' + (d.changed === 1 ? '' : 's') + ' ✔');
+              render();
+            }).catch(function (er) { toast(er.message, true); e.target.disabled = false; });
+          } } }, ['Guardar'])
+        ])]);
+        var acciones = [
+          h('button', { class: 'btn primary', on: { click: function () {
+            /* se abre en una pagina donde se ve (la actual si se ve ahi) */
+            var p = m.pages[S.page] ? S.page : (ps.filter(function (x) { return m.pages[x]; })[0] || ps[0]);
+            if (!p) return;
+            if (S.dirty && p !== S.page && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return;
+            S.focus = id;
+            if (p !== S.page) { S.page = p; pageSel.value = p; S.scrollTo = id; loadPage(); }
+            else focusModule(id);
+          } } }, ['✎ Editar módulo'])
+        ];
+        if (S.user.role === 'super') {
+          acciones.push(h('button', { class: 'btn small', on: { click: function () {
+            var n = prompt('Nuevo nombre del módulo:', m.label);
+            if (!n) return;
+            api('rename_global', { id: id, label: n }).then(function (d) { S.globals = d.globals; done('Renombrado ✔'); render(); })
+              .catch(function (er) { toast(er.message, true); });
+          } } }, ['Renombrar']));
+          acciones.push(h('button', { class: 'btn small danger', on: { click: function () {
+            if (!confirm('¿Que «' + m.label + '» deje de ser un módulo?\n\nCada página vuelve a mostrar su versión original y se pierde lo que se cargó en el módulo.')) return;
+            api('remove_global', { id: id }).then(function (d) { S.globals = Array.isArray(d.globals) ? {} : d.globals; done('Ya no es un módulo ✔'); render(); })
+              .catch(function (er) { toast(er.message, true); });
+          } } }, ['Dejar de ser módulo']));
+        }
+        side.appendChild(h('div', { class: 'card modcard' }, [
+          h('div', { class: 'modhead' }, [
+            h('span', { class: 'modic', text: /pie|footer/i.test(m.label) ? '▁' : (/men[uú]|nav/i.test(m.label) ? '☰' : '▔') }),
+            h('div', {}, [h('b', { text: m.label }), h('br'), h('small', { class: 'muted', text: 'Se muestra en ' + visibles + ' de ' + ps.length + ' páginas · ' + m.parts + ' partes editables' })])
+          ]),
+          h('div', { class: 'row wrap' }, acciones),
+          det
+        ]));
+      });
+      side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function esFija(k) { return /^index\.html?$/i.test(k) || /^404/.test(k); }
+
+  /** Cambia el estado de una pagina: 'draft' (borrador) o 'active' (publicada). */
+  function setStatus(k, status) {
+    var p = S.pages[k] || {};
+    var msg = status === 'draft'
+      ? '¿Pasar "' + pageName(k) + '" a borrador?\n\nSale del sitio (quien entre a esa dirección ve "página no encontrada"), pero la podés seguir editando y activar cuando quieras.' + (p.draft ? '' : '\nSi está en el menú, conviene sacar el link.')
+      : '¿Activar "' + pageName(k) + '"?\n\nSe publica en el sitio con lo último que guardaste.';
+    if (!confirm(msg)) return Promise.resolve(false);
+    var antes = S.page;
+    S.page = k;
+    return api('set_status', { status: status }).then(function (d) {
+      S.page = antes;
+      done(status === 'draft' ? 'Pasó a borrador ✔' : 'Página activa y publicada ✔');
+      S.pages = d.pages;
+      return true;
+    }).catch(function (e) { S.page = antes; toast(e.message, true); return false; });
+  }
+
+  function deletePage(k) {
+    if (!confirm('¿Borrar "' + pageName(k) + '"?\n\nSe saca del sitio y del panel. Queda una copia de seguridad en el servidor.\nSi está en el menú, acordate de sacar el link.')) return Promise.resolve(false);
+    var antes = S.page;
+    S.page = k;
+    return api('delete_page').then(function (d) {
+      done('Página borrada ✔');
+      S.page = antes === k ? '' : antes;
+      return d.pages;
+    }).catch(function (e) { S.page = antes; toast(e.message, true); return false; });
+  }
+
+  /** Abajo del panel: estado de la pagina (publicada / borrador). */
+  function pageStatus() {
+    var p = S.pages[S.page];
+    if (!p || esFija(S.page)) return null;
+    return h('div', { class: 'status ' + (p.draft ? 'is-draft' : 'is-live') }, [
+      h('span', { class: 'dot' }),
+      h('span', { class: 'stxt', text: p.draft ? 'Borrador: no se ve en el sitio' : 'Publicada' }),
+      h('button', { class: 'btn small', on: { click: function () {
+        setStatus(S.page, p.draft ? 'active' : 'draft').then(function (ok) { if (ok) fillPages(S.pages); });
+      } } }, [p.draft ? '▶ Activar' : '⏸ Pasar a borrador'])
+    ]);
   }
 
   function saveBar(label, fn) {
@@ -327,8 +524,32 @@
     ]);
   }
 
+  /** Con una parte elegida, el panel muestra solo sus controles y este boton para volver. */
+  function backToParts() {
+    return h('div', { class: 'card back' }, [h('button', { class: 'btn', on: { click: function () { tell({ cmd: 'select', k: null }); S.sel = null; render(); } } }, ['← Todas las partes'])]);
+  }
+
   function partList(title, keys, emptyMsg) {
-    var box = h('div', { class: 'parts' }, [h('h3', { text: title })]);
+    var box;
+    if (S.focus && S.globals[S.focus]) {
+      /* editando un modulo: solo sus partes */
+      var fid = S.focus;
+      keys = keys.filter(function (k) { return gid(k) === fid; });
+      var oculto = (S.hidden || []).indexOf(fid) >= 0;
+      box = h('div', { class: 'parts' }, [
+        h('div', { class: 'focusbar' }, [
+          h('span', { text: '🧩 Editando el módulo «' + S.globals[fid].label + '»' }),
+          h('button', { class: 'btn small', on: { click: function () { S.focus = null; S.sel = null; render(); } } }, ['✓ Listo'])
+        ]),
+        h('p', { class: 'muted small', text: (oculto ? '⚠ Está oculto en esta página, pero lo podés editar igual. ' : '') + 'Lo que cambies se publica en todas las páginas que lo usan.' + (/men[uú]/i.test(S.globals[fid].label) ? ' Si está cerrado, abrilo con Alt + clic.' : '') })
+      ]);
+      if (!keys.length) {
+        box.appendChild(h('p', { class: 'muted', text: S.user.role === 'super' ? 'Todavía no tiene partes habilitadas: en 🛠 Qué se puede editar, hacé clic adentro del módulo, o usá ⚙ Configuración → Habilitar todo (módulos).' : 'Todavía no tiene partes habilitadas.' }));
+        return box;
+      }
+    } else {
+      box = h('div', { class: 'parts' }, [h('h3', { text: title })]);
+    }
     if (!keys.length) { box.appendChild(h('p', { class: 'muted', text: emptyMsg })); return box; }
     var grupo = null;
     keys.sort(keyCmp).forEach(function (k) {
@@ -336,11 +557,11 @@
       var g = gid(k);
       if (g !== grupo) {
         grupo = g;
-        box.appendChild(h('h4', { class: 'grp', text: g ? '🌐 ' + gname(k) + ' (común a todo el sitio)' : '📄 De esta página' }));
+        box.appendChild(h('h4', { class: 'grp', text: g ? '🧩 ' + gname(k) + ' · módulo' : '📄 De esta página' }));
       }
-      box.appendChild(h('button', { class: 'part', on: { click: function () { tell({ cmd: 'select', k: k, tell: true, scroll: true }); } } }, [
-        h('span', { class: 'tag t-' + s.type, text: TYPE_NAMES[s.type] || s.type }),
-        h('span', { text: s.label || ('<' + s.tag + '>') })
+      box.appendChild(h('button', { class: 'part', title: (TYPE_NAMES[s.type] || s.type) + ': ' + (s.label || ''), on: { click: function () { tell({ cmd: 'select', k: k, tell: true, scroll: true }); } } }, [
+        h('span', { class: 'tag t-' + s.type, text: TYPE_ICON[s.type] || '▦' }),
+        h('span', { class: 'pl', text: s.label || ('<' + s.tag + '>') })
       ]));
     });
     return box;
@@ -438,7 +659,15 @@
         }
 
         var grid = h('div', { class: 'props' }, [h('h4', { text: '¿Qué se puede cambiar?' })]);
-        S.types[s.type].props.forEach(function (p) {
+        /* agrupadas igual que las pestañas del editor */
+        var orden = [];
+        TABS.forEach(function (t) { t.sects.forEach(function (sc) { sc.p.forEach(function (p) {
+          if (S.types[s.type].props.indexOf(p) >= 0) orden.push({ p: p, tab: t.name });
+        }); }); });
+        var ultima = '';
+        orden.forEach(function (o) {
+          var p = o.p;
+          if (o.tab !== ultima) { ultima = o.tab; grid.appendChild(h('h4', { class: 'pgrp', text: o.tab })); }
           grid.appendChild(h('label', { class: 'chk' }, [
             h('input', { type: 'checkbox', checked: s.props.indexOf(p) >= 0, on: { change: function (e) {
               if (e.target.checked) { if (s.props.indexOf(p) < 0) s.props.push(p); }
@@ -455,7 +684,7 @@
       side.appendChild(h('div', { class: 'card hint' }, [h('p', { text: '👆 Elegí una parte de la página para empezar.' })]));
     }
 
-    side.appendChild(partList('Partes editables en esta página (' + keys.length + ')', keys, 'Todavía ninguna.'));
+    if (S.sel) side.appendChild(backToParts()); else side.appendChild(partList('Partes editables en esta página (' + keys.length + ')', keys, 'Todavía ninguna.'));
     side.appendChild(saveBar('Guardar', function () {
       var bad = Object.keys(S.schema).filter(function (k) { return !S.schema[k].props.length; });
       if (bad.length) { toast('Hay partes habilitadas sin ninguna propiedad tildada', true); return; }
@@ -485,7 +714,7 @@
         bDet.disabled = true; bDet.textContent = 'Buscando…';
         api('suggest_globals').then(function (list) {
           res.innerHTML = '';
-          if (!list.length) { res.appendChild(h('p', { class: 'muted', text: 'No encontré un menú o pie que se repita. Podés elegirlo a mano: clic en el bloque → 🌐 Hacer común.' })); return; }
+          if (!list.length) { res.appendChild(h('p', { class: 'muted', text: 'No encontré un encabezado, menú o pie que se repita. Podés elegirlo a mano: clic en el bloque → 🧩 Convertir en módulo.' })); return; }
           var chks = list.map(function (s) {
             var c = h('input', { type: 'checkbox', checked: true });
             res.appendChild(h('label', { class: 'chk sug' }, [c, h('span', {}, [h('b', { text: s.label }), h('br'), h('small', { class: 'muted', text: s.text + ' · está en ' + s.pages + ' de ' + s.total + ' páginas' })])]));
@@ -496,13 +725,13 @@
             if (!elegidas.length) return;
             var p = Promise.resolve();
             elegidas.forEach(function (s) { p = p.then(function () { return api('make_global', { k: s.k, label: s.label }); }).then(function (d) { S.globals = Array.isArray(d.globals) ? {} : d.globals; }); });
-            p.then(function () { done('Listo: ' + elegidas.map(function (s) { return s.label; }).join(' y ') + ' ahora son comunes a todo el sitio ✔'); loadPage(); })
+            p.then(function () { done('Listo: ' + elegidas.map(function (s) { return s.label; }).join(' y ') + ' ya son módulos: se editan una vez para todo el sitio ✔'); loadPage(); })
               .catch(function (e) { toast(e.message, true); loadPage(); });
-          } } }, ['🌐 Hacer comunes las elegidas']));
+          } } }, ['🧩 Convertir en módulos']));
         }).catch(function (e) { toast(e.message, true); })
           .then(function () { bDet.disabled = false; bDet.textContent = '🔍 Detectar menú y pie'; });
       } } }, ['🔍 Detectar menú y pie']);
-      card.appendChild(h('p', { class: 'muted', text: '1. El menú y el pie se repiten en todas las páginas: si los hacés comunes, se editan una sola vez.' }));
+      card.appendChild(h('p', { class: 'muted', text: '1. El encabezado, el menú y el pie se repiten en todas las páginas: convertilos en módulos y se editan una sola vez.' }));
       card.appendChild(bDet);
       card.appendChild(res);
     }
@@ -530,29 +759,29 @@
     if (g) {
       var raiz = /\/0$/.test(k);
       return h('div', { class: 'devnote gnote' }, [
-        h('p', { text: '🌐 Parte común «' + gname(k) + '»: lo que definas acá vale para todas las páginas que la tienen.' }),
+        h('p', { text: '🧩 Módulo «' + gname(k) + '»: lo que definas acá vale para todas las páginas que lo usan.' }),
         raiz ? h('button', { class: 'btn small ghost', on: { click: function () {
-          if (!confirm('¿Que «' + gname(k) + '» deje de ser común?\n\nCada página vuelve a mostrar su versión original y se pierde lo que se cargó en esta parte común.')) return;
+          if (!confirm('¿Que «' + gname(k) + '» deje de ser un módulo?\n\nCada página vuelve a mostrar su versión original y se pierde lo que se cargó en el módulo.')) return;
           api('remove_global', { id: g }).then(function (d) {
             S.globals = Array.isArray(d.globals) ? {} : d.globals;
-            done('Ya no es común ✔');
+            done('Ya no es un módulo ✔');
             loadPage();
           }).catch(function (e) { toast(e.message, true); });
-        } } }, ['Dejar de ser común']) : null
+        } } }, ['Dejar de ser módulo']) : null
       ]);
     }
     if (sel.type !== 'bloque') return h('span');
     return h('div', { class: 'gmake' }, [
       h('button', { class: 'btn small', title: 'Para el menú, el pie de página o cualquier bloque que se repite igual en todas las páginas', on: { click: function () {
         if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
-        var label = prompt('Nombre de la parte común (ej: Menú, Pie de página):', sel.tag === 'footer' ? 'Pie de página' : (sel.tag === 'header' || sel.tag === 'nav' ? 'Menú' : ''));
+        var label = prompt('Nombre del módulo (ej: Encabezado, Menú, Pie de página):', sel.tag === 'footer' ? 'Pie de página' : (sel.tag === 'header' || sel.tag === 'nav' ? 'Menú' : ''));
         if (label === null) return;
         api('make_global', { k: k, label: label }).then(function (d) {
           S.globals = Array.isArray(d.globals) ? {} : d.globals;
-          done('«' + label + '» ahora es común a todo el sitio ✔');
+          done('«' + label + '» ahora es un módulo ✔');
           loadPage();
         }).catch(function (e) { toast(e.message, true); });
-      } } }, ['🌐 Hacer común a todo el sitio'])
+      } } }, ['🧩 Convertir en módulo'])
     ]);
   }
 
@@ -580,9 +809,7 @@
       if (gid(k)) card.appendChild(h('p', { class: 'devnote gnote', text: '🌐 Es parte de «' + gname(k) + '»: lo que cambies acá se publica en todas las páginas.' }));
       if (S.device === 'm') card.appendChild(h('p', { class: 'devnote', text: '📱 Estás editando la versión celular: los colores, tamaños y espacios que cambies acá solo se aplican en celular.' }));
 
-      s.props.forEach(function (p) {
-        card.appendChild(field(p, k, vals, sel.now));
-      });
+      card.appendChild(tabbed(s.props, function (p) { return field(p, k, vals, sel.now); }));
 
       card.appendChild(h('button', { class: 'btn small ghost', on: { click: function () {
         if (!confirm('¿Volver esta parte a como era originalmente?')) return;
@@ -602,7 +829,7 @@
       side.appendChild(h('div', { class: 'card hint' }, [h('p', { text: keys.length ? '👆 Elegí una parte marcada en verde.' : 'El admin principal todavía no habilitó partes en esta página.' })]));
     }
 
-    side.appendChild(partList('Lo que podés editar acá (' + keys.length + ')', keys, 'Nada habilitado todavía.'));
+    if (S.sel && (S.schema[base(S.sel.k)] || S.sel.item)) side.appendChild(backToParts()); else side.appendChild(partList('Lo que podés editar acá (' + keys.length + ')', keys, 'Nada habilitado todavía.'));
     side.appendChild(saveBar('Guardar y publicar', function () {
       tell({ cmd: 'select', k: null });
       api('save_content', { content: S.content }).then(function (d) {
@@ -616,6 +843,43 @@
     }));
   }
 
+  /**
+   * Arma las pestañas Contenido / Estilo / Avanzado con solo las propiedades
+   * habilitadas. Recuerda la ultima pestaña usada.
+   */
+  function tabbed(props, mk) {
+    var wrap = h('div', { class: 'tabbed' });
+    var tabs = TABS.map(function (t) {
+      var sects = t.sects.map(function (s) { return { t: s.t, p: s.p.filter(function (p) { return props.indexOf(p) >= 0; }) }; })
+        .filter(function (s) { return s.p.length; });
+      return { id: t.id, name: t.name, ic: t.ic, sects: sects };
+    }).filter(function (t) { return t.sects.length; });
+    if (!tabs.length) return wrap;
+    if (!tabs.some(function (t) { return t.id === S.tab; })) S.tab = tabs[0].id;
+    var head = h('div', { class: 'tabs' });
+    var panes = {};
+    tabs.forEach(function (t) {
+      var b = h('button', { class: t.id === S.tab ? 'on' : '', on: { click: function () {
+        S.tab = t.id;
+        Array.prototype.forEach.call(head.children, function (x) { x.classList.toggle('on', x === b); });
+        Object.keys(panes).forEach(function (id) { panes[id].classList.toggle('on', id === t.id); });
+      } } }, [h('span', { class: 'ic', text: t.ic }), t.name]);
+      head.appendChild(b);
+      var pane = h('div', { class: 'pane' + (t.id === S.tab ? ' on' : '') });
+      t.sects.forEach(function (s, i) {
+        var kids = s.p.map(mk);
+        if (!s.t) { kids.forEach(function (x) { pane.appendChild(x); }); return; }
+        pane.appendChild(h('details', { class: 'sect', open: i === 0 || t.sects.length === 1 }, [
+          h('summary', { text: s.t }), h('div', { class: 'in' }, kids)
+        ]));
+      });
+      panes[t.id] = pane;
+    });
+    if (tabs.length > 1) wrap.appendChild(head);
+    tabs.forEach(function (t) { wrap.appendChild(panes[t.id]); });
+    return wrap;
+  }
+
   /** Un campo del editor. Muestra el valor guardado o, si no hay, cómo está ahora. */
   function field(p, k, vals, now) {
     var cat = S.catalog[p];
@@ -625,7 +889,7 @@
     var has = Object.prototype.hasOwnProperty.call(bag, p);
     var cur = has ? bag[p] : (now ? now[p] : '');
     var label = cat.label + (mobile ? ' · 📱' : (S.device === 'm' ? ' (igual en celular y compu)' : ''));
-    var wrap = h('div', { class: 'field' + (has ? ' changed' : '') }, [h('span', { text: label })]);
+    var wrap = h('div', { class: 'field k-' + cat.kind + (has ? ' changed' : '') }, [h('span', { text: label })]);
 
     function target() {
       if (!S.content[k]) S.content[k] = {};
@@ -872,22 +1136,75 @@
       if (!title.value.trim()) { toast('Poné un título', true); return; }
       if (S.dirty && !confirm('Hay cambios sin guardar en la página actual que se van a perder. ¿Seguir?')) return;
       btn.disabled = true;
-      api('create_page', { from: from.value, title: title.value, slug: slugify(slug.value) }).then(function (d) {
-        done('Página creada ✔');
+      api('create_page', { from: from.value, title: title.value, slug: slugify(slug.value), draft: borr.checked }).then(function (d) {
+        done(borr.checked ? 'Página creada en borrador ✔ (activala cuando esté lista)' : 'Página creada y publicada ✔');
         S.page = d.page;
         S.view = 'main';
         fillPages(d.pages);
       }).catch(function (e) { toast(e.message, true); btn.disabled = false; });
     } } }, ['Crear página']);
+    var borr = h('input', { type: 'checkbox', checked: true });
     side.appendChild(h('div', { class: 'card' }, [
       h('label', { class: 'field' }, [h('span', { text: 'Copiar de' }), from]),
       h('label', { class: 'field' }, [h('span', { text: 'Título (el de la pestaña del navegador)' }), title]),
       h('label', { class: 'field' }, [h('span', { text: 'Dirección' }), slug, h('small', { class: 'muted' }, ['Va a quedar en: ', prev])]),
+      h('label', { class: 'switch' }, [borr, h('span', { text: 'Crear como borrador (no se ve hasta activarla)' })]),
       btn,
-      h('p', { class: 'muted', text: 'Para que aparezca en el menú: andá al menú (es una parte común), duplicá un link y elegí la página nueva.' })
+      h('p', { class: 'muted', text: 'Para que aparezca en el menú: abrí el módulo Menú, duplicá un link y elegí la página nueva.' })
     ]));
     sugerir();
-    side.appendChild(h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor']));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'pages'; render(); } } }, ['← Volver a Páginas'])]));
+  }
+
+  /* ===== Administrador de páginas ===== */
+
+  function renderPages() {
+    var keys = Array.prototype.map.call(pageSel.options, function (o) { return o.value; }).filter(function (k) { return S.pages[k]; });
+    var activas = keys.filter(function (k) { return !S.pages[k].draft; }).length;
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: '📄 Páginas' }),
+      h('p', { class: 'muted', text: activas + ' publicadas · ' + (keys.length - activas) + ' en borrador' })
+    ]));
+    side.appendChild(h('div', { class: 'card' }, [
+      h('button', { class: 'btn primary', on: { click: function () { S.view = 'newpage'; render(); } } }, ['＋ Nueva página'])
+    ]));
+    var filtro = h('input', { type: 'text', placeholder: '🔍 Buscar página…', class: 'pfilter' });
+    var lista = h('div', { class: 'plist' });
+    function pintar() {
+      lista.innerHTML = '';
+      var q = filtro.value.toLowerCase();
+      keys.filter(function (k) { return !q || pageName(k).toLowerCase().indexOf(q) >= 0; }).forEach(function (k) {
+        var p = S.pages[k];
+        var fija = esFija(k);
+        lista.appendChild(h('div', { class: 'pitem' + (p.draft ? ' is-draft' : '') + (k === S.page ? ' current' : '') }, [
+          h('div', { class: 'pmain' }, [
+            h('b', { text: pageName(k).replace(/  — BORRADOR$/, '').split('  ·  ')[0] }),
+            h('small', { class: 'muted', text: (String(p.title || '').split(/\s[|\-–]\s/)[0]).slice(0, 60) })
+          ]),
+          h('span', { class: 'badge ' + (p.draft ? 'b-draft' : 'b-live'), text: p.draft ? 'Borrador' : 'Publicada' }),
+          h('div', { class: 'pact' }, [
+            h('button', { class: 'btn small', title: 'Abrir en el editor', on: { click: function () {
+              if (S.dirty && k !== S.page && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return;
+              S.page = k; pageSel.value = k; loadPage();
+            } } }, ['✎ Editar']),
+            p.draft ? null : h('a', { class: 'btn small', href: p.url || (S.site + k), target: '_blank', rel: 'noopener', title: 'Ver publicada' }, ['↗']),
+            fija ? null : h('button', { class: 'btn small', title: p.draft ? 'Publicarla en el sitio' : 'Sacarla del sitio sin borrarla', on: { click: function () {
+              setStatus(k, p.draft ? 'active' : 'draft').then(function (ok) { if (ok) { fillPages(S.pages); S.view = 'pages'; render(); } });
+            } } }, [p.draft ? '▶ Activar' : '⏸ Borrador']),
+            fija ? null : h('button', { class: 'btn small danger', title: 'Borrar', on: { click: function () {
+              deletePage(k).then(function (pages) { if (pages) { fillPages(pages); S.view = 'pages'; render(); } });
+            } } }, ['🗑'])
+          ])
+        ]));
+      });
+    }
+    filtro.addEventListener('input', pintar);
+    side.appendChild(h('div', { class: 'card' }, [filtro, lista]));
+    pintar();
+    side.appendChild(h('div', { class: 'card' }, [
+      h('p', { class: 'muted small', html: '<b>Borrador</b>: la página sale del sitio pero se puede seguir editando. <b>Activar</b>: se publica con lo último guardado. La de inicio y la de error no se pueden pasar a borrador ni borrar.' }),
+      h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])
+    ]));
   }
 
   /* ===== Configuración central ===== */
@@ -942,8 +1259,8 @@
       ]));
       var donde = h('select', {}, [
         h('option', { value: 'pagina', text: 'Solo el contenido de cada página' }),
-        h('option', { value: 'todo', text: 'El contenido y también menú / pie (partes comunes)' }),
-        h('option', { value: 'comunes', text: 'Solo menú / pie (partes comunes)' })
+        h('option', { value: 'todo', text: 'El contenido y también los módulos (encabezado, menú, pie)' }),
+        h('option', { value: 'comunes', text: 'Solo los módulos (encabezado, menú, pie)' })
       ]);
       box.appendChild(h('label', { class: 'field' }, [h('span', { text: 'Dónde' }), donde]));
 
@@ -972,9 +1289,9 @@
 
       /* 3. partes comunes */
       var gs = Array.isArray(d.globals) ? {} : d.globals;
-      var gbox = h('div', { class: 'card' }, [h('h4', { text: '3. Partes comunes (menú, pie…)' })]);
+      var gbox = h('div', { class: 'card' }, [h('h4', { text: '3. Módulos (encabezado, menú, pie…)' })]);
       var ids = Object.keys(gs);
-      if (!ids.length) gbox.appendChild(h('p', { class: 'muted', html: 'Todavía ninguna. En <b>Definir qué se edita</b>, hacé clic en el menú o el pie, subí hasta el bloque entero y tocá <b>🌐 Hacer común a todo el sitio</b>.' }));
+      if (!ids.length) gbox.appendChild(h('p', { class: 'muted', html: 'Todavía ninguna. En <b>Definir qué se edita</b>, hacé clic en el menú o el pie, subí hasta el bloque entero y tocá <b>🧩 Convertir en módulo</b>.' }));
       ids.forEach(function (id) {
         gbox.appendChild(h('div', { class: 'urow' }, [h('b', { text: '🌐 ' + gs[id].label }), h('span', { class: 'muted', text: gs[id].parts + ' partes · ' + gs[id].sig })]));
       });
@@ -999,7 +1316,7 @@
         ])
       ]));
     }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
-    side.appendChild(h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor']));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
   }
 
   /* ===== Usuarios ===== */
@@ -1043,7 +1360,7 @@
       h('a', { class: 'btn', href: 'installer/descargar.php' }, ['⬇ Descargar instalador']),
       h('p', { class: 'muted', text: 'Versión instalada acá: ' + (v.sha ? v.sha.slice(0, 7) + (v.message ? ' · ' + v.message : '') : 'sin dato (tocá ⟳ Actualizar)') })
     ]));
-    side.appendChild(h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración']));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
   }
 
   boot();

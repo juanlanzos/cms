@@ -175,7 +175,8 @@ function cms_scan(): array
         $pages[$rel]['count'] = cms_count_parts($rel);
     }
     foreach (array_keys($pages) as $rel) {
-        if (!in_array($rel, $found, true)) { unset($pages[$rel]); $report['borradas'][] = $rel; }
+        /* una pagina en borrador no tiene archivo publicado: no se da por borrada */
+        if (!in_array($rel, $found, true) && empty($pages[$rel]['draft'])) { unset($pages[$rel]); $report['borradas'][] = $rel; }
     }
     ksort($pages);
     cms_write_json(cms_data() . '/pages.json', $pages);
@@ -690,7 +691,8 @@ function cms_create_page(string $from, string $title, string $slug, string $who)
 function cms_delete_page(string $page): void
 {
     $pages = cms_pages();
-    if (empty($pages[$page]['created'])) throw new RuntimeException('Solo se pueden borrar páginas creadas desde el panel');
+    if (!isset($pages[$page])) throw new RuntimeException('Página desconocida');
+    if (cms_is_home($page) || preg_match('#^404\.html?$#i', $page)) throw new RuntimeException('La página de inicio y la de error no se pueden borrar');
     $live = cms_site_dir() . '/' . $page;
     $bdir = cms_data('backups/' . cms_fname($page));
     if (is_file($live)) { copy($live, $bdir . '/' . gmdate('Ymd-His') . '-borrada.html'); unlink($live); cms_touch_abs($live); }
@@ -920,9 +922,16 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
     $xp      = new DOMXPath($doc);
 
     /* 1. cada elemento recibe su direccion de molde (las partes comunes, la suya) */
+    $ocultos = cms_hidden_modules($page);
     foreach ($map as $k => $el) {
         $el->setAttribute('data-cms-p', (string) $k);
-        if ($mode === 'super' && preg_match('#^g-([a-z0-9]+)/0$#', (string) $k, $gm)) $el->setAttribute('data-cms-g', $gm[1]);
+        if (!preg_match('#^g-([a-z0-9]+)/0$#', (string) $k, $gm)) continue;
+        /* la raiz de un modulo: se marca para el panel y, si esta apagado en esta pagina, se saca */
+        if ($mode !== 'live') $el->setAttribute('data-cms-g', $gm[1]);
+        if (in_array($gm[1], $ocultos, true)) {
+            if ($mode === 'live') $el->parentNode->removeChild($el);
+            else $el->setAttribute('data-cms-off', '1');
+        }
     }
 
     /* 2. listas: se reordenan, duplican o borran los bloques de adentro */
@@ -984,11 +993,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=5');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=9');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=5');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=9');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }
@@ -1104,6 +1113,8 @@ function cms_css(array $v, bool $ocultoEnCompu = false): string
 /** Escribe el HTML final encima del archivo del sitio, con copia de seguridad. */
 function cms_publish(string $page, string $who): void
 {
+    /* en borrador se guarda todo pero no se escribe el archivo publico */
+    if (!empty(cms_pages()[$page]['draft'])) return;
     $html = cms_render($page, 'live');
     if ($html === '') return;
     $live = cms_site_dir() . '/' . $page;
@@ -1137,3 +1148,94 @@ function cms_touch_abs(string $abs): void
 }
 
 require_once __DIR__ . '/git.php';
+
+/* ───────────────────────── borrador / activa ───────────────────────── */
+
+function cms_is_home(string $page): bool { return (bool) preg_match('#^index\.html?$#i', $page); }
+
+/**
+ * Pasa una pagina a borrador (sale del sitio: el archivo publico se guarda
+ * como copia y se saca) o la vuelve a activar (se publica de nuevo).
+ * En borrador se puede seguir editando desde el panel.
+ */
+function cms_set_draft(string $page, bool $draft, string $who): void
+{
+    $pages = cms_pages();
+    if (!isset($pages[$page])) throw new RuntimeException('Página desconocida');
+    if ($draft && (cms_is_home($page) || preg_match('#^404\.html?$#i', $page))) {
+        throw new RuntimeException('La página de inicio y la de error no pueden pasar a borrador');
+    }
+    $live = cms_site_dir() . '/' . $page;
+    if ($draft) {
+        if (is_file($live)) {
+            copy($live, cms_data('backups/' . cms_fname($page)) . '/' . gmdate('Ymd-His') . '-borrador.html');
+            unlink($live);
+            cms_touch_abs($live);
+        }
+        $pages[$page]['draft'] = true;
+        cms_write_json(cms_data() . '/pages.json', $pages);
+    } else {
+        unset($pages[$page]['draft']);
+        cms_write_json(cms_data() . '/pages.json', $pages);
+        if (!is_dir(dirname($live))) mkdir(dirname($live), 0755, true);
+        cms_publish($page, $who);
+    }
+}
+
+/* ───────────────────────── modulos por pagina ─────────────────────────
+   Los modulos son las partes comunes (encabezado, menu, pie). Cada pagina
+   puede mostrarlos o no: se guarda en pages.json como "hide": [ids]. */
+
+/** Que modulos estan apagados en una pagina. */
+function cms_hidden_modules(string $page): array
+{
+    $h = cms_pages()[$page]['hide'] ?? [];
+    return is_array($h) ? array_values(array_map('strval', $h)) : [];
+}
+
+/** Prende o apaga un modulo en varias paginas: [pagina => true (se ve) | false (oculto)]. */
+function cms_set_module_pages(string $id, array $usar, string $who): int
+{
+    if (!isset(cms_globals()[$id])) throw new RuntimeException('No existe ese módulo');
+    $pages = cms_pages();
+    $cambio = [];
+    foreach ($usar as $p => $on) {
+        $p = (string) $p;
+        if (!isset($pages[$p])) continue;
+        $h = array_values(array_diff(cms_hidden_modules($p), [$id]));
+        if (!$on) $h[] = $id;
+        $antes = $pages[$p]['hide'] ?? [];
+        if ($h) $pages[$p]['hide'] = $h; else unset($pages[$p]['hide']);
+        if (($pages[$p]['hide'] ?? []) != $antes) $cambio[] = $p;
+    }
+    cms_write_json(cms_data() . '/pages.json', $pages);
+    foreach ($cambio as $p) cms_publish($p, $who);
+    return count($cambio);
+}
+
+function cms_rename_global(string $id, string $label): void
+{
+    $gl = cms_globals();
+    if (!isset($gl[$id])) throw new RuntimeException('No existe ese módulo');
+    $label = trim(mb_substr($label, 0, 40));
+    if ($label === '') throw new RuntimeException('Poné un nombre');
+    $gl[$id]['label'] = $label;
+    cms_save_globals($gl);
+}
+
+/** Para el panel: cada modulo, en que paginas esta y en cuales se ve. */
+function cms_modules_overview(): array
+{
+    $out = [];
+    foreach (cms_globals() as $id => $g) {
+        $out[$id] = ['label' => $g['label'] ?? $id, 'sig' => $g['sig'] ?? '', 'parts' => count((array) ($g['schema'] ?? [])), 'pages' => []];
+    }
+    foreach (array_keys(cms_pages()) as $p) {
+        $p = (string) $p;
+        $ocultos = cms_hidden_modules($p);
+        foreach (cms_page_globals($p) as $id) {
+            if (isset($out[$id])) $out[$id]['pages'][$p] = !in_array($id, $ocultos, true);
+        }
+    }
+    return $out;
+}

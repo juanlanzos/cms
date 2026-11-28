@@ -56,6 +56,13 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.4
+
+- **Estética tipo constructor visual (estilo Elementor)**: barra oscura arriba, panel a la izquierda, partes en grilla de íconos, controles en pestañas **Contenido / Estilo / Avanzado** con secciones plegables, y una etiqueta flotante al pasar el mouse por la página.
+- **🧩 Módulos** (encabezado, menú, pie): se editan una sola vez y se publican en todas las páginas. En cada página, el bloque **Módulos en esta página** tiene interruptores para mostrarlos u ocultarlos; en la vista **🧩 Módulos** se elige en qué páginas aparece cada uno, se renombran y se abren para editar (el panel muestra solo sus partes y la página va hasta él).
+- **📄 Páginas**: administrador con buscador; cada página se puede **pasar a borrador** (sale del sitio pero se sigue editando), **activar** o **borrar** (con copia de seguridad). Las páginas nuevas se pueden crear directamente en borrador. Inicio y 404 están protegidas.
+- Al elegir una parte el panel muestra solo sus controles (← Todas las partes para volver).
+
 ## Novedades v0.3
 
 - **Panel más simple**: arriba solo lo que se usa siempre (página, ＋ Nueva página, modo, celular/compu, vista limpia, ver publicada). Escanear, Usuarios y Actualizar están dentro de **⚙ Configuración**.

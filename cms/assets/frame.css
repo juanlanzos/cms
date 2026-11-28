@@ -1,9 +1,23 @@
 /* Marcas del editor dentro de la pagina. Solo se cargan en la vista previa. */
 .cms-ed [data-cms-k] { cursor: pointer; }
-.cms-ed-super [data-cms-k]:hover { outline: 1px dashed rgba(37, 99, 235, .7); outline-offset: 2px; }
-.cms-ed [data-cms-on] { outline: 2px solid rgba(16, 185, 129, .55); outline-offset: 2px; }
-.cms-ed-editor [data-cms-on]:hover { outline: 2px solid #10b981; }
-.cms-ed [data-cms-sel] { outline: 3px solid #2563eb !important; outline-offset: 3px; }
+/* al pasar el mouse: borde azul, como en un constructor visual */
+.cms-ed-super [data-cms-k]:hover { outline: 1px solid #3a86d6; outline-offset: -1px; }
+/* partes habilitadas: borde suave; al pasar el mouse, mas fuerte */
+.cms-ed [data-cms-on] { outline: 1px dashed rgba(194, 24, 91, .45); outline-offset: 1px; }
+.cms-ed-editor [data-cms-on]:hover { outline: 2px solid #c2185b; outline-offset: 1px; }
+/* la parte elegida */
+.cms-ed [data-cms-sel] { outline: 2px solid #3a86d6 !important; outline-offset: 1px; box-shadow: 0 0 0 4px rgba(58, 134, 214, .18); }
 .cms-ed-editor [data-cms-k]:not([data-cms-on]) { cursor: default; }
-/* partes comunes (menu, pie): borde violeta en "Definir que se edita" */
-.cms-ed-super [data-cms-g] { outline: 2px dashed rgba(147, 51, 234, .6); outline-offset: -2px; }
+/* partes comunes (menu, pie): borde violeta en "Que se puede editar" */
+.cms-ed-super [data-cms-g] { outline: 2px dashed rgba(147, 51, 234, .55); outline-offset: -2px; }
+/* modulo apagado en esta pagina: se ve atenuado (en el sitio no aparece) */
+.cms-ed [data-cms-off] { opacity: .35; filter: grayscale(1); }
+/* resaltado al abrir un modulo */
+[data-cms-flash] { outline: 3px solid #9333ea !important; outline-offset: -3px; transition: outline-color .3s; }
+
+/* etiqueta flotante */
+#cms-badge { display: none; position: fixed; z-index: 2147483647; pointer-events: none;
+  font: 600 11px/1 Roboto, "Segoe UI", system-ui, sans-serif; color: #fff; background: #3a86d6;
+  padding: 4px 7px; border-radius: 3px 3px 0 0; white-space: nowrap; letter-spacing: .02em; }
+#cms-badge.on { background: #c2185b; }
+html:not(.cms-ed) #cms-badge { display: none !important; }

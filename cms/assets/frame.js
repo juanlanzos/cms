@@ -116,6 +116,39 @@
     select(el, true);
   }, true);
 
+  /* ---------- etiqueta flotante al pasar el mouse ("✎ Texto") ---------- */
+
+  var NAMES = { texto: 'Texto', enlace: 'Link', imagen: 'Imagen', bloque: 'Bloque' };
+  var badge = document.createElement('div');
+  badge.id = 'cms-badge';
+  document.documentElement.appendChild(badge);
+  var hovered = null;
+
+  function placeBadge() {
+    var el = hovered;
+    if (!el || clean || !document.contains(el)) { badge.style.display = 'none'; return; }
+    var r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) { badge.style.display = 'none'; return; }
+    var t = el.getAttribute('data-cms-t') || 'bloque';
+    badge.textContent = (el.hasAttribute('data-cms-g') ? '🌐 ' : '✎ ') + (NAMES[t] || t);
+    badge.className = el.hasAttribute('data-cms-on') ? 'on' : '';
+    badge.style.display = 'block';
+    var top = r.top - 20;
+    badge.style.top = (top < 0 ? Math.max(0, r.top) : top) + 'px';
+    badge.style.left = Math.max(0, Math.min(r.left, window.innerWidth - 90)) + 'px';
+  }
+
+  document.addEventListener('mouseover', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-cms-k]') : null;
+    if (el && mode === 'editor' && !el.hasAttribute('data-cms-on')) el = el.parentElement ? el.parentElement.closest('[data-cms-on]') : null;
+    if (el === hovered) return;
+    hovered = el;
+    placeBadge();
+  }, true);
+  document.addEventListener('mouseleave', function () { hovered = null; placeBadge(); });
+  window.addEventListener('scroll', placeBadge, true);
+  window.addEventListener('resize', placeBadge);
+
   /* Formularios y enlaces no deben sacar al marco de la pagina */
   document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
 
@@ -222,6 +255,17 @@
       clean = !!d.on;
       document.documentElement.classList.toggle('cms-ed', !clean);
       if (selected) { if (clean) selected.removeAttribute('data-cms-sel'); else selected.setAttribute('data-cms-sel', '1'); }
+    }
+    if (d.cmd === 'scrollto') {
+      /* ir hasta un modulo (encabezado, menu, pie) y resaltarlo un momento */
+      var g = document.querySelector('[data-cms-g="' + d.g + '"]');
+      if (g) {
+        var r = g.getBoundingClientRect();
+        /* sin animacion: algunos sitios interceptan el scroll suave */
+        if (r.height > 0) window.scrollTo({ top: Math.max(0, window.scrollY + r.top - (r.height > window.innerHeight ? 0 : (window.innerHeight - r.height) / 2)), behavior: 'instant' });
+        g.setAttribute('data-cms-flash', '1');
+        setTimeout(function () { g.removeAttribute('data-cms-flash'); }, 1600);
+      }
     }
     if (d.cmd === 'select') {
       var el = d.k ? byK(d.k) : null;

@@ -87,7 +87,7 @@ function datos_pagina(string $page): array
 {
     $ids = cms_page_globals($page);
     $sc  = cms_schema_all($page, $ids);
-    return ['schema' => $sc, 'content' => cms_content_all($page, $ids), 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids];
+    return ['schema' => $sc, 'content' => cms_content_all($page, $ids), 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page)];
 }
 
 switch ($action) {
@@ -177,6 +177,28 @@ switch ($action) {
         @set_time_limit(120);
         out(true, cms_suggest_globals($page));
 
+    /* modulos (encabezado, menu, pie): en que paginas se muestran */
+    case 'modules':
+        out(true, cms_modules_overview());
+
+    case 'module_pages':
+        $id = (string) ($in['id'] ?? '');
+        $usar = [];
+        foreach ((array) ($in['pages'] ?? []) as $p => $on) {
+            if (cms_page_ok((string) $p) && ($isSuper || cms_page_open((string) $p))) $usar[(string) $p] = (bool) $on;
+        }
+        $GLOBALS['cms_what'] = 'dónde se muestra el módulo ' . ((cms_globals()[$id]['label'] ?? $id));
+        try { $n = cms_set_module_pages($id, $usar, $who); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['changed' => $n, 'pages' => paginas_para($isSuper)]);
+
+    case 'rename_global':
+        solo_super($isSuper);
+        $GLOBALS['cms_what'] = 'renombrar módulo';
+        try { cms_rename_global((string) ($in['id'] ?? ''), (string) ($in['label'] ?? '')); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['globals' => globales_para_panel()]);
+
     case 'remove_global':
         solo_super($isSuper);
         $id = (string) ($in['id'] ?? '');
@@ -193,9 +215,21 @@ switch ($action) {
     case 'create_page':
         pagina_ok((string) ($in['from'] ?? ''));
         $GLOBALS['cms_what'] = 'nueva página ' . mb_substr((string) ($in['title'] ?? ''), 0, 60);
-        try { $nueva = cms_create_page((string) $in['from'], (string) ($in['title'] ?? ''), (string) ($in['slug'] ?? ''), $who); }
+        try {
+            $nueva = cms_create_page((string) $in['from'], (string) ($in['title'] ?? ''), (string) ($in['slug'] ?? ''), $who);
+            if (!empty($in['draft'])) cms_set_draft($nueva, true, $who);
+        }
         catch (Throwable $e) { out(false, $e->getMessage(), 422); }
         out(true, ['page' => $nueva, 'pages' => paginas_para($isSuper)]);
+
+    /* borrador / activa */
+    case 'set_status':
+        pagina_ok($page);
+        $draft = ($in['status'] ?? '') === 'draft';
+        $GLOBALS['cms_what'] = ($draft ? 'pasar a borrador ' : 'activar ') . titulo($page);
+        try { cms_set_draft($page, $draft, $who); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['pages' => paginas_para($isSuper)]);
 
     case 'delete_page':
         pagina_ok($page);
@@ -210,7 +244,7 @@ switch ($action) {
         $o = [];
         foreach (cms_pages() as $p => $x) {
             $o[$p] = ['title' => $x['title'] ?? $p, 'url' => cms_page_url((string) $p), 'locked' => !empty($x['locked']),
-                      'created' => !empty($x['created']), 'parts' => count(cms_schema((string) $p)), 'globals' => cms_page_globals((string) $p)];
+                      'created' => !empty($x['created']), 'draft' => !empty($x['draft']), 'parts' => count(cms_schema((string) $p)), 'globals' => cms_page_globals((string) $p)];
         }
         $gs = [];
         foreach (cms_globals() as $id => $g) $gs[$id] = ['label' => $g['label'] ?? $id, 'sig' => $g['sig'] ?? '', 'parts' => count((array) ($g['schema'] ?? []))];

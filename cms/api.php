@@ -286,6 +286,20 @@ switch ($action) {
         foreach (cms_globals() as $id => $g) $gs[$id] = ['label' => $g['label'] ?? $id, 'sig' => $g['sig'] ?? '', 'parts' => count((array) ($g['schema'] ?? []))];
         out(true, ['pages' => $o, 'globals' => $gs]);
 
+    /* codigo en todas las paginas (Analytics, Tag Manager…) */
+    case 'site_code':
+        solo_super($isSuper);
+        out(true, cms_site_code());
+
+    case 'save_site_code':
+        solo_super($isSuper);
+        $GLOBALS['cms_what'] = 'código del sitio (analytics / tag manager)';
+        cms_save_site_code((string) ($in['head'] ?? ''), (string) ($in['body'] ?? ''));
+        @set_time_limit(180);
+        $n = 0;
+        foreach (array_keys(cms_pages()) as $p) { cms_publish((string) $p, $who); $n++; }
+        out(true, ['pages' => $n]);
+
     case 'set_locked':
         solo_super($isSuper);
         $GLOBALS['cms_what'] = 'páginas que se pueden editar';

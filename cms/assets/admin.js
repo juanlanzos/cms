@@ -1623,6 +1623,29 @@
 
   /* ===== Configuración central ===== */
 
+  /* código en todas las páginas: Analytics, Tag Manager, píxeles */
+  function siteCodeCard() {
+    var head = h('textarea', { class: 'code', rows: 8, spellcheck: 'false', placeholder: '<!-- Google Tag Manager -->\n<script>…</script>' });
+    var body = h('textarea', { class: 'code', rows: 3, spellcheck: 'false', placeholder: '<noscript>…</noscript>' });
+    var card = h('div', { class: 'card' }, [
+      h('h4', { text: '📊 Código en todas las páginas' }),
+      h('p', { class: 'muted small', text: 'Google Analytics, Tag Manager, Meta Pixel… Se agrega a todas las páginas al publicar. Pegalo tal cual te lo da cada herramienta.' }),
+      h('label', { class: 'field' }, [h('span', { text: 'Dentro de <head>' }), head]),
+      h('label', { class: 'field' }, [h('span', { text: 'Al principio de <body>' }), body])
+    ]);
+    var btn = h('button', { class: 'btn primary', on: { click: function () {
+      if (!confirm('Se va a volver a publicar todo el sitio con este código. ¿Seguir?')) return;
+      btn.disabled = true; toast('Publicando todas las páginas…');
+      api('save_site_code', { head: head.value, body: body.value })
+        .then(function (r) { done('Código guardado y ' + r.pages + ' páginas publicadas ✔'); })
+        .catch(function (e) { toast(e.message, true); })
+        .then(function () { btn.disabled = false; });
+    } } }, ['Guardar y publicar']);
+    card.appendChild(btn);
+    api('site_code').then(function (d) { head.value = d.head || ''; body.value = d.body || ''; }).catch(function () {});
+    return card;
+  }
+
   function renderSettings() {
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: '⚙ Configuración' }),
@@ -1630,6 +1653,7 @@
     ]));
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(box);
+    side.appendChild(siteCodeCard());
     api('overview').then(function (d) {
       box.innerHTML = '';
       var pages = Array.isArray(d.pages) ? {} : d.pages;

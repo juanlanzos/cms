@@ -1136,6 +1136,7 @@ function cms_publish(string $page, string $who): void
     if (!empty(cms_pages()[$page]['draft'])) return;
     $html = cms_render($page, 'live');
     if ($html === '') return;
+    $html = cms_inject_code($html);
     $live = cms_site_dir() . '/' . $page;
 
     $bdir = cms_data('backups/' . cms_fname($page));
@@ -1499,4 +1500,35 @@ function cms_site_sections(): array
         }
     }
     return $out;
+}
+/* ───────────────────────── código del sitio ─────────────────────────
+   Analytics, Tag Manager, píxeles: se pegan una vez en ⚙ Configuración y
+   el CMS los agrega a TODAS las páginas al publicar (como el "Custom code"
+   de Elementor). El molde no se toca. */
+
+function cms_site_code(): array
+{
+    $c = cms_read_json(cms_data() . '/site.json', []);
+    return ['head' => (string) ($c['head'] ?? ''), 'body' => (string) ($c['body'] ?? '')];
+}
+
+function cms_save_site_code(string $head, string $body): void
+{
+    $c = cms_read_json(cms_data() . '/site.json', []);
+    $c['head'] = $head;
+    $c['body'] = $body;
+    cms_write_json(cms_data() . '/site.json', $c);
+}
+
+/** Agrega el código del sitio: el de <head> justo después de <head>, el de <body> al abrir el body. */
+function cms_inject_code(string $html): string
+{
+    $c = cms_site_code();
+    if (trim($c['head']) !== '') {
+        $html = (string) preg_replace_callback('#<head\b[^>]*>#i', fn($m) => $m[0] . "\n<!-- cms:codigo-head -->\n" . $c['head'] . "\n<!-- /cms:codigo-head -->", $html, 1);
+    }
+    if (trim($c['body']) !== '') {
+        $html = (string) preg_replace_callback('#<body\b[^>]*>#i', fn($m) => $m[0] . "\n<!-- cms:codigo-body -->\n" . $c['body'] . "\n<!-- /cms:codigo-body -->", $html, 1);
+    }
+    return $html;
 }

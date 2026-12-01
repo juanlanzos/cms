@@ -50,7 +50,7 @@
     }
     /* si esta dentro de un bloque de una lista, cual */
     var it = el.closest('[data-cms-item]');
-    var item = it ? { list: it.getAttribute('data-cms-list'), pos: parseInt(it.getAttribute('data-cms-item'), 10), text: snippet(it) } : null;
+    var item = it ? { list: it.getAttribute('data-cms-list'), pos: parseInt(it.getAttribute('data-cms-item'), 10), text: snippet(it), k: it.getAttribute('data-cms-k') } : null;
     return {
       k: el.getAttribute('data-cms-k'),
       type: el.getAttribute('data-cms-t'),
@@ -301,6 +301,22 @@
       });
     }
   });
+
+  /* Carruseles y sliders: algunos sitios clonan los bloques de una lista para
+     animarla. En el editor se sacan esos clones (tienen el mismo numero de
+     bloque) para que la lista se vea tal cual es. */
+  function sacarClones() {
+    var vistos = new Map();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-cms-item]'), function (el) {
+      var p = el.parentNode;
+      if (!vistos.has(p)) vistos.set(p, {});
+      var ya = vistos.get(p);
+      var n = el.getAttribute('data-cms-item');
+      if (ya[n]) el.parentNode.removeChild(el); else ya[n] = 1;
+    });
+  }
+  sacarClones();
+  window.addEventListener('load', function () { sacarClones(); setTimeout(sacarClones, 400); });
 
   send({ type: 'ready', mode: mode });
 })();

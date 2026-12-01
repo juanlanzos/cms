@@ -54,7 +54,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="stylesheet" href="assets/admin.css?v=11">
+<link rel="stylesheet" href="assets/admin.css?v=13">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -96,6 +96,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
       <label class="pagepicker" title="Elegí qué página editar">📄 <select id="pageSel" aria-label="Página"></select></label>
       <button class="btn" id="btnPages" title="Todas las páginas: crear, pasar a borrador, activar o borrar">📄 Páginas</button>
       <button class="btn" id="btnModules" title="Encabezado, menú y pie: se editan una vez y elegís en qué páginas se muestran">🧩 Módulos</button>
+      <button class="btn add" id="btnAdd" title="Agregar un bloque: slider, logos, texto, galería o una sección de otra página">＋ Agregar</button>
       <button class="btn" id="btnSections" title="Agregar, sacar, duplicar y ordenar las secciones de esta página">🧱 Secciones</button>
       <button class="btn" id="btnNav" title="Estructura de la página: todas las partes, una adentro de otra">☰ Estructura</button>
       <span class="spacer"></span>
@@ -128,7 +129,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </main>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=13"></script>
+  <script src="assets/admin.js?v=16"></script>
 <?php endif; ?>
 </body>
 </html>

@@ -263,3 +263,19 @@ details.mods>.in{padding:0 16px 12px;display:flex;flex-direction:column;gap:8px}
 .brand{padding-right:8px;margin-right:4px}
 .seg button{padding:6px 8px}
 @media (max-width:1500px){.who{display:none}.brand{font-size:0;gap:0}.brand::before{font-size:13px}}
+.parents{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)}
+.parents .btn{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* ＋ Agregar: biblioteca de bloques */
+.top .btn.add{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+.top .btn.add:hover,.top .btn.add.on{background:#a3134c;color:#fff}
+.libwrap{padding:0 16px 14px;gap:0}
+.libtabs{margin:0 -16px 12px}
+.libcard{padding:0;border:0;gap:10px}
+.wgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wtile{min-height:90px}
+.wtile:hover{border-color:var(--accent);box-shadow:0 2px 12px rgba(194,24,91,.15)}
+.libpage{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:10px 8px 4px;background:var(--panel2);position:sticky;top:0}
+.libitem{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid var(--line);background:#fff;padding:6px 8px;cursor:pointer;text-align:left;font:inherit;font-size:12px;color:var(--ink)}
+.libitem:hover{background:#fdf2f7}
+.libitem img,.libic{width:44px;height:32px;object-fit:cover;flex:none;border-radius:2px;background:var(--panel2);display:grid;place-items:center}
+.addbig{width:100%;justify-content:center;margin:10px 0 4px}

@@ -752,19 +752,21 @@ function cms_auto_label(DOMElement $el, string $type): string
  * $donde: 'pagina' (solo lo propio), 'comunes' (solo menu/pie) o 'todo'.
  * Lo que ya estaba habilitado no se toca. Devuelve cuantas agrego.
  */
-function cms_enable_all(string $page, array $types, string $donde = 'pagina'): int
+function cms_enable_all(string $page, array $types, string $donde = 'pagina', string $solo = ''): int
 {
-    $types = array_values(array_intersect(['texto', 'imagen', 'enlace'], $types));
+    $types = array_values(array_intersect(['texto', 'imagen', 'enlace', 'bloque'], $types));
     $dom = cms_load($page);
     if (!$dom || !$types) return 0;
     $map = cms_keymap($dom);
     [$sp] = [cms_schema($page)];
     $gl = cms_globals();
     $n = 0;
+    $bloques = in_array('bloque', $types, true) ? cms_block_plan($map, cms_sections_key($page)) : [];
     foreach ($map as $k => $el) {
         $k = (string) $k;
         $g = cms_gid($k);
         if (($donde === 'pagina' && $g !== '') || ($donde === 'comunes' && $g === '')) continue;
+        if ($solo !== '' && $k !== $solo && !str_starts_with($k, $solo . '.')) continue;
         /* en el menu y el pie, las tiras de links quedan como lista: asi se pueden
            agregar, sacar y ordenar paginas */
         if ($g !== '' && in_array('enlace', $types, true) && !isset($gl[$g]['schema'][$k]) && cms_es_tira_de_links($el)) {
@@ -772,8 +774,20 @@ function cms_enable_all(string $page, array $types, string $donde = 'pagina'): i
                                      'tag' => strtolower($el->tagName), 'props' => ['lista']];
             $n++;
         }
+        if (isset($bloques[$k])) {
+            /* se suman las propiedades a lo que ya hubiera (no se pisa nada) */
+            $b = $bloques[$k];
+            if ($g === '') $cur =& $sp; else $cur =& $gl[$g]['schema'];
+            if (!isset($cur[$k])) { $cur[$k] = $b; $n++; }
+            elseif (($cur[$k]['type'] ?? '') === 'bloque') {
+                $antes = (array) $cur[$k]['props'];
+                $cur[$k]['props'] = array_values(array_unique(array_merge($antes, $b['props'])));
+                if (count($cur[$k]['props']) > count($antes)) $n++;
+            }
+            unset($cur);
+        }
         $type = cms_type($el);
-        if (!in_array($type, $types, true)) continue;
+        if (!in_array($type, $types, true) || $type === 'bloque') continue;
         $tag = strtolower($el->tagName);
         /* la <img> de un <picture> ya va con el picture; lo de adentro de un link, con el link */
         if ($tag === 'img' && $el->parentNode instanceof DOMElement && strtolower($el->parentNode->tagName) === 'picture') continue;
@@ -998,11 +1012,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=11');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=12');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=11');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=13');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }
@@ -1282,4 +1296,207 @@ function cms_enable_sections(string $page): string
         cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sc);
     }
     return $k;
+}
+
+/* ───────────────────────── contenedores editables ─────────────────────────
+   "Habilitar todo" con la opcion de bloques deja editable la estructura:
+   - grupos de cosas repetidas (logos, tarjetas, fotos) como LISTA: agregar,
+     sacar, duplicar y ordenar, mas sus espacios;
+   - cada seccion: espacios, fondo e imagen de fondo;
+   - los contenedores entre la seccion y una lista (el carrusel, la grilla):
+     espacios. */
+
+/** Firma de un elemento para comparar hermanos: etiqueta + clases. */
+function cms_firma(DOMElement $el): string
+{
+    $cls = preg_split('/\s+/', trim((string) $el->getAttribute('class'))) ?: [];
+    $cls = array_filter($cls, fn($c) => $c !== '' && !in_array($c, ['reveal', 'is-active', 'active', 'is-open'], true));
+    sort($cls);
+    return strtolower($el->tagName) . '.' . implode('.', $cls);
+}
+
+/** Un contenedor cuyos hijos son "lo mismo repetido": un grupo de logos, tarjetas, fotos. */
+function cms_es_repetido(DOMElement $el): bool
+{
+    $kids = cms_children($el);
+    if (count($kids) < 2) return false;
+    $cuenta = [];
+    foreach ($kids as $c) $cuenta[cms_firma($c)] = ($cuenta[cms_firma($c)] ?? 0) + 1;
+    arsort($cuenta);
+    $firma = (string) array_key_first($cuenta);
+    $iguales = reset($cuenta);
+    if ($iguales < 2 || $iguales < count($kids) * 0.8) return false;
+    /* que sean "cosas", no parrafos sueltos: con clase, o items de lista, o con imagen/link adentro */
+    [$tag, $clases] = array_pad(explode('.', $firma, 2), 2, '');
+    if ($clases !== '' || in_array($tag, ['li', 'article', 'figure'], true)) return true;
+    foreach ($kids as $c) if ($c->getElementsByTagName('img')->length || $c->getElementsByTagName('a')->length || in_array(strtolower($c->tagName), ['img', 'a'], true)) return true;
+    return false;
+}
+
+/** Nombre legible de un contenedor a partir de su clase: "logo-carousel__track" -> "logo carousel track". */
+function cms_block_name(DOMElement $el): string
+{
+    $hd = null;
+    foreach (['h1', 'h2', 'h3', 'h4'] as $h) { $hd = $el->getElementsByTagName($h)->item(0); if ($hd) break; }
+    $cls = array_values(array_diff(preg_split('/\s+/', trim((string) $el->getAttribute('class'))) ?: [], ['cmsw', 'reveal', '']));
+    $c = trim((string) ($cls[0] ?? ''));
+    $c = trim((string) preg_replace('/[-_]+/', ' ', $c));
+    /* los bloques del CMS: "cmsw slider track" -> "slider track" */
+    $c = trim((string) preg_replace('/^cmsw\b\s*/', '', $c)) ?: ($c !== '' ? 'bloque' : '');
+    return $c !== '' ? $c : ($hd ? mb_substr(trim((string) preg_replace('/\s+/', ' ', $hd->textContent)), 0, 30) : strtolower($el->tagName));
+}
+
+/**
+ * Que contenedores de la pagina quedan editables y con que propiedades.
+ * Devuelve [direccion => entrada de schema].
+ */
+function cms_block_plan(array $map, string $secciones): array
+{
+    $plan = [];
+    $padre = fn(string $k) => strpos($k, '.') === false ? (str_contains($k, '/') ? '' : '') : substr($k, 0, (int) strrpos($k, '.'));
+    $listas = [];
+    foreach ($map as $k => $el) {
+        $k = (string) $k;
+        if ($k === $secciones || !preg_match(CMS_SCHEMA_KEY_RE, $k)) continue;
+        if (cms_es_repetido($el)) {
+            $listas[] = $k;
+            $kids = cms_children($el);
+            $primero = reset($kids);
+            $que = $primero && $primero->getElementsByTagName('img')->length ? 'imágenes' : 'bloques';
+            $plan[$k] = ['label' => 'Lista de ' . $que . ': ' . cms_block_name($el), 'type' => 'bloque', 'tag' => strtolower($el->tagName),
+                         'props' => ['lista', 'relleno', 'margen']];
+        }
+    }
+    /* secciones: espacios y fondo */
+    if ($secciones !== '') {
+        foreach ($map as $k => $el) {
+            $k = (string) $k;
+            if ($padre($k) !== $secciones || cms_type($el) !== 'bloque') continue;
+            $plan[$k] = ['label' => 'Sección: ' . cms_block_name($el), 'type' => 'bloque', 'tag' => strtolower($el->tagName),
+                         'props' => array_values(array_unique(array_merge($plan[$k]['props'] ?? [], ['relleno', 'margen', 'fondo', 'fondo_imagen'])))];
+        }
+    }
+    /* entre la seccion y la lista (el carrusel, la grilla): espacios */
+    foreach ($listas as $L) {
+        for ($k = $padre($L); $k !== '' && $k !== $secciones && $padre($k) !== $secciones && isset($map[$k]); $k = $padre($k)) {
+            if (cms_type($map[$k]) !== 'bloque' || isset($plan[$k])) continue;
+            $plan[$k] = ['label' => 'Contenedor: ' . cms_block_name($map[$k]), 'type' => 'bloque', 'tag' => strtolower($map[$k]->tagName),
+                         'props' => ['relleno', 'margen']];
+        }
+    }
+    return $plan;
+}
+/* ───────────────────────── agregar bloques ─────────────────────────
+   Un bloque nuevo (de la biblioteca o copiado de otra pagina) se agrega al
+   FINAL del contenedor de secciones del molde: asi ninguna otra parte cambia
+   de direccion. Despues se ubica donde se quiera con el orden de la lista. */
+
+/** El HTML de una parte de una pagina, tal cual (con sus <svg>). */
+function cms_part_html(string $page, string $k): string
+{
+    $dom = cms_load($page);
+    if (!$dom) throw new RuntimeException('Página desconocida');
+    $el = cms_keymap($dom)[$k] ?? null;
+    if (!$el) throw new RuntimeException('No encontré esa sección');
+    $html = $dom['doc']->saveHTML($el);
+    return (string) preg_replace_callback('#<!--cms-svg-(\d+)-->#', fn($m) => $dom['svgs'][(int) $m[1]] ?? '', $html);
+}
+
+/**
+ * Agrega un bloque a una pagina. $after = posicion de la seccion despues de la
+ * cual va (-1 = al principio, null = al final). $src = [pagina, direccion] si
+ * es copia de otra pagina (se copian tambien sus partes editables y contenidos).
+ * Devuelve la direccion nueva.
+ */
+function cms_insert_block(string $page, string $html, ?int $after, ?array $src, string $who): string
+{
+    $L = cms_enable_sections($page);
+    $dom = cms_load($page);
+    $cont = cms_keymap($dom)[$L] ?? null;
+    if (!$cont) throw new RuntimeException('No encontré dónde agregar');
+
+    /* los <svg> se guardan aparte, igual que al cargar el molde */
+    $html = (string) preg_replace_callback('#<svg\b.*?</svg>#is', function ($m) use (&$dom) {
+        $dom['svgs'][] = $m[0];
+        return '<!--cms-svg-' . (count($dom['svgs']) - 1) . '-->';
+    }, $html);
+    $tmp = new DOMDocument();
+    $prev = libxml_use_internal_errors(true);
+    $tmp->loadHTML('<?xml encoding="UTF-8"><div id="cms-nuevo">' . $html . '</div>', LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev);
+    $wrap = $tmp->getElementById('cms-nuevo');
+    $nodo = null;
+    foreach ($wrap ? $wrap->childNodes : [] as $c) if ($c instanceof DOMElement) { $nodo = $c; break; }
+    if (!$nodo) throw new RuntimeException('El bloque está vacío');
+
+    $i = 0;
+    foreach ($cont->childNodes as $c) if ($c instanceof DOMElement) $i++;
+    $cont->appendChild($dom['doc']->createTextNode("\n"));
+    $cont->appendChild($dom['doc']->importNode($nodo, true));
+    $nuevo = $L . '.' . $i;
+
+    file_put_contents(cms_original_file($page), cms_save_dom($dom));
+    cms_touch_abs(cms_original_file($page));
+
+    /* copia de otra pagina: se traen sus partes editables y contenidos */
+    $sc = cms_schema($page);
+    $co = cms_content($page);
+    if ($src) {
+        [$sp, $sk] = $src;
+        $mover = function (array $a) use ($sk, $nuevo) {
+            $o = [];
+            foreach ($a as $k => $v) {
+                $k = (string) $k;
+                $b = cms_base_key($k);
+                if ($b === $sk || str_starts_with($b, $sk . '.')) $o[$nuevo . substr($k, strlen($sk))] = $v;
+            }
+            return $o;
+        };
+        $sc += $mover(cms_schema((string) $sp));
+        $co += $mover(cms_content((string) $sp));
+    }
+    /* el orden: se agrega a la lista de secciones en el lugar pedido */
+    $items = $co[$L]['_items'] ?? null;
+    if (!is_array($items)) {
+        $items = [];
+        for ($j = 0; $j < $i; $j++) $items[] = ['src' => $j, 'id' => ''];
+        $items = array_values(array_filter($items, fn($it) => isset(cms_children($cont)[$it['src']])));
+    }
+    $pos = $after === null ? count($items) : max(0, min(count($items), $after + 1));
+    array_splice($items, $pos, 0, [['src' => $i, 'id' => '']]);
+    $co[$L]['_items'] = $items;
+    cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sc);
+    cms_write_json(cms_data('content') . '/' . cms_fname($page) . '.json', $co);
+
+    /* un bloque de la biblioteca queda todo editable */
+    if (!$src) cms_enable_all($page, ['texto', 'imagen', 'enlace', 'bloque'], 'pagina', $nuevo);
+    cms_publish($page, $who);
+    return $nuevo;
+}
+
+/** Todas las secciones de todas las paginas, para la biblioteca "De este sitio". */
+function cms_site_sections(): array
+{
+    $out = [];
+    foreach (cms_pages() as $p => $x) {
+        $p = (string) $p;
+        if (preg_match('#^404#', $p)) continue;
+        $L = cms_sections_key($p);
+        if ($L === '') continue;
+        $dom = cms_load($p);
+        $cont = cms_keymap($dom)[$L] ?? null;
+        if (!$cont) continue;
+        foreach (cms_children($cont) as $i => $el) {
+            $hd = null;
+            foreach (['h1', 'h2', 'h3', 'h4'] as $h) { $hd = $el->getElementsByTagName($h)->item(0); if ($hd) break; }
+            $t = $hd ? trim((string) preg_replace('/\s+/', ' ', $hd->textContent)) : '';
+            if ($t === '') $t = cms_block_name($el);
+            $img = $el->getElementsByTagName('img')->item(0);
+            $out[] = ['page' => $p, 'k' => $L . '.' . $i, 'name' => mb_substr($t, 0, 50),
+                      'kind' => $el->getElementsByTagName('video')->length ? 'video' : ($el->getElementsByTagName('img')->length > 2 ? 'galeria' : ($img ? 'imagen' : 'texto')),
+                      'thumb' => $img instanceof DOMElement ? (string) $img->getAttribute('src') : ''];
+        }
+    }
+    return $out;
 }

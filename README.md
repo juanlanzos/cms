@@ -56,6 +56,13 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.6
+
+- **＋ Agregar** (como los widgets de Elementor): bloques básicos listos para usar —slider de imágenes, carrusel de logos, título/texto/botón, imagen y texto, galería— y **De este sitio**: una copia de cualquier sección de cualquier página (con su diseño, partes editables y contenidos). Se elige dónde va.
+- **Todo editable**: *Habilitar todo* (con la opción Estructura) detecta los grupos repetidos (logos, tarjetas, fotos) y los deja como listas para agregar, duplicar, ordenar y sacar; cada sección queda con espacios y fondo, y los contenedores intermedios (por ejemplo, un carrusel) con padding y margin.
+- Al elegir una parte, **Está adentro de:** permite subir al contenedor o a la sección para cambiar sus espacios.
+- En el editor, los carruseles quedan quietos y sin los clones de la animación, para poder hacer clic en cada logo.
+
 ## Novedades v0.5
 
 - **Publicar arriba a la derecha** (verde), con **↶ Deshacer / ↷ Rehacer** (también Ctrl+Z, Ctrl+Y y Ctrl+S para publicar).

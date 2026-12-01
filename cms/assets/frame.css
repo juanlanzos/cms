@@ -24,3 +24,8 @@ html:not(.cms-ed) #cms-badge { display: none !important; }
 #cms-badge.mod { background: #9333ea; }
 /* resaltado desde el navegador de estructura */
 .cms-ed [data-cms-hov] { outline: 2px solid #3a86d6 !important; outline-offset: -2px; background-color: rgba(58, 134, 214, .06); }
+/* carruseles quietos mientras se edita: se ve y se elige cada bloque (con scroll si no entran) */
+.cms-ed [style*="translate"] { transform: none !important; transition: none !important; }
+.cms-ed [data-cms-k]:has(> [style*="translate"]), .cms-ed :has(> [data-cms-k][style*="translate"]) { overflow-x: auto !important; }
+/* bloques del CMS: el carrusel de logos quieto mientras se edita */
+.cms-ed .cmsw-logos__track { animation: none !important; flex-wrap: wrap; justify-content: center; width: auto !important; }

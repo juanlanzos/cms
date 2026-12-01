@@ -240,6 +240,33 @@ switch ($action) {
         cms_publish($page, $who);
         out(true, datos_pagina($page));
 
+    /* biblioteca de bloques: basicos y secciones de otras paginas */
+    case 'library':
+        require_once __DIR__ . '/widgets.php';
+        $w = [];
+        foreach (cms_widgets() as $id => $x) $w[] = ['id' => $id, 'name' => $x['name'], 'icon' => $x['icon'], 'desc' => $x['desc']];
+        out(true, ['widgets' => $w, 'site' => cms_site_sections()]);
+
+    case 'insert_block':
+        pagina_ok($page);
+        require_once __DIR__ . '/widgets.php';
+        $after = isset($in['after']) && $in['after'] !== null ? (int) $in['after'] : null;
+        try {
+            if (!empty($in['widget'])) {
+                $w = cms_widgets()[(string) $in['widget']] ?? null;
+                if (!$w) out(false, 'No existe ese bloque', 404);
+                $GLOBALS['cms_what'] = 'agregar ' . $w['name'] . ' en ' . titulo($page);
+                $k = cms_insert_block($page, $w['html'], $after, null, $who);
+            } else {
+                $sp = (string) ($in['src_page'] ?? '');
+                $sk = (string) ($in['src_k'] ?? '');
+                if (!cms_page_ok($sp) || !preg_match(CMS_SCHEMA_KEY_RE, $sk)) out(false, 'Elegí la sección a copiar', 422);
+                $GLOBALS['cms_what'] = 'copiar sección de ' . titulo($sp) . ' a ' . titulo($page);
+                $k = cms_insert_block($page, cms_part_html($sp, $sk), $after, [$sp, $sk], $who);
+            }
+        } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['k' => $k] + datos_pagina($page));
+
     case 'delete_page':
         pagina_ok($page);
         $GLOBALS['cms_what'] = 'borrar página ' . titulo($page);

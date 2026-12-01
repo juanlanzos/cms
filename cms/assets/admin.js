@@ -372,6 +372,8 @@
   if (btnSettings) btnSettings.addEventListener('click', function () { S.view = S.view === 'settings' ? 'main' : 'settings'; render(); });
   var btnNav = document.getElementById('btnNav');
   if (btnNav) btnNav.addEventListener('click', function () { S.view = S.view === 'nav' ? 'main' : 'nav'; render(); });
+  var btnAdd = document.getElementById('btnAdd');
+  if (btnAdd) btnAdd.addEventListener('click', function () { S.view = S.view === 'library' ? 'main' : 'library'; render(); });
   var btnSections = document.getElementById('btnSections');
   if (btnSections) btnSections.addEventListener('click', function () { S.view = S.view === 'sections' ? 'main' : 'sections'; render(); });
   var btnModules = document.getElementById('btnModules');
@@ -379,7 +381,7 @@
 
   /* los botones de arriba se marcan segun la vista abierta */
   function markTop() {
-    [['btnPages', ['pages', 'newpage']], ['btnModules', ['modules']], ['btnNav', ['nav']], ['btnSections', ['sections']], ['btnSettings', ['settings', 'users']]].forEach(function (x) {
+    [['btnPages', ['pages', 'newpage']], ['btnModules', ['modules']], ['btnNav', ['nav']], ['btnSections', ['sections']], ['btnAdd', ['library']], ['btnSettings', ['settings', 'users']]].forEach(function (x) {
       var b = document.getElementById(x[0]);
       if (b) b.classList.toggle('on', x[1].indexOf(S.view) >= 0);
     });
@@ -392,6 +394,7 @@
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     if (e.data.type === 'ready' && S.clean) tell({ cmd: 'clean', on: true });
     if (e.data.type === 'ready') readPalette();
+    if (e.data.type === 'ready' && S.scrollItem) { tell(Object.assign({ cmd: 'reveal' }, S.scrollItem)); S.scrollItem = null; }
     /* estas vistas leen la pagina: se redibujan cuando termina de cargar */
     if (e.data.type === 'ready' && (S.view === 'sections' || S.view === 'nav')) render();
     if (e.data.type === 'ready' && S.scrollTo) { tell({ cmd: 'scrollto', g: S.scrollTo }); S.scrollTo = null; }
@@ -420,6 +423,7 @@
     if (S.view === 'pages') return renderPages();
     if (S.view === 'modules') return renderModules();
     if (S.view === 'nav') return renderNav();
+    if (S.view === 'library') return renderLibrary();
     if (S.view === 'sections') return renderSections();
     if (S.view === 'settings') return renderSettings();
     if (S.mode === 'super') renderSuper(); else renderEditor();
@@ -586,6 +590,7 @@
         ]));
       });
       box.appendChild(ul);
+      box.appendChild(h('button', { class: 'btn primary addbig', on: { click: function () { S.view = 'library'; render(); } } }, ['＋ Agregar bloque nuevo (slider, logos, texto…)']));
       /* agregar: copia de cualquier seccion de la pagina, al final */
       var pick = h('select', {}, arr.map(function (it, pos) { return h('option', { value: String(pos), text: sectionIcon(els[pos]) + '  ' + sectionName(els[pos], pos) }); }));
       box.appendChild(h('div', { class: 'secadd' }, [
@@ -629,6 +634,92 @@
       }
       S.palette = Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a]; }).slice(0, 10);
     } catch (e) { S.palette = []; }
+  }
+
+  /* ===== ＋ Agregar (biblioteca de bloques, como los widgets de Elementor) ===== */
+
+  function renderLibrary() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: '＋ Agregar a esta página' }),
+      h('p', { class: 'muted', text: 'Elegí un bloque. Se agrega a la página con fotos y textos de muestra, y después los cambiás.' })
+    ]));
+    /* donde va */
+    var L = S.sectionsKey;
+    var arr = L ? items(L) : [];
+    var els = L ? itemEls(L) : [];
+    var donde = h('select', {}, [h('option', { value: '', text: '⬇ Al final de la página' }), h('option', { value: '-1', text: '⬆ Al principio' })]
+      .concat(arr.map(function (it, pos) { return h('option', { value: String(pos), text: '↳ Después de: ' + sectionName(els[pos], pos), selected: S.insertAfter === pos }); })));
+    side.appendChild(h('div', { class: 'card' }, [h('label', { class: 'field' }, [h('span', { text: '¿Dónde va?' }), donde])]));
+
+    var tabs = h('div', { class: 'tabs libtabs' });
+    var cont = h('div', { class: 'card libcard' });
+    side.appendChild(h('div', { class: 'card libwrap' }, [tabs, cont]));
+    S.libTab = S.libTab || 'basicos';
+    var lib = null;
+
+    function agregar(datos, nombre) {
+      if (S.dirty && !confirm('Hay cambios sin publicar que se van a perder. ¿Seguir?')) return;
+      var after = donde.value === '' ? null : parseInt(donde.value, 10);
+      toast('Agregando ' + nombre + '…');
+      api('insert_block', Object.assign({ after: after }, datos)).then(function (d) {
+        done(nombre + ' agregado ✔ — ya está publicado; ahora cambiá sus fotos y textos');
+        /* ir hasta el bloque nuevo */
+        var Lk = d.sections || S.sectionsKey;
+        var src = parseInt(String(d.k).split('.').pop(), 10);
+        var its = (d.content && d.content[Lk] && d.content[Lk]._items) || [];
+        var pos = its.findIndex(function (x) { return x.src === src && !x.id; });
+        S.insertAfter = null;
+        S.scrollItem = { list: Lk, pos: pos };
+        loadPage();
+      }).catch(function (e) { toast(e.message, true); });
+    }
+
+    function pintar() {
+      tabs.innerHTML = '';
+      [['basicos', '✦', 'Básicos'], ['sitio', '▤', 'De este sitio']].forEach(function (t) {
+        tabs.appendChild(h('button', { class: S.libTab === t[0] ? 'on' : '', on: { click: function () { S.libTab = t[0]; pintar(); } } }, [h('span', { class: 'ic', text: t[1] }), t[2]]));
+      });
+      cont.innerHTML = '';
+      if (!lib) { cont.appendChild(h('p', { class: 'muted', text: 'Cargando…' })); return; }
+      if (S.libTab === 'basicos') {
+        var g = h('div', { class: 'wgrid' });
+        lib.widgets.forEach(function (w) {
+          g.appendChild(h('button', { class: 'part wtile', title: w.desc, on: { click: function () { agregar({ widget: w.id }, w.name); } } }, [
+            h('span', { class: 'tag', text: w.icon }), h('span', { class: 'pl', text: w.name })
+          ]));
+        });
+        cont.appendChild(g);
+        cont.appendChild(h('p', { class: 'muted small', text: 'Pasá el mouse por un bloque para ver qué es.' }));
+      } else {
+        var filtro = h('input', { type: 'text', class: 'pfilter', placeholder: '🔍 Buscar sección (ej: logos, video, contacto)…' });
+        var lista = h('div', { class: 'plist' });
+        var porPagina = {};
+        lib.site.forEach(function (x) { (porPagina[x.page] = porPagina[x.page] || []).push(x); });
+        function listar() {
+          lista.innerHTML = '';
+          var q = filtro.value.toLowerCase();
+          Object.keys(porPagina).forEach(function (p) {
+            var xs = porPagina[p].filter(function (x) { return !q || (x.name + ' ' + pageName(p)).toLowerCase().indexOf(q) >= 0; });
+            if (!xs.length) return;
+            lista.appendChild(h('div', { class: 'libpage', text: pageName(p).replace(/^🔒 /, '') }));
+            xs.forEach(function (x) {
+              lista.appendChild(h('button', { class: 'libitem', title: 'Agregar una copia de esta sección', on: { click: function () { agregar({ src_page: x.page, src_k: x.k }, '«' + x.name + '»'); } } }, [
+                x.thumb ? h('img', { src: x.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'libic', text: x.kind === 'video' ? '▶' : '¶' }),
+                h('span', { class: 'pl', text: x.name })
+              ]));
+            });
+          });
+        }
+        filtro.addEventListener('input', listar);
+        cont.appendChild(filtro);
+        cont.appendChild(lista);
+        listar();
+        cont.appendChild(h('p', { class: 'muted small', text: 'Se agrega una copia con su diseño, sus textos y sus fotos. Cambiarla no toca la original.' }));
+      }
+    }
+    pintar();
+    api('library').then(function (d) { lib = d; pintar(); }).catch(function (e) { toast(e.message, true); });
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
   }
 
   /* ===== Módulos ===== */
@@ -1029,7 +1120,7 @@
       card.appendChild(h('button', { class: 'btn', on: { click: function (e) {
         if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
         e.target.disabled = true;
-        api('enable_all', { pages: [S.page], types: ['texto', 'imagen', 'enlace'], where: 'todo' }).then(function (r) {
+        api('enable_all', { pages: [S.page], types: ['texto', 'imagen', 'enlace', 'bloque'], where: 'todo' }).then(function (r) {
           done(r.added + ' partes habilitadas ✔');
           loadPage();
         }).catch(function (er) { toast(er.message, true); e.target.disabled = false; });
@@ -1097,6 +1188,7 @@
       ]));
       if (gid(k)) card.appendChild(h('p', { class: 'devnote gnote', text: '🌐 Es parte de «' + gname(k) + '»: lo que cambies acá se publica en todas las páginas.' }));
       if (S.device === 'm') card.appendChild(h('p', { class: 'devnote', text: '📱 Estás editando la versión celular: los colores, tamaños y espacios que cambies acá solo se aplican en celular.' }));
+      card.appendChild(parentsBox(sel));
 
       card.appendChild(tabbed(s.props, function (p) { return field(p, k, vals, sel.now); }));
 
@@ -1111,7 +1203,14 @@
       } } }, ['↺ Volver al original']));
       side.appendChild(card);
     }
-    if (sel && sel.item && S.schema[sel.item.list] && S.schema[sel.item.list].props.indexOf('lista') >= 0) {
+    var esSeccion = sel && sel.item && sel.item.list === S.sectionsKey;
+    if (esSeccion && sel.item.k === sel.k) {
+      side.appendChild(h('div', { class: 'card listcard' }, [
+        h('p', { class: 'muted small', text: 'Es una sección de la página: para moverla, duplicarla o sacarla usá 🧱 Secciones.' }),
+        h('button', { class: 'btn small', on: { click: function () { S.view = 'sections'; render(); } } }, ['🧱 Ir a Secciones'])
+      ]));
+    }
+    if (sel && sel.item && !esSeccion && S.schema[sel.item.list] && S.schema[sel.item.list].props.indexOf('lista') >= 0) {
       side.appendChild(itemCard(sel.item));
     }
     if (!(sel && (S.schema[base(sel.k)] || sel.item))) {
@@ -1168,6 +1267,18 @@
     if (tabs.length > 1) wrap.appendChild(head);
     tabs.forEach(function (t) { wrap.appendChild(panes[t.id]); });
     return wrap;
+  }
+
+  /** Botones para subir a lo que contiene la parte elegida y tiene algo editable. */
+  function parentsBox(sel) {
+    var arriba = (sel.chain || []).filter(function (c) { return S.schema[base(c.k)]; });
+    if (!arriba.length) return h('span');
+    return h('div', { class: 'parents' }, [h('small', { class: 'muted', text: 'Está adentro de:' })].concat(arriba.map(function (c) {
+      var sc = S.schema[base(c.k)];
+      var lista = sc.props.indexOf('lista') >= 0;
+      return h('button', { class: 'btn small', title: 'Editar ' + (sc.label || c.tag), on: { click: function () { tell({ cmd: 'select', k: c.k, tell: true }); } } },
+        ['↑ ' + (lista ? '☰ ' : '▦ ') + (sc.label || '<' + c.tag + '>').replace(/^(Lista de \w+|Contenedor|Sección): /, function (m) { return m; })]);
+    })));
   }
 
   /** Un campo del editor. Muestra el valor guardado o, si no hay, cómo está ahora. */
@@ -1361,7 +1472,8 @@
   function itemCard(item) {
     var total = items(item.list).length;
     return h('div', { class: 'card listcard' }, [
-      h('h4', { text: 'Este bloque es parte de una lista (' + (item.pos + 1) + ' de ' + total + ')' }),
+      h('h4', { text: 'Parte de una lista (' + (item.pos + 1) + ' de ' + total + ')' }),
+      h('p', { class: 'muted small', text: '⧉ Duplicar agrega otro igual al lado (después le cambiás la foto o el texto). 🗑 lo saca.' }),
       h('p', { class: 'muted', text: item.text || '' }),
       itemButtons(item.list, item.pos, total)
     ]);
@@ -1553,11 +1665,12 @@
 
       /* 2. que se habilita */
       box.appendChild(h('h4', { text: '2. ¿Qué querés que se pueda editar?' }));
-      var tipos = { texto: h('input', { type: 'checkbox', checked: true }), imagen: h('input', { type: 'checkbox', checked: true }), enlace: h('input', { type: 'checkbox', checked: true }) };
+      var tipos = { texto: h('input', { type: 'checkbox', checked: true }), imagen: h('input', { type: 'checkbox', checked: true }), enlace: h('input', { type: 'checkbox', checked: true }), bloque: h('input', { type: 'checkbox', checked: true }) };
       box.appendChild(h('div', { class: 'props' }, [
         h('label', { class: 'chk' }, [tipos.texto, h('span', { text: 'Textos (títulos y párrafos)' })]),
         h('label', { class: 'chk' }, [tipos.imagen, h('span', { text: 'Imágenes' })]),
-        h('label', { class: 'chk' }, [tipos.enlace, h('span', { text: 'Botones y links' })])
+        h('label', { class: 'chk' }, [tipos.enlace, h('span', { text: 'Botones y links' })]),
+        h('label', { class: 'chk' }, [tipos.bloque, h('span', { text: 'Estructura: listas (logos, tarjetas) para agregar y sacar, secciones y espacios' })])
       ]));
       var donde = h('select', {}, [
         h('option', { value: 'pagina', text: 'Solo el contenido de cada página' }),

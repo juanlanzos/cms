@@ -1016,7 +1016,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=13');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=14');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }

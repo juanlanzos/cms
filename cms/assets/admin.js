@@ -403,11 +403,114 @@
       S.reselect = null;
     }
     if (e.data.type === 'pick') {
+      closeCtx();
       S.sel = e.data.info;
       S.view = 'main';
       render();
     }
+    if (e.data.type === 'ctx') {
+      var fr = frame.getBoundingClientRect();
+      var esc = fr.width / (frame.clientWidth || fr.width) || 1; /* la vista tablet/celular puede estar achicada */
+      if (e.data.info) { S.sel = e.data.info; S.view = 'main'; render(); }
+      openCtx({ info: e.data.info, lists: e.data.lists || [] }, fr.left + e.data.x * esc, fr.top + e.data.y * esc);
+    }
   });
+
+  /* ---------- menu de clic derecho (como Elementor) ---------- */
+
+  var ctxEl = null;
+  function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
+  document.addEventListener('mousedown', function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeCtx(); });
+  window.addEventListener('blur', closeCtx);
+  window.addEventListener('resize', closeCtx);
+
+  var STYLE_KEYS = STYLE.concat(['@m']);
+  function styleOf(k) {
+    var c = S.content[k] || {}, out = {};
+    STYLE_KEYS.forEach(function (p) { if (c[p] !== undefined) out[p] = JSON.parse(JSON.stringify(c[p])); });
+    return out;
+  }
+  function setStyle(k, st) {
+    var c = S.content[k] = S.content[k] || {};
+    STYLE_KEYS.forEach(function (p) { delete c[p]; });
+    Object.keys(st).forEach(function (p) { c[p] = JSON.parse(JSON.stringify(st[p])); });
+    if (!Object.keys(c).length) delete S.content[k];
+    tell({ cmd: 'apply', k: k, vals: S.content[k] || {}, content: S.content, schema: S.schema });
+    setDirty(true);
+    render();
+  }
+
+  /** ctx: { info: la parte tocada (o null), lists: bloques de listas que la contienen, de adentro hacia afuera } */
+  function openCtx(ctx, x, y) {
+    closeCtx();
+    var L = S.sectionsKey;
+    var seccionesOk = L && S.schema[L] && S.schema[L].props.indexOf('lista') >= 0;
+    var sec = null, item = null;
+    ctx.lists.forEach(function (l) {
+      if (l.list === L) { if (!sec) sec = l; }
+      else if (!item && S.schema[l.list] && S.schema[l.list].props.indexOf('lista') >= 0) item = l;
+    });
+    if (!seccionesOk) sec = null;
+    var info = ctx.info;
+    var k = info ? info.k : null;
+    var total = sec ? items(L).length : 0;
+    var rows = [];
+    function op(ic, txt, fn, dis, danger) { rows.push({ ic: ic, txt: txt, fn: fn, dis: dis, danger: danger }); }
+    function sep() { if (rows.length && rows[rows.length - 1] !== '-') rows.push('-'); }
+
+    var titulo = sec && (!info || info.k === sec.k) ? 'Sección' : (info ? (({ texto: 'Texto', enlace: 'Link', imagen: 'Imagen', bloque: 'Bloque' })[info.type] || 'Elemento') : 'Sección');
+
+    if (info) op('✎', 'Editar ' + titulo, function () { tell({ cmd: 'select', k: k, tell: true }); });
+    else if (sec && sec.k) op('✎', 'Editar sección', function () { tell({ cmd: 'select', k: sec.k, tell: true, scroll: true }); });
+    if (sec) {
+      op('⧉', 'Duplicar sección', function () { itemOp(L, sec.pos, 'dup'); });
+      op('📋', 'Copiar sección', function () { var a = items(L)[sec.pos]; S.clipSec = { page: S.page, src: a.src, id: a.id || '' }; toast('Sección copiada: ahora clic derecho → Pegar donde la quieras'); });
+      var clip = S.clipSec && S.clipSec.page === S.page ? S.clipSec : null;
+      op('📥', 'Pegar sección abajo', function () {
+        var arr = items(L), from = arr.findIndex(function (a) { return a.src === clip.src && (a.id || '') === clip.id; });
+        if (from < 0) { toast('La sección copiada ya no está en la página', true); return; }
+        itemOp(L, from, 'add', null, sec.pos);
+      }, !clip);
+    }
+    if (item && !(info && sec && info.k === sec.k)) {
+      sep();
+      op('⧉', 'Duplicar este elemento', function () { itemOp(item.list, item.pos, 'dup'); });
+      op('🗑', 'Borrar este elemento', function () { itemOp(item.list, item.pos, 'del'); }, items(item.list).length < 2, true);
+    }
+    if (info && S.schema[k]) {
+      sep();
+      op('🎨', 'Copiar estilo', function () { S.clipStyle = styleOf(k); toast('Estilo copiado'); });
+      op('🖌', 'Pegar estilo', function () { setStyle(k, S.clipStyle); toast('Estilo pegado ✔ (falta Publicar)'); }, !S.clipStyle);
+      op('↺', 'Restablecer estilo', function () { setStyle(k, {}); }, !Object.keys(styleOf(k)).length);
+    }
+    if (sec) {
+      sep();
+      op('⬆', 'Agregar sección arriba', function () { S.insertAfter = sec.pos - 1; S.view = 'library'; render(); });
+      op('⬇', 'Agregar sección abajo', function () { S.insertAfter = sec.pos; S.view = 'library'; render(); });
+      op('↑', 'Subir sección', function () { itemOp(L, sec.pos, 'up'); }, sec.pos === 0);
+      op('↓', 'Bajar sección', function () { itemOp(L, sec.pos, 'down'); }, sec.pos >= total - 1);
+    }
+    sep();
+    op('☰', 'Navegador de secciones', function () { S.view = 'sections'; render(); });
+    if (sec) {
+      sep();
+      op('🗑', 'Borrar sección', function () { itemOp(L, sec.pos, 'del', '¿Borrar esta sección?\n\nSe saca del sitio al publicar. Si fue un error: ↶ Deshacer.'); }, total < 2, true);
+    }
+    if (rows[rows.length - 1] === '-') rows.pop();
+
+    ctxEl = h('div', { class: 'ctxmenu', on: { contextmenu: function (e) { e.preventDefault(); } } });
+    rows.forEach(function (r) {
+      if (r === '-') { ctxEl.appendChild(h('div', { class: 'ctxsep' })); return; }
+      ctxEl.appendChild(h('button', { class: 'ctxitem' + (r.danger ? ' danger' : ''), disabled: !!r.dis, on: { click: function () { closeCtx(); r.fn(); } } }, [
+        h('span', { class: 'ctxic', text: r.ic }), r.txt
+      ]));
+    });
+    document.body.appendChild(ctxEl);
+    var w = ctxEl.offsetWidth, hh = ctxEl.offsetHeight;
+    ctxEl.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + 'px';
+    ctxEl.style.top = Math.max(4, Math.min(y, window.innerHeight - hh - 4)) + 'px';
+  }
 
   /* ---------- panel lateral ---------- */
 
@@ -573,9 +676,53 @@
       var els = itemEls(L);
       var box = h('div', { class: 'card' });
       var ul = h('div', { class: 'seclist' });
+      /* "＋" entre secciones: agregar justo ahi (bloque nuevo o copia de otra) */
+      function gap(after) {
+        var abierto = S.secGap === after;
+        var g = h('div', { class: 'secgap' + (abierto ? ' open' : '') });
+        g.appendChild(h('button', { class: 'secgap-btn', title: 'Agregar una sección acá', on: { click: function () { S.secGap = abierto ? null : after; render(); } } }, ['＋']));
+        if (abierto) {
+          var pick2 = h('select', {}, arr.map(function (it, p) { return h('option', { value: String(p), text: sectionIcon(els[p]) + '  ' + sectionName(els[p], p) }); }));
+          g.appendChild(h('div', { class: 'secgap-menu' }, [
+            h('button', { class: 'btn primary small', on: { click: function () { S.secGap = null; S.insertAfter = after; S.view = 'library'; render(); } } }, ['＋ Bloque nuevo (slider, logos, texto…)']),
+            h('span', { class: 'muted small', text: 'o una copia de:' }),
+            pick2,
+            h('button', { class: 'btn small', on: { click: function () { S.secGap = null; itemOp(L, parseInt(pick2.value, 10), 'add', null, after); } } }, ['Agregar acá'])
+          ]));
+        }
+        return g;
+      }
+      /* arrastrar y soltar */
+      function soltar(e, pos, row) {
+        e.preventDefault();
+        row.classList.remove('drop-before', 'drop-after');
+        var from = S.dragSec; S.dragSec = null;
+        if (from == null) return;
+        var r = row.getBoundingClientRect();
+        var to = (e.clientY > r.top + r.height / 2) ? pos + 1 : pos;
+        if (from < to) to--;
+        if (to !== from) itemOp(L, from, 'move', null, to);
+      }
+      ul.appendChild(gap(-1));
       arr.forEach(function (it, pos) {
         var el = els[pos];
-        ul.appendChild(h('div', { class: 'secrow' }, [
+        var row = h('div', { class: 'secrow', draggable: 'true', on: {
+          dragstart: function (e) { S.dragSec = pos; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(pos)); } catch (x) {} row.classList.add('dragging'); },
+          dragend: function () { row.classList.remove('dragging'); },
+          dragover: function (e) {
+            if (S.dragSec == null) return;
+            e.preventDefault();
+            var r = row.getBoundingClientRect(), abajo = e.clientY > r.top + r.height / 2;
+            row.classList.toggle('drop-after', abajo); row.classList.toggle('drop-before', !abajo);
+          },
+          dragleave: function () { row.classList.remove('drop-before', 'drop-after'); },
+          drop: function (e) { soltar(e, pos, row); },
+          contextmenu: function (e) {
+            e.preventDefault();
+            openCtx({ info: null, lists: [{ list: L, pos: pos, k: el ? el.getAttribute('data-cms-k') : null }] }, e.clientX, e.clientY);
+          }
+        } }, [
+          h('span', { class: 'secgrip', title: 'Arrastrá para mover', text: '⠿' }),
           h('span', { class: 'secic', text: sectionIcon(el) }),
           h('button', { class: 'link itemname', title: 'Ver en la página', on: { click: function () { tell({ cmd: 'reveal', list: L, pos: pos }); } } },
             [sectionName(el, pos) + (it.id ? ' (copia)' : '')]),
@@ -587,17 +734,13 @@
               itemOp(L, pos, 'del', '¿Sacar la sección «' + sectionName(el, pos) + '»?\n\nSe saca del sitio al publicar. Si fue un error: ↶ Deshacer.');
             } } }, ['🗑'])
           ])
-        ]));
+        ]);
+        ul.appendChild(row);
+        ul.appendChild(gap(pos));
       });
+      box.appendChild(h('p', { class: 'muted small', text: '⠿ Arrastrá una sección para cambiarla de lugar (o usá ↑ ↓). Tocá ＋ entre dos secciones para agregar una ahí.' }));
       box.appendChild(ul);
-      box.appendChild(h('button', { class: 'btn primary addbig', on: { click: function () { S.view = 'library'; render(); } } }, ['＋ Agregar bloque nuevo (slider, logos, texto…)']));
-      /* agregar: copia de cualquier seccion de la pagina, al final */
-      var pick = h('select', {}, arr.map(function (it, pos) { return h('option', { value: String(pos), text: sectionIcon(els[pos]) + '  ' + sectionName(els[pos], pos) }); }));
-      box.appendChild(h('div', { class: 'secadd' }, [
-        h('span', { class: 'muted small', text: '＋ Agregar una sección igual a:' }),
-        pick,
-        h('button', { class: 'btn primary', on: { click: function () { itemOp(L, parseInt(pick.value, 10), 'add'); } } }, ['＋ Agregar al final'])
-      ]));
+      box.appendChild(h('button', { class: 'btn primary addbig', on: { click: function () { S.insertAfter = null; S.view = 'library'; render(); } } }, ['＋ Agregar bloque nuevo (slider, logos, texto…)']));
       box.appendChild(h('p', { class: 'muted small', text: 'Después de agregarla, tocá sus textos y fotos en la página para cambiarlos. Los cambios se ven al instante y salen al sitio cuando tocás Publicar (arriba a la derecha).' }));
       side.appendChild(box);
     }
@@ -647,7 +790,7 @@
     var L = S.sectionsKey;
     var arr = L ? items(L) : [];
     var els = L ? itemEls(L) : [];
-    var donde = h('select', {}, [h('option', { value: '', text: '⬇ Al final de la página' }), h('option', { value: '-1', text: '⬆ Al principio' })]
+    var donde = h('select', {}, [h('option', { value: '', text: '⬇ Al final de la página' }), h('option', { value: '-1', text: '⬆ Al principio', selected: S.insertAfter === -1 })]
       .concat(arr.map(function (it, pos) { return h('option', { value: String(pos), text: '↳ Después de: ' + sectionName(els[pos], pos), selected: S.insertAfter === pos }); })));
     side.appendChild(h('div', { class: 'card' }, [h('label', { class: 'field' }, [h('span', { text: '¿Dónde va?' }), donde])]));
 
@@ -1428,11 +1571,12 @@
     });
   }
 
-  function itemOp(L, pos, op, msg) {
+  function itemOp(L, pos, op, msg, to) {
     var arr = items(L);
     var it = arr[pos];
     if (!it) return;
-    if (op === 'up') { if (pos === 0) return; arr.splice(pos - 1, 0, arr.splice(pos, 1)[0]); }
+    if (op === 'move') { if (to == null || to === pos || to < 0 || to >= arr.length) return; arr.splice(to, 0, arr.splice(pos, 1)[0]); }
+    else if (op === 'up') { if (pos === 0) return; arr.splice(pos - 1, 0, arr.splice(pos, 1)[0]); }
     else if (op === 'down') { if (pos >= arr.length - 1) return; arr.splice(pos + 1, 0, arr.splice(pos, 1)[0]); }
     else if (op === 'dup') {
       var id = newId();
@@ -1441,9 +1585,9 @@
       eachKeyOf(L, it, function (k, b) { S.content[b + '@' + id] = JSON.parse(JSON.stringify(S.content[k])); });
     } else if (op === 'add') {
       var id2 = newId();
-      arr.push({ src: it.src, id: id2 });
       eachKeyOf(L, it, function (k, b) { S.content[b + '@' + id2] = JSON.parse(JSON.stringify(S.content[k])); });
-      toast('Sección agregada al final ✔ (falta Publicar)');
+      if (to == null) { arr.push({ src: it.src, id: id2 }); toast('Sección agregada al final ✔ (falta Publicar)'); }
+      else { arr.splice(to + 1, 0, { src: it.src, id: id2 }); toast('Sección agregada ✔ (falta Publicar)'); }
     } else if (op === 'del') {
       if (arr.length < 2) { toast('Tiene que quedar al menos un bloque', true); return; }
       if (!confirm(msg || '¿Borrar este bloque?')) return;

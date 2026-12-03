@@ -116,6 +116,30 @@
     select(el, true);
   }, true);
 
+  /* clic derecho: elige la parte y le pide al panel el menu de opciones (como Elementor) */
+  document.addEventListener('contextmenu', function (e) {
+    if (clean || e.altKey) return; /* con Alt sale el menu normal del navegador */
+    var el = e.target.closest ? e.target.closest('[data-cms-k]') : null;
+    if (!el || (mode === 'editor' && !el.hasAttribute('data-cms-on'))) {
+      var pila = document.elementsFromPoint(e.clientX, e.clientY);
+      el = null;
+      for (var i = 0; i < pila.length; i++) {
+        if (pila[i].hasAttribute && pila[i].hasAttribute('data-cms-k') && (mode === 'super' || pila[i].hasAttribute('data-cms-on'))) { el = pila[i]; break; }
+      }
+    }
+    /* los bloques de listas que la contienen (la seccion, un slide...) */
+    var lists = [];
+    var p = el || e.target;
+    while (p && p.closest && (p = p.closest('[data-cms-item]'))) {
+      lists.push({ list: p.getAttribute('data-cms-list'), pos: parseInt(p.getAttribute('data-cms-item'), 10), k: p.getAttribute('data-cms-k'), text: snippet(p) });
+      p = p.parentElement;
+    }
+    if (!el && !lists.length) return;
+    e.preventDefault();
+    if (el) select(el, false);
+    send({ type: 'ctx', info: el ? info(el) : null, lists: lists, x: e.clientX, y: e.clientY });
+  }, true);
+
   /* ---------- etiqueta flotante al pasar el mouse ("✎ Texto") ---------- */
 
   var NAMES = { texto: 'Texto', enlace: 'Link', imagen: 'Imagen', bloque: 'Bloque' };

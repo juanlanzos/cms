@@ -280,3 +280,25 @@ details.mods>.in{padding:0 16px 12px;display:flex;flex-direction:column;gap:8px}
 .libitem img,.libic{width:44px;height:32px;object-fit:cover;flex:none;border-radius:2px;background:var(--panel2);display:grid;place-items:center}
 .addbig{width:100%;justify-content:center;margin:10px 0 4px}
 .field textarea.code{font:12px/1.4 ui-monospace,Consolas,monospace}
+/* secciones: arrastrar, "+" entre secciones */
+.seclist .secrow{margin-top:0;border-radius:var(--r);cursor:grab;position:relative}
+.secrow.dragging{opacity:.4}
+.secrow.drop-before{box-shadow:0 -3px 0 #93003f}
+.secrow.drop-after{box-shadow:0 3px 0 #93003f}
+.secgrip{color:#a4afb7;cursor:grab;font-size:15px;line-height:1;user-select:none}
+.secgap{position:relative;height:14px;display:flex;align-items:center;justify-content:center}
+.secgap::before{content:"";position:absolute;left:8px;right:8px;top:50%;border-top:1px dashed transparent}
+.secgap:hover::before,.secgap.open::before{border-top-color:#93003f}
+.secgap-btn{position:relative;z-index:1;width:20px;height:20px;border-radius:50%;border:0;background:#93003f;color:#fff;font-size:13px;line-height:20px;padding:0;cursor:pointer;opacity:0;transition:opacity .15s}
+.secgap:hover .secgap-btn,.secgap.open .secgap-btn{opacity:1}
+.secgap.open{height:auto;flex-direction:column;gap:6px;padding:6px 0}
+.secgap-menu{display:flex;flex-direction:column;gap:6px;width:100%;padding:10px;border:1px dashed #c9ced4;border-radius:var(--r);background:var(--panel2)}
+.secgap-menu select{padding:7px;border:1px solid #d5dadf;border-radius:var(--r);font:inherit;font-size:12px}
+/* menu de clic derecho */
+.ctxmenu{position:fixed;z-index:9999;min-width:220px;background:#fff;border-radius:4px;box-shadow:0 4px 22px rgba(0,0,0,.2);padding:6px 0;font-size:13px}
+.ctxitem{display:flex;align-items:center;gap:10px;width:100%;padding:7px 16px;border:0;background:none;text-align:left;font:inherit;color:#3f444b;cursor:pointer}
+.ctxitem:hover:not(:disabled){background:#f1f3f5}
+.ctxitem:disabled{color:#c2c7cc;cursor:default}
+.ctxitem.danger:not(:disabled){color:#b01b1b}
+.ctxic{width:16px;text-align:center;font-size:12px}
+.ctxsep{height:1px;background:#e6e9ec;margin:5px 0}

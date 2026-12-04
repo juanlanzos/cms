@@ -29,3 +29,10 @@ html:not(.cms-ed) #cms-badge { display: none !important; }
 .cms-ed [data-cms-k]:has(> [style*="translate"]), .cms-ed :has(> [data-cms-k][style*="translate"]) { overflow-x: auto !important; }
 /* bloques del CMS: el carrusel de logos quieto mientras se edita */
 .cms-ed .cmsw-logos__track { animation: none !important; flex-wrap: wrap; justify-content: center; width: auto !important; }
+/* seccion bajo el mouse: marco celeste y pestaña arriba al centro (como Elementor) */
+.cms-ed [data-cms-sec] { outline: 2px solid #3a86d6 !important; outline-offset: -2px; }
+#cms-sectab { display: none; position: fixed; z-index: 2147483646; cursor: pointer;
+  font: 600 11px/1 Roboto, "Segoe UI", system-ui, sans-serif; color: #fff; background: #3a86d6;
+  padding: 5px 10px; border-radius: 0 0 4px 4px; white-space: nowrap; letter-spacing: .02em; }
+#cms-sectab:hover { background: #2a6db5; }
+html:not(.cms-ed) #cms-sectab { display: none !important; }

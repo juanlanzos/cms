@@ -1012,11 +1012,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=12');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=13');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=14');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=16');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }

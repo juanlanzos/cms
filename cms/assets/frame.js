@@ -93,6 +93,7 @@
   }
 
   document.addEventListener('click', function (e) {
+    if (e.target === secTab) { secMenu(e); return; } /* la pestaña de la seccion */
     if (clean) {
       /* sin marcas la pagina funciona normal, pero los links no sacan al marco */
       var a = e.target.closest ? e.target.closest('a[href]') : null;
@@ -119,6 +120,7 @@
   /* clic derecho: elige la parte y le pide al panel el menu de opciones (como Elementor) */
   document.addEventListener('contextmenu', function (e) {
     if (clean || e.altKey) return; /* con Alt sale el menu normal del navegador */
+    if (e.target === secTab) { secMenu(e); return; }
     var el = e.target.closest ? e.target.closest('[data-cms-k]') : null;
     if (!el || (mode === 'editor' && !el.hasAttribute('data-cms-on'))) {
       var pila = document.elementsFromPoint(e.clientX, e.clientY);
@@ -166,16 +168,68 @@
     badge.style.left = Math.max(0, Math.min(r.left, window.innerWidth - 90)) + 'px';
   }
 
+  /* ---------- marco de la seccion (como Elementor): borde + pestaña arriba ---------- */
+
+  var secTab = document.createElement('div');
+  secTab.id = 'cms-sectab';
+  document.documentElement.appendChild(secTab);
+  var secHov = null;
+
+  /* la seccion = el bloque de lista mas de afuera (fuera del menu y el pie) */
+  function sectionOf(node) {
+    var s = null, p = node;
+    while (p && p.closest && (p = p.closest('[data-cms-item]'))) {
+      if (!p.closest('[data-cms-g]')) s = p;
+      p = p.parentElement;
+    }
+    return s;
+  }
+  function secName(el) {
+    var hd = el.querySelector('h1,h2,h3,h4');
+    var t = hd ? (hd.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (!t) t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!t && el.querySelector('img,video')) t = 'Imagen / video';
+    return t.length > 30 ? t.slice(0, 30) + '…' : (t || 'Sección ' + (parseInt(el.getAttribute('data-cms-item'), 10) + 1));
+  }
+  function setSec(el) {
+    if (el === secHov) { placeSec(); return; }
+    if (secHov) secHov.removeAttribute('data-cms-sec');
+    secHov = el;
+    if (el) el.setAttribute('data-cms-sec', '1');
+    placeSec();
+  }
+  function placeSec() {
+    var el = secHov;
+    if (!el || clean || !document.contains(el)) { secTab.style.display = 'none'; return; }
+    var r = el.getBoundingClientRect();
+    if (r.height === 0) { secTab.style.display = 'none'; return; }
+    secTab.textContent = '⠿ Sección: ' + secName(el);
+    secTab.style.display = 'block';
+    var w = secTab.offsetWidth;
+    secTab.style.left = Math.max(0, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w)) + 'px';
+    secTab.style.top = Math.max(0, r.top) + 'px';
+  }
+  /* la pestaña abre el menu de la seccion */
+  function secMenu(e) {
+    if (!secHov) return;
+    e.preventDefault(); e.stopPropagation();
+    send({ type: 'ctx', info: null, lists: [{ list: secHov.getAttribute('data-cms-list'), pos: parseInt(secHov.getAttribute('data-cms-item'), 10), k: secHov.getAttribute('data-cms-k'), text: secName(secHov) }], x: e.clientX, y: e.clientY });
+  }
+  secTab.addEventListener('click', secMenu);
+  secTab.addEventListener('contextmenu', secMenu);
+
   document.addEventListener('mouseover', function (e) {
+    if (e.target === secTab) return;
+    setSec(sectionOf(e.target));
     var el = e.target.closest ? e.target.closest('[data-cms-k]') : null;
     if (el && mode === 'editor' && !el.hasAttribute('data-cms-on')) el = el.parentElement ? el.parentElement.closest('[data-cms-on]') : null;
     if (el === hovered) return;
     hovered = el;
     placeBadge();
   }, true);
-  document.addEventListener('mouseleave', function () { hovered = null; placeBadge(); });
-  window.addEventListener('scroll', placeBadge, true);
-  window.addEventListener('resize', placeBadge);
+  document.addEventListener('mouseleave', function () { hovered = null; placeBadge(); setSec(null); });
+  window.addEventListener('scroll', function () { placeBadge(); placeSec(); }, true);
+  window.addEventListener('resize', function () { placeBadge(); placeSec(); });
 
   /* Formularios y enlaces no deben sacar al marco de la pagina */
   document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
@@ -301,6 +355,11 @@
       if (hv) hv.setAttribute('data-cms-hov', '1');
       hovered = hv;
       placeBadge();
+    }
+    if (d.cmd === 'sechover') {
+      /* resaltado desde la lista de secciones del panel */
+      var sh = d.list != null ? document.querySelector('[data-cms-list="' + d.list + '"][data-cms-item="' + d.pos + '"]') : null;
+      setSec(sh);
     }
     if (d.cmd === 'scrollto') {
       /* ir hasta un modulo (encabezado, menu, pie) y resaltarlo un momento */

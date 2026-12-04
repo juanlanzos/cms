@@ -717,6 +717,8 @@
           },
           dragleave: function () { row.classList.remove('drop-before', 'drop-after'); },
           drop: function (e) { soltar(e, pos, row); },
+          mouseenter: function () { tell({ cmd: 'sechover', list: L, pos: pos }); },
+          mouseleave: function () { tell({ cmd: 'sechover' }); },
           contextmenu: function (e) {
             e.preventDefault();
             openCtx({ info: null, lists: [{ list: L, pos: pos, k: el ? el.getAttribute('data-cms-k') : null }] }, e.clientX, e.clientY);
@@ -1639,13 +1641,18 @@
   function listManager(L) {
     var arr = items(L);
     var els = itemEls(L);
-    var esMenu = els.some(function (el) { return el && (el.tagName === 'A' || el.querySelector('a')); });
-    var box = h('div', { class: 'field' }, [h('span', { text: (esMenu ? 'Links de la lista' : 'Bloques de la lista') + ' (' + arr.length + ')' })]);
+    var esSec = L === S.sectionsKey;
+    var esMenu = !esSec && els.some(function (el) { return el && (el.tagName === 'A' || el.querySelector('a')); });
+    var box = h('div', { class: 'field' }, [h('span', { text: (esSec ? 'Secciones' : esMenu ? 'Links de la lista' : 'Bloques de la lista') + ' (' + arr.length + ')' })]);
     arr.forEach(function (it, pos) {
       var el = els[pos];
       /* textContent y no innerText: el menu suele estar escondido y ahi innerText viene vacio */
-      var txt = el ? (el.textContent.replace(/\s+/g, ' ').trim() || (el.querySelector('img') || {}).alt || '') : '';
-      box.appendChild(h('div', { class: 'itemrow' }, [
+      var txt = esSec ? sectionName(el, pos) : el ? (el.textContent.replace(/\s+/g, ' ').trim() || (el.querySelector('img') || {}).alt || '') : '';
+      box.appendChild(h('div', { class: 'itemrow', on: {
+        /* al pasar el mouse se marca en la pagina todo lo que abarca */
+        mouseenter: function () { tell({ cmd: 'sechover', list: L, pos: pos }); },
+        mouseleave: function () { tell({ cmd: 'sechover' }); }
+      } }, [
         h('button', { class: 'link itemname', title: 'Editar este', on: { click: function () {
           /* se busca de nuevo: la vista previa se pudo haber recargado */
           var now = itemEls(L)[pos];
@@ -1656,7 +1663,9 @@
         itemButtons(L, pos, arr.length)
       ]));
     });
-    box.appendChild(h('small', { class: 'muted', text: esMenu
+    box.appendChild(h('small', { class: 'muted', text: esSec
+      ? 'Pasá el mouse por una sección para ver en la página todo lo que abarca (marco celeste). Para arrastrarlas o agregar una en el medio: 🧱 Secciones.'
+      : esMenu
       ? 'Para sumar una página: duplicá un link y después tocalo para cambiarle el texto y elegir a qué página va. Para sacarla: 🗑.'
       : 'Para cambiar el texto o la foto de un bloque, tocá su nombre o hacé clic adentro de él en la página.' }));
     return box;

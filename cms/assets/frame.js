@@ -82,98 +82,114 @@
     };
   }
 
+  /* ---------- capa del editor: recuadros y etiquetas dibujados encima de la pagina ----------
+     Van en una capa aparte (no como borde del elemento) para que nunca queden
+     cortados por un overflow, no muevan nada y se vean igual en cualquier sitio. */
+
+  var NAMES = { texto: 'Texto', enlace: 'Link', imagen: 'Imagen', bloque: 'Bloque' };
+  var ui = document.createElement('div');
+  ui.id = 'cms-ui';
+  ui.innerHTML = '<div id="cms-secbox"></div><div id="cms-hovbox"></div><div id="cms-selbox"></div>' +
+    '<div id="cms-badge"></div><div id="cms-sectab"></div>' +
+    '<div id="cms-seltag"><span class="nm"></span><button type="button" data-a="up" title="Elegir lo que lo contiene">↑</button><button type="button" data-a="menu" title="Más opciones">⋮</button></div>';
+  document.documentElement.appendChild(ui);
+  var hovBox = ui.querySelector('#cms-hovbox'), selBox = ui.querySelector('#cms-selbox'), secBox = ui.querySelector('#cms-secbox');
+  var badge = ui.querySelector('#cms-badge'), secTab = ui.querySelector('#cms-sectab'), selTag = ui.querySelector('#cms-seltag');
+  var hovered = null, secHov = null;
+
+  function isUi(n) { return !!(n && n.closest && n.closest('#cms-ui')); }
+  function editable(el) { return !!(el && el.hasAttribute && el.hasAttribute('data-cms-k') && (mode === 'super' || el.hasAttribute('data-cms-on'))); }
+  function editableUp(el) { while (el && !editable(el)) el = el.parentElement ? el.parentElement.closest('[data-cms-k]') : null; return el; }
+
+  /* La parte que se elige en ese punto: la mas de adentro, aunque haya un velo
+     transparente encima (fotos con degradado, links que cubren una tarjeta). */
+  function targetAt(e) {
+    var el = editableUp(e.target && e.target.closest ? e.target.closest('[data-cms-k]') : null);
+    var pila = document.elementsFromPoint(e.clientX, e.clientY);
+    for (var i = 0; i < pila.length; i++) {
+      if (isUi(pila[i])) continue;
+      if (editable(pila[i])) { if (!el || el.contains(pila[i])) return pila[i]; break; }
+    }
+    return el;
+  }
+
+  function nameOf(el) {
+    var mod = el.getAttribute('data-cms-gl');
+    if (mod) return '🧩 ' + mod;
+    var t = el.getAttribute('data-cms-t') || 'bloque';
+    var dentro = el.closest('[data-cms-gl]');
+    var s = snippet(el);
+    if (s.length > 22) s = s.slice(0, 22) + '…';
+    return (NAMES[t] || t) + (s ? ' · ' + s : '') + (dentro ? '  (' + dentro.getAttribute('data-cms-gl') + ')' : '') +
+      (el.hasAttribute('data-cms-off') ? ' (oculto acá)' : '');
+  }
+
+  function box(b, el, pad) {
+    var r = el && document.contains(el) ? el.getBoundingClientRect() : null;
+    if (!r || clean || (r.width === 0 && r.height === 0)) { b.style.display = 'none'; return null; }
+    pad = pad || 0;
+    b.style.display = 'block';
+    b.style.left = (r.left - pad) + 'px'; b.style.top = (r.top - pad) + 'px';
+    b.style.width = (r.width + pad * 2) + 'px'; b.style.height = (r.height + pad * 2) + 'px';
+    return r;
+  }
+  /* etiqueta pegada arriba a la izquierda del recuadro (adentro si no hay lugar) */
+  function tagAt(t, r, center) {
+    var w = t.offsetWidth, hgt = t.offsetHeight;
+    var left = center ? r.left + r.width / 2 - w / 2 : r.left;
+    t.style.left = Math.max(0, Math.min(left, window.innerWidth - w)) + 'px';
+    var top = r.top - hgt;
+    if (top < 0) top = Math.max(0, r.top);
+    if (top > window.innerHeight - hgt) top = window.innerHeight - hgt;
+    t.style.top = top + 'px';
+  }
+
+  function placeAll() {
+    /* parte elegida */
+    var rs = box(selBox, selected, 1);
+    if (rs) {
+      selTag.querySelector('.nm').textContent = '✎ ' + nameOf(selected);
+      selTag.querySelector('[data-a="up"]').style.display = editableUp(selected.parentElement && selected.parentElement.closest('[data-cms-k]')) ? '' : 'none';
+      selTag.style.display = 'flex';
+      tagAt(selTag, rs, false);
+    } else selTag.style.display = 'none';
+    /* lo que esta bajo el mouse (si no es lo ya elegido) */
+    var rh = hovered !== selected ? box(hovBox, hovered, 0) : (hovBox.style.display = 'none', null);
+    if (rh) {
+      badge.textContent = nameOf(hovered);
+      badge.className = hovered.hasAttribute('data-cms-gl') ? 'mod' : '';
+      badge.style.display = 'block';
+      tagAt(badge, rh, false);
+      /* si la etiqueta de lo elegido esta en el mismo lugar, la del mouse va abajo */
+      if (rs && Math.abs(parseFloat(badge.style.top) - parseFloat(selTag.style.top)) < 18 &&
+          Math.abs(parseFloat(badge.style.left) - parseFloat(selTag.style.left)) < 120) badge.style.top = (rh.bottom) + 'px';
+    } else badge.style.display = 'none';
+    /* la seccion: marco fino y pestaña arriba al centro, por fuera */
+    var rc = box(secBox, secHov, 0);
+    if (rc) {
+      secTab.textContent = '⠿ Sección: ' + secName(secHov);
+      secTab.style.display = 'block';
+      tagAt(secTab, rc, true);
+      /* si choca con la etiqueta de lo elegido, esa tiene prioridad */
+      var a = secTab.getBoundingClientRect();
+      [selTag].forEach(function (t) {
+        if (t.style.display === 'none' || secTab.style.display === 'none') return;
+        var b = t.getBoundingClientRect();
+        if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) secTab.style.display = 'none';
+      });
+    } else secTab.style.display = 'none';
+  }
+
   /* ---------- seleccionar ---------- */
 
   function select(el, tell) {
     if (selected) selected.removeAttribute('data-cms-sel');
     selected = el;
-    if (!el) { if (tell) send({ type: 'pick', info: null }); return; }
-    el.setAttribute('data-cms-sel', '1');
-    if (tell) send({ type: 'pick', info: info(el) });
+    if (el) el.setAttribute('data-cms-sel', '1');
+    placeAll();
+    if (!tell) return;
+    send({ type: 'pick', info: el ? info(el) : null });
   }
-
-  document.addEventListener('click', function (e) {
-    if (e.target === secTab) { secMenu(e); return; } /* la pestaña de la seccion */
-    if (clean) {
-      /* sin marcas la pagina funciona normal, pero los links no sacan al marco */
-      var a = e.target.closest ? e.target.closest('a[href]') : null;
-      if (a && !/^#/.test(a.getAttribute('href'))) e.preventDefault();
-      return;
-    }
-    if (e.altKey) return; /* con Alt la pagina funciona normal (pestañas, menus) */
-    e.preventDefault();
-    e.stopPropagation();
-    var el = e.target.closest ? e.target.closest('[data-cms-k]') : null;
-
-    /* Si lo que se toco no es editable (un velo encima de una foto, por
-       ejemplo) se busca una parte editable debajo del puntero. */
-    if (!el || (mode === 'editor' && !el.hasAttribute('data-cms-on'))) {
-      var pila = document.elementsFromPoint(e.clientX, e.clientY);
-      el = null;
-      for (var i = 0; i < pila.length; i++) {
-        if (pila[i].hasAttribute && pila[i].hasAttribute('data-cms-k') && (mode === 'super' || pila[i].hasAttribute('data-cms-on'))) { el = pila[i]; break; }
-      }
-    }
-    select(el, true);
-  }, true);
-
-  /* clic derecho: elige la parte y le pide al panel el menu de opciones (como Elementor) */
-  document.addEventListener('contextmenu', function (e) {
-    if (clean || e.altKey) return; /* con Alt sale el menu normal del navegador */
-    if (e.target === secTab) { secMenu(e); return; }
-    var el = e.target.closest ? e.target.closest('[data-cms-k]') : null;
-    if (!el || (mode === 'editor' && !el.hasAttribute('data-cms-on'))) {
-      var pila = document.elementsFromPoint(e.clientX, e.clientY);
-      el = null;
-      for (var i = 0; i < pila.length; i++) {
-        if (pila[i].hasAttribute && pila[i].hasAttribute('data-cms-k') && (mode === 'super' || pila[i].hasAttribute('data-cms-on'))) { el = pila[i]; break; }
-      }
-    }
-    /* los bloques de listas que la contienen (la seccion, un slide...) */
-    var lists = [];
-    var p = el || e.target;
-    while (p && p.closest && (p = p.closest('[data-cms-item]'))) {
-      lists.push({ list: p.getAttribute('data-cms-list'), pos: parseInt(p.getAttribute('data-cms-item'), 10), k: p.getAttribute('data-cms-k'), text: snippet(p) });
-      p = p.parentElement;
-    }
-    if (!el && !lists.length) return;
-    e.preventDefault();
-    if (el) select(el, false);
-    send({ type: 'ctx', info: el ? info(el) : null, lists: lists, x: e.clientX, y: e.clientY });
-  }, true);
-
-  /* ---------- etiqueta flotante al pasar el mouse ("✎ Texto") ---------- */
-
-  var NAMES = { texto: 'Texto', enlace: 'Link', imagen: 'Imagen', bloque: 'Bloque' };
-  var badge = document.createElement('div');
-  badge.id = 'cms-badge';
-  document.documentElement.appendChild(badge);
-  var hovered = null;
-
-  function placeBadge() {
-    var el = hovered;
-    if (!el || clean || !document.contains(el)) { badge.style.display = 'none'; return; }
-    var r = el.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) { badge.style.display = 'none'; return; }
-    var t = el.getAttribute('data-cms-t') || 'bloque';
-    /* la raiz de un modulo se nombra por el modulo; lo de adentro, por su tipo */
-    var mod = el.getAttribute('data-cms-gl');
-    var dentro = el.closest('[data-cms-gl]');
-    badge.textContent = mod ? '🧩 Módulo: ' + mod : '✎ ' + (NAMES[t] || t) + (dentro ? '  ·  ' + dentro.getAttribute('data-cms-gl') : '');
-    if (el.hasAttribute('data-cms-off')) badge.textContent += ' (oculto acá)';
-    badge.className = mod ? 'mod' : (el.hasAttribute('data-cms-on') ? 'on' : '');
-    badge.style.display = 'block';
-    var top = r.top - 20;
-    badge.style.top = (top < 0 ? Math.max(0, r.top) : top) + 'px';
-    badge.style.left = Math.max(0, Math.min(r.left, window.innerWidth - 90)) + 'px';
-  }
-
-  /* ---------- marco de la seccion (como Elementor): borde + pestaña arriba ---------- */
-
-  var secTab = document.createElement('div');
-  secTab.id = 'cms-sectab';
-  document.documentElement.appendChild(secTab);
-  var secHov = null;
 
   /* la seccion = el bloque de lista mas de afuera (fuera del menu y el pie) */
   function sectionOf(node) {
@@ -191,45 +207,97 @@
     if (!t && el.querySelector('img,video')) t = 'Imagen / video';
     return t.length > 30 ? t.slice(0, 30) + '…' : (t || 'Sección ' + (parseInt(el.getAttribute('data-cms-item'), 10) + 1));
   }
-  function setSec(el) {
-    if (el === secHov) { placeSec(); return; }
-    if (secHov) secHov.removeAttribute('data-cms-sec');
-    secHov = el;
-    if (el) el.setAttribute('data-cms-sec', '1');
-    placeSec();
-  }
-  function placeSec() {
-    var el = secHov;
-    if (!el || clean || !document.contains(el)) { secTab.style.display = 'none'; return; }
-    var r = el.getBoundingClientRect();
-    if (r.height === 0) { secTab.style.display = 'none'; return; }
-    secTab.textContent = '⠿ Sección: ' + secName(el);
-    secTab.style.display = 'block';
-    var w = secTab.offsetWidth;
-    secTab.style.left = Math.max(0, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w)) + 'px';
-    secTab.style.top = Math.max(0, r.top) + 'px';
-  }
-  /* la pestaña abre el menu de la seccion */
-  function secMenu(e) {
-    if (!secHov) return;
-    e.preventDefault(); e.stopPropagation();
-    send({ type: 'ctx', info: null, lists: [{ list: secHov.getAttribute('data-cms-list'), pos: parseInt(secHov.getAttribute('data-cms-item'), 10), k: secHov.getAttribute('data-cms-k'), text: secName(secHov) }], x: e.clientX, y: e.clientY });
-  }
-  secTab.addEventListener('click', secMenu);
-  secTab.addEventListener('contextmenu', secMenu);
+  function setSec(el) { if (el !== secHov) { secHov = el; placeAll(); } }
 
-  document.addEventListener('mouseover', function (e) {
-    if (e.target === secTab) return;
-    setSec(sectionOf(e.target));
-    var el = e.target.closest ? e.target.closest('[data-cms-k]') : null;
-    if (el && mode === 'editor' && !el.hasAttribute('data-cms-on')) el = el.parentElement ? el.parentElement.closest('[data-cms-on]') : null;
-    if (el === hovered) return;
-    hovered = el;
-    placeBadge();
+  function listsOf(node) {
+    var lists = [], p = node;
+    while (p && p.closest && (p = p.closest('[data-cms-item]'))) {
+      lists.push({ list: p.getAttribute('data-cms-list'), pos: parseInt(p.getAttribute('data-cms-item'), 10), k: p.getAttribute('data-cms-k'), text: snippet(p) });
+      p = p.parentElement;
+    }
+    return lists;
+  }
+  function menuFor(el, x, y) {
+    var lists = listsOf(el);
+    if (!el && !lists.length) return;
+    send({ type: 'ctx', info: el ? info(el) : null, lists: lists, x: x, y: y });
+  }
+
+  /* botones de la etiqueta de lo elegido y de la pestaña de la seccion */
+  ui.addEventListener('click', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    var b = e.target.closest('button');
+    if (e.target.closest('#cms-sectab') && secHov) {
+      send({ type: 'ctx', info: null, lists: [{ list: secHov.getAttribute('data-cms-list'), pos: parseInt(secHov.getAttribute('data-cms-item'), 10), k: secHov.getAttribute('data-cms-k'), text: secName(secHov) }], x: e.clientX, y: e.clientY });
+    } else if (b && b.getAttribute('data-a') === 'up' && selected) {
+      select(editableUp(selected.parentElement && selected.parentElement.closest('[data-cms-k]')), true);
+    } else if (b && b.getAttribute('data-a') === 'menu' && selected) {
+      var r = b.getBoundingClientRect();
+      menuFor(selected, r.left, r.bottom);
+    }
+  });
+  ui.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
+  ui.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+
+  document.addEventListener('click', function (e) {
+    if (isUi(e.target)) return;
+    if (clean) {
+      /* sin marcas la pagina funciona normal, pero los links no sacan al marco */
+      var a = e.target.closest ? e.target.closest('a[href]') : null;
+      if (a && !/^#/.test(a.getAttribute('href'))) e.preventDefault();
+      return;
+    }
+    if (e.altKey) return; /* con Alt la pagina funciona normal (pestañas, menus) */
+    e.preventDefault();
+    e.stopPropagation();
+    var el = targetAt(e);
+    /* doble clic sobre lo ya elegido: elige lo que lo contiene (para llegar a bloques grandes) */
+    if (el && el === selected && e.detail === 2) {
+      var up = editableUp(el.parentElement && el.parentElement.closest('[data-cms-k]'));
+      if (up) el = up;
+    }
+    select(el, true);
   }, true);
-  document.addEventListener('mouseleave', function () { hovered = null; placeBadge(); setSec(null); });
-  window.addEventListener('scroll', function () { placeBadge(); placeSec(); }, true);
-  window.addEventListener('resize', function () { placeBadge(); placeSec(); });
+
+  /* clic derecho: elige la parte y le pide al panel el menu de opciones (como Elementor) */
+  document.addEventListener('contextmenu', function (e) {
+    if (clean || e.altKey || isUi(e.target)) return; /* con Alt sale el menu normal del navegador */
+    var el = targetAt(e);
+    var lists = listsOf(el || e.target);
+    if (!el && !lists.length) return;
+    e.preventDefault();
+    if (el) select(el, false);
+    send({ type: 'ctx', info: el ? info(el) : null, lists: lists, x: e.clientX, y: e.clientY });
+  }, true);
+
+  /* el recuadro sigue al mouse (una vez por cuadro, no en cada evento) */
+  var pend = null;
+  document.addEventListener('mousemove', function (e) {
+    if (pend) { pend = e; return; }
+    pend = e;
+    requestAnimationFrame(function () {
+      var ev = pend; pend = null;
+      if (clean || isUi(ev.target)) return;
+      var h = targetAt(ev), s = sectionOf(ev.target);
+      if (h !== hovered || s !== secHov) { hovered = h; secHov = s; placeAll(); }
+    });
+  }, true);
+  document.addEventListener('mouseleave', function () { hovered = null; secHov = null; placeAll(); });
+  window.addEventListener('scroll', placeAll, true);
+  window.addEventListener('resize', placeAll);
+  /* la pagina puede moverse sola (fotos que terminan de cargar, carruseles) */
+  setInterval(function () { if (selected || hovered || secHov) placeAll(); }, 300);
+
+  /* atajos: aunque el foco quede dentro de la pagina, funcionan igual que en el panel */
+  document.addEventListener('keydown', function (e) {
+    var k = (e.key || '').toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'z' || k === 'y')) {
+      e.preventDefault();
+      send({ type: 'key', key: k, shift: e.shiftKey });
+    } else if (k === 'escape') {
+      send({ type: 'key', key: 'escape' });
+    }
+  }, true);
 
   /* Formularios y enlaces no deben sacar al marco de la pagina */
   document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
@@ -308,13 +376,16 @@
         alt: img ? img.getAttribute('alt') : null
       };
     }
-    /* volver a como estaba al cargar y aplicar todo de nuevo */
-    if (tag !== 'img') el.innerHTML = o.html;
+    /* volver a como estaba al cargar y aplicar todo de nuevo. El contenido de adentro solo
+       se rehace si se le cambio el texto: un cambio de estilo no toca a los hijos (ni la
+       parte elegida, ni videos, ni lo que se edito adentro) */
+    if (tag !== 'img' && o.texted && !v.texto) { el.innerHTML = o.html; o.texted = false; }
     if (o.href !== null) el.setAttribute('href', o.href);
     img = tag === 'img' ? el : el.querySelector('img');
     if (img && o.src !== null) { img.setAttribute('src', o.src); if (o.srcset) img.setAttribute('srcset', o.srcset); if (o.alt !== null) img.setAttribute('alt', o.alt); }
 
     if (v.texto && tag !== 'img') {
+      o.texted = true;
       el.textContent = '';
       String(v.texto).split('\n').forEach(function (line, i) {
         if (i) el.appendChild(document.createElement('br'));
@@ -331,12 +402,13 @@
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     var d = e.data;
-    if (d.cmd === 'apply') { apply(d.k, d.vals); restyle(d.content, d.schema); }
+    if (d.cmd === 'apply') { apply(d.k, d.vals); restyle(d.content, d.schema); placeAll(); }
     if (d.cmd === 'restyle') restyle(d.content, d.schema);
     if (d.cmd === 'clean') {
       clean = !!d.on;
       document.documentElement.classList.toggle('cms-ed', !clean);
       if (selected) { if (clean) selected.removeAttribute('data-cms-sel'); else selected.setAttribute('data-cms-sel', '1'); }
+      placeAll();
     }
     if (d.cmd === 'reveal') {
       /* ir hasta una seccion de una lista y resaltarla */
@@ -354,7 +426,7 @@
       var hv = d.k ? byK(d.k) : null;
       if (hv) hv.setAttribute('data-cms-hov', '1');
       hovered = hv;
-      placeBadge();
+      placeAll();
     }
     if (d.cmd === 'sechover') {
       /* resaltado desde la lista de secciones del panel */

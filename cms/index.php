@@ -129,7 +129,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </main>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=19"></script>
+  <script src="assets/admin.js?v=20"></script>
 <?php endif; ?>
 </body>
 </html>

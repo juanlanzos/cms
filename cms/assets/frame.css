@@ -1,27 +1,14 @@
-/* Marcas del editor dentro de la pagina. Solo se cargan en la vista previa. */
-.cms-ed [data-cms-k] { cursor: pointer; }
-/* al pasar el mouse: borde azul, como en un constructor visual */
-.cms-ed-super [data-cms-k]:hover { outline: 1px solid #3a86d6; outline-offset: -1px; }
-/* partes habilitadas: borde suave; al pasar el mouse, mas fuerte */
-.cms-ed [data-cms-on] { outline: 1px dashed rgba(194, 24, 91, .45); outline-offset: 1px; }
-.cms-ed-editor [data-cms-on]:hover { outline: 2px solid #c2185b; outline-offset: 1px; }
-/* la parte elegida */
-.cms-ed [data-cms-sel] { outline: 2px solid #3a86d6 !important; outline-offset: 1px; box-shadow: 0 0 0 4px rgba(58, 134, 214, .18); }
-.cms-ed-editor [data-cms-k]:not([data-cms-on]) { cursor: default; }
-/* partes comunes (menu, pie): borde violeta en "Que se puede editar" */
-.cms-ed-super [data-cms-g] { outline: 2px dashed rgba(147, 51, 234, .55); outline-offset: -2px; }
+/* Marcas del editor dentro de la pagina. Solo se cargan en la vista previa.
+   Los recuadros y etiquetas se dibujan en una capa aparte (#cms-ui), como en
+   Elementor: la pagina se ve limpia y solo se marca lo que esta bajo el mouse
+   y lo que esta elegido. */
+.cms-ed-super.cms-ed [data-cms-k], .cms-ed [data-cms-on] { cursor: pointer; }
+/* partes comunes (menu, pie): borde violeta suave en "Que se puede editar" */
+.cms-ed.cms-ed-super [data-cms-g] { outline: 1px dashed rgba(147, 51, 234, .45); outline-offset: -1px; }
 /* modulo apagado en esta pagina: se ve atenuado (en el sitio no aparece) */
 .cms-ed [data-cms-off] { opacity: .35; filter: grayscale(1); }
-/* resaltado al abrir un modulo */
+/* resaltado al abrir un modulo o "Ver en la pagina" */
 [data-cms-flash] { outline: 3px solid #9333ea !important; outline-offset: -3px; transition: outline-color .3s; }
-
-/* etiqueta flotante */
-#cms-badge { display: none; position: fixed; z-index: 2147483647; pointer-events: none;
-  font: 600 11px/1 Roboto, "Segoe UI", system-ui, sans-serif; color: #fff; background: #3a86d6;
-  padding: 4px 7px; border-radius: 3px 3px 0 0; white-space: nowrap; letter-spacing: .02em; }
-#cms-badge.on { background: #c2185b; }
-html:not(.cms-ed) #cms-badge { display: none !important; }
-#cms-badge.mod { background: #9333ea; }
 /* resaltado desde el navegador de estructura */
 .cms-ed [data-cms-hov] { outline: 2px solid #3a86d6 !important; outline-offset: -2px; background-color: rgba(58, 134, 214, .06); }
 /* carruseles quietos mientras se edita: se ve y se elige cada bloque (con scroll si no entran) */
@@ -29,10 +16,27 @@ html:not(.cms-ed) #cms-badge { display: none !important; }
 .cms-ed [data-cms-k]:has(> [style*="translate"]), .cms-ed :has(> [data-cms-k][style*="translate"]) { overflow-x: auto !important; }
 /* bloques del CMS: el carrusel de logos quieto mientras se edita */
 .cms-ed .cmsw-logos__track { animation: none !important; flex-wrap: wrap; justify-content: center; width: auto !important; }
-/* seccion bajo el mouse: marco celeste y pestaña arriba al centro (como Elementor) */
-.cms-ed [data-cms-sec] { outline: 2px solid #3a86d6 !important; outline-offset: -2px; }
-#cms-sectab { display: none; position: fixed; z-index: 2147483646; cursor: pointer;
-  font: 600 11px/1 Roboto, "Segoe UI", system-ui, sans-serif; color: #fff; background: #3a86d6;
-  padding: 5px 10px; border-radius: 0 0 4px 4px; white-space: nowrap; letter-spacing: .02em; }
+
+/* ---------- capa del editor ---------- */
+#cms-ui { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;
+  font: 600 11px/1 Roboto, "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; }
+html:not(.cms-ed) #cms-ui { display: none !important; }
+#cms-ui > div { display: none; position: fixed; box-sizing: border-box; }
+/* seccion bajo el mouse: marco celeste fino */
+#cms-secbox { border: 1px solid rgba(58, 134, 214, .55); }
+/* parte bajo el mouse */
+#cms-hovbox { border: 1px solid #3a86d6; background: rgba(58, 134, 214, .05); }
+/* parte elegida */
+#cms-selbox { border: 2px solid #3a86d6; box-shadow: 0 0 0 3px rgba(58, 134, 214, .18); }
+/* etiquetas */
+#cms-badge { color: #fff; background: #3a86d6; padding: 4px 7px; border-radius: 3px 3px 0 0; white-space: nowrap; opacity: .92; }
+#cms-badge.mod { background: #9333ea; }
+#cms-sectab { pointer-events: auto; cursor: pointer; color: #fff; background: #3a86d6;
+  padding: 5px 12px; border-radius: 4px 4px 0 0; white-space: nowrap; }
 #cms-sectab:hover { background: #2a6db5; }
-html:not(.cms-ed) #cms-sectab { display: none !important; }
+#cms-seltag { pointer-events: auto; align-items: stretch; background: #1f6fc5; color: #fff;
+  border-radius: 3px 3px 0 0; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+#cms-seltag .nm { padding: 5px 8px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+#cms-seltag button { all: unset; cursor: pointer; padding: 0 8px; display: flex; align-items: center;
+  border-left: 1px solid rgba(255, 255, 255, .25); font: 700 13px/1 system-ui, sans-serif; color: #fff; }
+#cms-seltag button:hover { background: rgba(255, 255, 255, .18); }

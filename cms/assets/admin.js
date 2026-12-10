@@ -402,6 +402,14 @@
       tell({ cmd: 'select', k: S.reselect, tell: true, scroll: true });
       S.reselect = null;
     }
+    if (e.data.type === 'key') {
+      /* atajos apretados con el foco dentro de la pagina */
+      var kk = e.data.key;
+      if (kk === 'escape') closeCtx();
+      else if (kk === 's') { if (S.saveFn && S.dirty) S.saveFn(); }
+      else if (kk === 'z') goHistory(e.data.shift ? 1 : -1);
+      else if (kk === 'y') goHistory(1);
+    }
     if (e.data.type === 'pick') {
       closeCtx();
       S.sel = e.data.info;
@@ -1316,7 +1324,7 @@
     var keys = Object.keys(S.schema);
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: 'Editar contenido' }),
-      h('p', { class: 'muted', html: 'Hacé clic en una parte <span class="green">marcada</span> (o elegila en la lista de abajo). Los cambios se ven al instante y salen al sitio con el botón verde <b>Publicar</b> (arriba a la derecha).' }),
+      h('p', { class: 'muted', html: 'Pasá el mouse por la página: lo que se puede editar se recuadra. Hacé clic para elegirlo (doble clic o <b>↑</b> elige lo que lo contiene; clic derecho, más opciones). Los cambios se ven al instante y salen al sitio con el botón verde <b>Publicar</b> (arriba a la derecha).' }),
       h('p', { class: 'muted small', html: '💡 Si algo está escondido (por ejemplo, el menú cerrado), abrilo con <b>Alt + clic</b>.' })
     ]));
 
@@ -1359,7 +1367,7 @@
       side.appendChild(itemCard(sel.item));
     }
     if (!(sel && (S.schema[base(sel.k)] || sel.item))) {
-      side.appendChild(h('div', { class: 'card hint' }, [h('p', { text: keys.length ? '👆 Elegí una parte marcada en verde.' : 'El admin principal todavía no habilitó partes en esta página.' })]));
+      side.appendChild(h('div', { class: 'card hint' }, [h('p', { text: keys.length ? '👆 Hacé clic en la página sobre lo que quieras cambiar.' : 'El admin principal todavía no habilitó partes en esta página.' })]));
     }
 
     if (S.sel && (S.schema[base(S.sel.k)] || S.sel.item)) side.appendChild(backToParts()); else side.appendChild(partList('Lo que podés editar acá (' + keys.length + ')', keys, 'Nada habilitado todavía.'));

@@ -302,3 +302,20 @@ details.mods>.in{padding:0 16px 12px;display:flex;flex-direction:column;gap:8px}
 .ctxitem.danger:not(:disabled){color:#b01b1b}
 .ctxic{width:16px;text-align:center;font-size:12px}
 .ctxsep{height:1px;background:#e6e9ec;margin:5px 0}
+/* deslizador + numero + unidad (como en Elementor) */
+.rbox{display:inline-flex;align-items:center;flex:none;border:1px solid #d5dadf;border-radius:var(--r);background:#fff;overflow:hidden}
+.rbox .rnum,.field .rbox input.rnum{width:58px;border:0;border-radius:0;padding:4px 5px;font-size:12px;text-align:right}
+.rbox small{padding:0 6px 0 2px;color:#69727d;font-size:11px}
+.rbox select.unit,.field .rbox select.unit{width:auto;border:0;border-left:1px solid #d5dadf;border-radius:0;padding:4px 2px;font-size:11px;background:#f6f7f8}
+.row input[type=range]:disabled{opacity:.35}
+.field .row{min-width:0}.field .row input[type=range]{min-width:0;width:0}
+.rbox .rnum,.field .rbox input.rnum{width:46px;-moz-appearance:textfield}
+.rbox .rnum::-webkit-inner-spin-button{display:none}
+/* margen / relleno / borde: candado para los 4 lados iguales */
+.box4{grid-template-columns:repeat(4,1fr) 30px}
+.box4 label:nth-child(4){border-right:1px solid #d5dadf}
+.boxlink{border:0;border-left:0;background:#f6f7f8;cursor:pointer;font-size:12px;opacity:.45;padding:0}
+.boxlink.on{opacity:1;background:#fce7f0}
+.boxlink:focus-visible,.rbox input:focus-visible,.rbox select:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* cantidad de cambios en cada grupo, como en Elementor */
+.sect summary .sdot{display:inline-block;min-width:16px;height:16px;line-height:16px;margin-left:6px;padding:0 4px;border-radius:99px;background:var(--accent);color:#fff;font-size:10px;text-align:center;vertical-align:1px}

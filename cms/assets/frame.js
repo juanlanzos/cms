@@ -302,20 +302,39 @@
   /* Formularios y enlaces no deben sacar al marco de la pagina */
   document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
 
-  /* ---------- estilos en vivo (igual que cms_css en PHP) ---------- */
+  /* ---------- estilos en vivo (igual que cms_css / cms_css_fx en PHP) ---------- */
 
   var STYLE = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso', 'alineacion', 'ancho', 'alto',
-               'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible'];
+               'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible',
+               'ancho_max', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
+               'saturacion', 'tono', 'gris', 'borde_tipo', 'borde_ancho', 'borde_color', 'sombra',
+               'rotar', 'escala'];
+  var FX = ['hover_efecto', 'hover_opacidad', 'hover_filtro', 'hover_sombra', 'transicion',
+            'animacion', 'animacion_duracion', 'animacion_retraso'];
+  var KEYFRAMES = '@keyframes cms-a-fade{from{opacity:0}to{opacity:1}}' +
+    '@keyframes cms-a-up{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}' +
+    '@keyframes cms-a-down{from{opacity:0;transform:translateY(-40px)}to{opacity:1;transform:none}}' +
+    '@keyframes cms-a-left{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}' +
+    '@keyframes cms-a-right{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}' +
+    '@keyframes cms-a-zoom{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}';
 
   function pick(v, allowed) {
     var o = {};
     Object.keys(v || {}).forEach(function (p) { if (allowed.indexOf(p) >= 0) o[p] = v[p]; });
     return o;
   }
+  function isSet(x) { return x !== undefined && x !== null && x !== ''; }
 
-  function css(v, hiddenDesktop) {
+  function transform(v) {
+    var t = [];
+    if (isSet(v.rotar) && parseFloat(v.rotar) !== 0) t.push('rotate(' + parseFloat(v.rotar) + 'deg)');
+    if (isSet(v.escala) && parseFloat(v.escala) !== 100) t.push('scale(' + (parseFloat(v.escala) / 100) + ')');
+    return t.join(' ');
+  }
+
+  function css(v, hiddenDesktop, tipo) {
     var c = [];
-    var set = function (x) { return x !== undefined && x !== null && x !== ''; };
+    var set = isSet;
     if (v.color) c.push('color:' + v.color);
     if (v.fondo) c.push('background-color:' + v.fondo);
     if (v.fondo_imagen) { c.push("background-image:url('" + String(v.fondo_imagen).replace(/['"()\\<>]/g, '') + "')", 'background-size:cover', 'background-position:center'); }
@@ -323,14 +342,35 @@
     if (v.peso) c.push('font-weight:' + v.peso);
     if (v.alineacion) c.push('text-align:' + v.alineacion);
     if (v.ancho) c.push('width:' + v.ancho);
-    if (v.alto) c.push('height:' + v.alto, 'object-fit:cover');
-    if (v.filtro) c.push('filter:' + v.filtro);
+    if (v.ancho_max) c.push('max-width:' + v.ancho_max);
+    if (v.alto) c.push('height:' + v.alto);
+    else if (v.ancho && tipo === 'imagen') c.push('height:auto');
+    if (v.ajuste) c.push('object-fit:' + v.ajuste);
+    else if (v.alto && tipo === 'imagen') c.push('object-fit:cover');
+    if (v.enfoque) c.push('object-position:' + v.enfoque);
+    if (v.ubicacion) c.push('display:block', 'margin-left:' + (v.ubicacion === 'izquierda' ? '0' : 'auto'), 'margin-right:' + (v.ubicacion === 'derecha' ? '0' : 'auto'));
+    var f = [];
+    if (v.filtro) f.push(v.filtro);
+    if (set(v.desenfoque)) f.push('blur(' + parseFloat(v.desenfoque) + 'px)');
+    if (set(v.brillo)) f.push('brightness(' + parseFloat(v.brillo) + '%)');
+    if (set(v.contraste)) f.push('contrast(' + parseFloat(v.contraste) + '%)');
+    if (set(v.saturacion)) f.push('saturate(' + parseFloat(v.saturacion) + '%)');
+    if (set(v.tono)) f.push('hue-rotate(' + parseFloat(v.tono) + 'deg)');
+    if (set(v.gris)) f.push('grayscale(' + parseFloat(v.gris) + '%)');
+    if (f.length) c.push('filter:' + f.join(' '));
     if (set(v.opacidad)) c.push('opacity:' + (parseFloat(v.opacidad) / 100));
+    if (v.borde_tipo) c.push('border-style:' + v.borde_tipo);
+    var sides = [['t', 'top'], ['r', 'right'], ['b', 'bottom'], ['l', 'left']];
+    if (v.borde_ancho) sides.forEach(function (s) { if (set(v.borde_ancho[s[0]])) c.push('border-' + s[1] + '-width:' + Math.max(0, parseInt(v.borde_ancho[s[0]], 10)) + 'px'); });
+    if (v.borde_color) c.push('border-color:' + v.borde_color);
     if (set(v.redondeo)) c.push('border-radius:' + parseFloat(v.redondeo) + 'px');
+    if (v.sombra) c.push('box-shadow:' + v.sombra);
+    var t = transform(v);
+    if (t) c.push('transform:' + t);
     [['margen', 'margin'], ['relleno', 'padding']].forEach(function (p) {
       var b = v[p[0]];
       if (!b) return;
-      [['t', 'top'], ['r', 'right'], ['b', 'bottom'], ['l', 'left']].forEach(function (s) {
+      sides.forEach(function (s) {
         if (set(b[s[0]])) c.push(p[1] + '-' + s[1] + ':' + parseInt(b[s[0]], 10) + 'px');
       });
     });
@@ -339,23 +379,55 @@
     return c.length ? c.join(' !important;') + ' !important' : '';
   }
 
+  function cssFx(sel, v) {
+    var r = [], h = [];
+    if (v.hover_efecto) h.push('transform:' + (transform(v) + ' ' + v.hover_efecto).trim());
+    if (isSet(v.hover_opacidad)) h.push('opacity:' + (parseFloat(v.hover_opacidad) / 100));
+    if (v.hover_filtro) h.push('filter:' + v.hover_filtro);
+    if (v.hover_sombra) h.push('box-shadow:' + v.hover_sombra);
+    if (h.length || isSet(v.transicion)) {
+      var ms = isSet(v.transicion) ? parseInt(v.transicion, 10) : 300;
+      r.push(sel + '{transition:transform ' + ms + 'ms ease,opacity ' + ms + 'ms ease,filter ' + ms + 'ms ease,box-shadow ' + ms + 'ms ease !important}');
+    }
+    if (h.length) r.push(sel + ':hover{' + h.join(' !important;') + ' !important}');
+    if (v.animacion && /^[a-z]+$/.test(v.animacion)) {
+      var dur = isSet(v.animacion_duracion) ? parseInt(v.animacion_duracion, 10) : 800;
+      var ret = isSet(v.animacion_retraso) ? parseInt(v.animacion_retraso, 10) : 0;
+      r.push(sel + '.cms-in{animation:cms-a-' + v.animacion + ' ' + dur + 'ms ease ' + ret + 'ms backwards}');
+    }
+    return r;
+  }
+
   /** Rehace toda la hoja de estilos con lo que tiene el panel ahora. */
   function restyle(content, schema) {
     var d = [], m = [];
     Object.keys(content || {}).forEach(function (k) {
       var s = schema[base(k)];
       if (!s) return;
-      var allowed = s.props.filter(function (p) { return STYLE.indexOf(p) >= 0; });
-      var dv = pick(content[k], allowed);
-      var mv = pick(content[k]['@m'], allowed);
+      var dv = pick(content[k], STYLE.concat(FX));
+      var mv = pick(content[k]['@m'], STYLE);
       var sel = '[data-cms-k="' + k + '"]';
-      var a = css(dv), b = css(mv, dv.visible === false);
+      var a = css(dv, false, s.type), b = css(mv, dv.visible === false, s.type);
       if (a) d.push(sel + '{' + a + '}');
       if (b) m.push(sel + '{' + b + '}');
+      d = d.concat(cssFx(sel, dv));
     });
     var st = document.getElementById('cms-css');
     if (!st) { st = document.createElement('style'); st.id = 'cms-css'; document.head.appendChild(st); }
-    st.textContent = d.join('\n') + (m.length ? '\n@media (max-width: ' + MOBILE_MAX + 'px) {\n' + m.join('\n') + '\n}' : '');
+    st.textContent = d.join('\n') + (m.length ? '\n@media (max-width: ' + MOBILE_MAX + 'px) {\n' + m.join('\n') + '\n}' : '') + '\n' + KEYFRAMES;
+  }
+
+  /** Muestra la animacion de entrada de nuevo (al elegirla o cambiarla en el panel). */
+  var lastAnim = {};
+  function replayAnim(k, v) {
+    var el = byK(k);
+    var firma = v && v.animacion ? [v.animacion, v.animacion_duracion, v.animacion_retraso].join('|') : '';
+    if (!el || lastAnim[k] === firma) return;
+    lastAnim[k] = firma;
+    el.classList.remove('cms-in');
+    if (!firma) return;
+    void el.offsetWidth;
+    el.classList.add('cms-in');
   }
 
   /* ---------- texto, link e imagen en vivo ---------- */
@@ -402,7 +474,7 @@
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     var d = e.data;
-    if (d.cmd === 'apply') { apply(d.k, d.vals); restyle(d.content, d.schema); placeAll(); }
+    if (d.cmd === 'apply') { apply(d.k, d.vals); restyle(d.content, d.schema); replayAnim(d.k, d.vals); placeAll(); }
     if (d.cmd === 'restyle') restyle(d.content, d.schema);
     if (d.cmd === 'clean') {
       clean = !!d.on;

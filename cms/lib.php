@@ -225,6 +225,15 @@ function cms_catalog(): array
         'saturate(180%)'                     => 'Colores fuertes',
         'grayscale(100%) brightness(80%)'    => 'B/N oscuro',
     ];
+    $sombras = [
+        ''                                   => 'Como está',
+        'none'                               => 'Sin sombra',
+        '0 2px 8px rgba(0,0,0,.12)'          => 'Suave',
+        '0 8px 24px rgba(0,0,0,.18)'         => 'Media',
+        '0 16px 48px rgba(0,0,0,.28)'        => 'Fuerte',
+        '0 30px 60px -12px rgba(0,0,0,.35)'  => 'Flotante',
+        'inset 0 2px 10px rgba(0,0,0,.2)'    => 'Hacia adentro',
+    ];
     return [
         'texto'        => ['label' => 'Texto',               'kind' => 'textarea'],
         'enlace'       => ['label' => 'Link (a dónde va)',   'kind' => 'text'],
@@ -237,10 +246,46 @@ function cms_catalog(): array
         'peso'         => ['label' => 'Grosor de letra',     'kind' => 'select', 'options' => ['' => 'Como está', '300' => 'Fina', '400' => 'Normal', '700' => 'Negrita', '900' => 'Extra negrita']],
         'alineacion'   => ['label' => 'Alineación',          'kind' => 'select', 'options' => ['' => 'Como está', 'left' => 'Izquierda', 'center' => 'Centro', 'right' => 'Derecha', 'justify' => 'Justificado']],
         'ancho'        => ['label' => 'Ancho',               'kind' => 'size'],
+        'ancho_max'    => ['label' => 'Ancho máximo',        'kind' => 'size'],
         'alto'         => ['label' => 'Alto',                'kind' => 'size'],
-        'filtro'       => ['label' => 'Filtro',              'kind' => 'select', 'options' => $filtros],
+        'ajuste'       => ['label' => 'Cómo llena el espacio (object-fit)', 'kind' => 'select', 'options' => [
+            '' => 'Como está', 'cover' => 'Recortar para llenar', 'contain' => 'Mostrar entera', 'fill' => 'Estirar',
+            'none' => 'Tamaño real', 'scale-down' => 'Achicar solo si no entra']],
+        'enfoque'      => ['label' => 'Qué parte se ve (object-position)', 'kind' => 'select', 'options' => [
+            '' => 'Como está', 'center center' => 'Centro', 'top center' => 'Arriba', 'bottom center' => 'Abajo',
+            'center left' => 'Izquierda', 'center right' => 'Derecha', 'top left' => 'Arriba a la izquierda',
+            'top right' => 'Arriba a la derecha', 'bottom left' => 'Abajo a la izquierda', 'bottom right' => 'Abajo a la derecha']],
+        'ubicacion'    => ['label' => 'Ubicación', 'kind' => 'select', 'options' => [
+            '' => 'Como está', 'izquierda' => 'Izquierda', 'centro' => 'Centro', 'derecha' => 'Derecha']],
+        'filtro'       => ['label' => 'Filtro rápido',       'kind' => 'select', 'options' => $filtros],
+        'desenfoque'   => ['label' => 'Desenfoque',          'kind' => 'range', 'min' => 0, 'max' => 20, 'unit' => 'px', 'def' => 0],
+        'brillo'       => ['label' => 'Brillo',              'kind' => 'range', 'min' => 0, 'max' => 200, 'unit' => '%', 'def' => 100],
+        'contraste'    => ['label' => 'Contraste',           'kind' => 'range', 'min' => 0, 'max' => 200, 'unit' => '%', 'def' => 100],
+        'saturacion'   => ['label' => 'Saturación',          'kind' => 'range', 'min' => 0, 'max' => 200, 'unit' => '%', 'def' => 100],
+        'tono'         => ['label' => 'Tono (color)',        'kind' => 'range', 'min' => 0, 'max' => 360, 'unit' => '°', 'def' => 0],
+        'gris'         => ['label' => 'Blanco y negro',      'kind' => 'range', 'min' => 0, 'max' => 100, 'unit' => '%', 'def' => 0],
         'opacidad'     => ['label' => 'Opacidad',            'kind' => 'range', 'min' => 0, 'max' => 100, 'unit' => '%'],
+        'borde_tipo'   => ['label' => 'Tipo de borde',       'kind' => 'select', 'options' => [
+            '' => 'Como está', 'none' => 'Sin borde', 'solid' => 'Línea', 'dashed' => 'Guiones', 'dotted' => 'Puntos', 'double' => 'Doble']],
+        'borde_ancho'  => ['label' => 'Grosor del borde',    'kind' => 'box'],
+        'borde_color'  => ['label' => 'Color del borde',     'kind' => 'color'],
         'redondeo'     => ['label' => 'Bordes redondeados',  'kind' => 'range', 'min' => 0, 'max' => 100, 'unit' => 'px'],
+        'sombra'       => ['label' => 'Sombra',              'kind' => 'select', 'options' => $sombras],
+        'hover_efecto' => ['label' => 'Movimiento',          'kind' => 'select', 'options' => [
+            '' => 'Ninguno', 'scale(1.05)' => 'Agrandar', 'scale(1.12)' => 'Agrandar mucho', 'scale(.95)' => 'Achicar',
+            'translateY(-8px)' => 'Flotar (sube)', 'translateY(4px)' => 'Hundir (baja)', 'rotate(3deg)' => 'Girar un poco',
+            'scale(1.05) rotate(2deg)' => 'Agrandar y girar']],
+        'hover_opacidad' => ['label' => 'Opacidad al pasar el mouse', 'kind' => 'range', 'min' => 0, 'max' => 100, 'unit' => '%', 'def' => 100],
+        'hover_filtro' => ['label' => 'Filtro al pasar el mouse', 'kind' => 'select', 'options' => ['none' => 'Quitar el filtro (ej: de B/N a color)'] + $filtros],
+        'hover_sombra' => ['label' => 'Sombra al pasar el mouse', 'kind' => 'select', 'options' => $sombras],
+        'transicion'   => ['label' => 'Duración del efecto', 'kind' => 'range', 'min' => 0, 'max' => 3000, 'unit' => 'ms', 'def' => 300],
+        'rotar'        => ['label' => 'Rotar',               'kind' => 'range', 'min' => -180, 'max' => 180, 'unit' => '°', 'def' => 0],
+        'escala'       => ['label' => 'Escala',              'kind' => 'range', 'min' => 10, 'max' => 300, 'unit' => '%', 'def' => 100],
+        'animacion'    => ['label' => 'Animación al aparecer', 'kind' => 'select', 'options' => [
+            '' => 'Ninguna', 'fade' => 'Aparecer', 'up' => 'Subir apareciendo', 'down' => 'Bajar apareciendo',
+            'left' => 'Entrar desde la izquierda', 'right' => 'Entrar desde la derecha', 'zoom' => 'Zoom']],
+        'animacion_duracion' => ['label' => 'Duración de la animación', 'kind' => 'range', 'min' => 100, 'max' => 3000, 'unit' => 'ms', 'def' => 800],
+        'animacion_retraso'  => ['label' => 'Esperar antes de animar', 'kind' => 'range', 'min' => 0, 'max' => 3000, 'unit' => 'ms', 'def' => 0],
         'margen'       => ['label' => 'Espacio por fuera (margin)',  'kind' => 'box'],
         'relleno'      => ['label' => 'Espacio por dentro (padding)', 'kind' => 'box'],
         'visible'      => ['label' => 'Mostrar en la página', 'kind' => 'toggle'],
@@ -250,7 +295,14 @@ function cms_catalog(): array
 
 /** Propiedades de estilo: son las unicas que pueden ser distintas en celular. */
 const CMS_STYLE_PROPS = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso', 'alineacion', 'ancho', 'alto',
-                         'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible'];
+                         'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible',
+                         'ancho_max', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
+                         'saturacion', 'tono', 'gris', 'borde_tipo', 'borde_ancho', 'borde_color', 'sombra',
+                         'rotar', 'escala'];
+
+/** Estilos que valen igual en compu y celular (efectos del mouse y animaciones). */
+const CMS_FX_PROPS = ['hover_efecto', 'hover_opacidad', 'hover_filtro', 'hover_sombra', 'transicion',
+                      'animacion', 'animacion_duracion', 'animacion_retraso'];
 
 /** Ancho a partir del cual se considera "celular". */
 const CMS_MOBILE_MAX = 767;
@@ -258,12 +310,28 @@ const CMS_MOBILE_MAX = 767;
 /** Que propiedades tienen sentido para cada tipo de parte. */
 function cms_props_for(string $type): array
 {
-    return [
-        'texto'  => ['texto', 'color', 'tamano_letra', 'peso', 'alineacion', 'fondo', 'margen', 'relleno', 'visible'],
-        'enlace' => ['texto', 'enlace', 'color', 'fondo', 'tamano_letra', 'peso', 'redondeo', 'relleno', 'margen', 'visible'],
-        'imagen' => ['imagen', 'alt', 'ancho', 'alto', 'filtro', 'redondeo', 'opacidad', 'margen', 'relleno', 'visible'],
-        'bloque' => ['lista', 'fondo', 'fondo_imagen', 'relleno', 'margen', 'alineacion', 'redondeo', 'opacidad', 'visible'],
+    /* lo de todos: tamaño, borde, sombra, mouse, transformar y animacion (como en Elementor) */
+    $comun   = ['ancho', 'ancho_max', 'borde_tipo', 'borde_ancho', 'borde_color', 'redondeo', 'sombra', 'opacidad',
+                'hover_efecto', 'hover_opacidad', 'hover_sombra', 'transicion', 'rotar', 'escala',
+                'animacion', 'animacion_duracion', 'animacion_retraso', 'margen', 'relleno', 'visible'];
+    $filtros = ['filtro', 'desenfoque', 'brillo', 'contraste', 'saturacion', 'tono', 'gris', 'hover_filtro'];
+    $props = [
+        'texto'  => array_merge(['texto', 'color', 'tamano_letra', 'peso', 'alineacion', 'fondo'], $comun),
+        'enlace' => array_merge(['texto', 'enlace', 'color', 'fondo', 'tamano_letra', 'peso', 'alineacion'], $comun),
+        'imagen' => array_merge(['imagen', 'alt', 'alto', 'ajuste', 'enfoque', 'ubicacion'], $filtros, $comun),
+        'bloque' => array_merge(['lista', 'fondo', 'fondo_imagen', 'alineacion', 'alto'], $filtros, $comun),
     ][$type] ?? [];
+    return array_values(array_unique($props));
+}
+
+/**
+ * Lo que se puede guardar en una parte habilitada: todo lo de su tipo (como en
+ * un constructor visual). La lista de bloques solo si se marco como lista.
+ */
+function cms_allowed_props(array $s): array
+{
+    $tipo = array_filter(cms_props_for((string) ($s['type'] ?? '')), fn($p) => $p !== 'lista');
+    return array_values(array_unique(array_merge((array) ($s['props'] ?? []), $tipo)));
 }
 
 /** Las que vienen tildadas por defecto cuando se habilita una parte. */
@@ -884,7 +952,7 @@ function cms_clean_content(array $raw, array $schema, bool $tolerante = false): 
         if (!preg_match(CMS_KEY_RE, $k) || !is_array($vals)) continue;
         $s = $schema[cms_base_key($k)] ?? null;
         if (!$s) continue;
-        $props = (array) $s['props'];
+        $props = cms_allowed_props($s);
         foreach ($vals as $prop => $v) {
             $prop = (string) $prop;
             if ($prop === '@m') {
@@ -972,24 +1040,29 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
 
     /* 3. valores de cada parte */
     $css = ['d' => [], 'm' => []];
+    $hayAnim = false;
     foreach (iterator_to_array($xp->query('//*[@data-cms-p]')) as $el) {
         /** @var DOMElement $el */
         $k = $el->getAttribute('data-cms-p');
         $el->removeAttribute('data-cms-p');
         $s = $schema[cms_base_key($k)] ?? null;
         $v = $s ? ($content[$k] ?? []) : [];
-        $props = $s ? array_flip((array) $s['props']) : [];
+        $props = $s ? array_flip(cms_allowed_props($s)) : [];
         $dv = array_intersect_key($v, $props);
         $mv = is_array($v['@m'] ?? null) ? array_intersect_key($v['@m'], $props) : [];
 
         if ($dv) cms_apply_dom($el, $dv, $doc);
-        $dcss = cms_css($dv);
-        $mcss = cms_css($mv, isset($dv['visible']) && $dv['visible'] === false);
+        $tipo = (string) ($s['type'] ?? '');
+        $dcss = cms_css($dv, false, $tipo);
+        $mcss = cms_css($mv, isset($dv['visible']) && $dv['visible'] === false, $tipo);
         $sel = '[data-cms-k="' . $k . '"]';
         if ($dcss !== '') $css['d'][] = $sel . '{' . $dcss . '}';
         if ($mcss !== '') $css['m'][] = $sel . '{' . $mcss . '}';
+        $fx = cms_css_fx($sel, $dv);
+        if ($fx) $css['d'] = array_merge($css['d'], $fx);
+        if (($dv['animacion'] ?? '') !== '') { $el->setAttribute('data-cms-a', '1'); $hayAnim = true; }
 
-        $marcar = $mode === 'super' || ($mode === 'editor' && $s) || $dcss !== '' || $mcss !== '';
+        $marcar = $mode === 'super' || ($mode === 'editor' && $s) || $dcss !== '' || $mcss !== '' || $fx;
         if ($marcar) $el->setAttribute('data-cms-k', $k);
         if ($mode === 'super') {
             $el->setAttribute('data-cms-t', cms_type($el));
@@ -1002,11 +1075,30 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
 
     $hoja = implode("\n", $css['d']);
     if ($css['m']) $hoja .= "\n@media (max-width: " . CMS_MOBILE_MAX . "px) {\n" . implode("\n", $css['m']) . "\n}";
+    if ($hayAnim) $hoja .= "\n" . CMS_KEYFRAMES;
     if ($dom['head'] && ($hoja !== '' || $mode !== 'live')) {
         $st = $doc->createElement('style');
         $st->setAttribute('id', 'cms-css');
         $st->appendChild($doc->createTextNode("\n" . $hoja . "\n"));
         $dom['head']->appendChild($st);
+    }
+    /* animaciones al aparecer: se esconden hasta que entran en pantalla (solo en el sitio;
+       en el editor se ven siempre y se repiten al cambiarlas) */
+    if ($hayAnim && $mode === 'live' && $dom['head'] && $dom['body']) {
+        $a = $doc->createElement('script');
+        $a->appendChild($doc->createTextNode("if('IntersectionObserver'in window)document.documentElement.classList.add('cms-anim');"));
+        $dom['head']->appendChild($a);
+        $b = $doc->createElement('script');
+        $b->appendChild($doc->createTextNode(
+            "(function(){if(!('IntersectionObserver'in window))return;var io=new IntersectionObserver(function(es){es.forEach(function(e){"
+            . "if(e.isIntersecting){e.target.classList.add('cms-in');io.unobserve(e.target);}});},{threshold:0.12});"
+            . "function mirar(r){if(r.matches&&r.matches('[data-cms-a]:not(.cms-in)'))io.observe(r);"
+            . "if(r.querySelectorAll)r.querySelectorAll('[data-cms-a]:not(.cms-in)').forEach(function(el){io.observe(el);});}"
+            . "mirar(document);"
+            /* carruseles y menus que copian partes despues de cargar: las copias tambien se observan */
+            . "new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1)mirar(n);});});})"
+            . ".observe(document.body,{childList:true,subtree:true});})();"));
+        $dom['body']->appendChild($b);
     }
 
     if ($mode !== 'live') {
@@ -1024,7 +1116,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=17');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=18');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }
@@ -1106,9 +1198,10 @@ function cms_apply_dom(DOMElement $el, array $v, DOMDocument $doc): void
  * hoja de estilos del sitio. $ocultoEnCompu: si en compu esta oculto y en
  * celular se pide mostrar, hay que "des-ocultarlo".
  */
-function cms_css(array $v, bool $ocultoEnCompu = false): string
+function cms_css(array $v, bool $ocultoEnCompu = false, string $tipo = ''): string
 {
     $c = [];
+    $hay = fn($p) => isset($v[$p]) && $v[$p] !== '' && $v[$p] !== null;
     if (!empty($v['color']))        $c[] = 'color:' . $v['color'];
     if (!empty($v['fondo']))        $c[] = 'background-color:' . $v['fondo'];
     if (!empty($v['fondo_imagen'])) {
@@ -1120,10 +1213,38 @@ function cms_css(array $v, bool $ocultoEnCompu = false): string
     if (!empty($v['peso']))         $c[] = 'font-weight:' . $v['peso'];
     if (!empty($v['alineacion']))   $c[] = 'text-align:' . $v['alineacion'];
     if (!empty($v['ancho']))        $c[] = 'width:' . $v['ancho'];
-    if (!empty($v['alto']))         { $c[] = 'height:' . $v['alto']; $c[] = 'object-fit:cover'; }
-    if (!empty($v['filtro']))       $c[] = 'filter:' . $v['filtro'];
-    if (($v['opacidad'] ?? '') !== '') $c[] = 'opacity:' . ((float) $v['opacidad'] / 100);
-    if (($v['redondeo'] ?? '') !== '') $c[] = 'border-radius:' . (float) $v['redondeo'] . 'px';
+    if (!empty($v['ancho_max']))    $c[] = 'max-width:' . $v['ancho_max'];
+    if (!empty($v['alto']))         $c[] = 'height:' . $v['alto'];
+    elseif (!empty($v['ancho']) && $tipo === 'imagen') $c[] = 'height:auto'; /* que no se deforme */
+    if (!empty($v['ajuste']))       $c[] = 'object-fit:' . $v['ajuste'];
+    elseif (!empty($v['alto']) && $tipo === 'imagen') $c[] = 'object-fit:cover';
+    if (!empty($v['enfoque']))      $c[] = 'object-position:' . $v['enfoque'];
+    if (!empty($v['ubicacion'])) {
+        $c[] = 'display:block';
+        $c[] = 'margin-left:' . ($v['ubicacion'] === 'izquierda' ? '0' : 'auto');
+        $c[] = 'margin-right:' . ($v['ubicacion'] === 'derecha' ? '0' : 'auto');
+    }
+    $f = [];
+    if (!empty($v['filtro']))  $f[] = $v['filtro'];
+    if ($hay('desenfoque'))    $f[] = 'blur(' . (float) $v['desenfoque'] . 'px)';
+    if ($hay('brillo'))        $f[] = 'brightness(' . (float) $v['brillo'] . '%)';
+    if ($hay('contraste'))     $f[] = 'contrast(' . (float) $v['contraste'] . '%)';
+    if ($hay('saturacion'))    $f[] = 'saturate(' . (float) $v['saturacion'] . '%)';
+    if ($hay('tono'))          $f[] = 'hue-rotate(' . (float) $v['tono'] . 'deg)';
+    if ($hay('gris'))          $f[] = 'grayscale(' . (float) $v['gris'] . '%)';
+    if ($f) $c[] = 'filter:' . implode(' ', $f);
+    if ($hay('opacidad'))      $c[] = 'opacity:' . ((float) $v['opacidad'] / 100);
+    if (!empty($v['borde_tipo'])) $c[] = 'border-style:' . $v['borde_tipo'];
+    if (is_array($v['borde_ancho'] ?? null)) {
+        foreach (['t' => 'top', 'r' => 'right', 'b' => 'bottom', 'l' => 'left'] as $s => $side) {
+            if (($v['borde_ancho'][$s] ?? '') !== '') $c[] = 'border-' . $side . '-width:' . max(0, (int) $v['borde_ancho'][$s]) . 'px';
+        }
+    }
+    if (!empty($v['borde_color'])) $c[] = 'border-color:' . $v['borde_color'];
+    if ($hay('redondeo'))      $c[] = 'border-radius:' . (float) $v['redondeo'] . 'px';
+    if (!empty($v['sombra']))  $c[] = 'box-shadow:' . $v['sombra'];
+    $t = cms_transform($v);
+    if ($t !== '') $c[] = 'transform:' . $t;
     foreach (['margen' => 'margin', 'relleno' => 'padding'] as $p => $css) {
         if (!is_array($v[$p] ?? null)) continue;
         foreach (['t' => 'top', 'r' => 'right', 'b' => 'bottom', 'l' => 'left'] as $s => $side) {
@@ -1136,6 +1257,50 @@ function cms_css(array $v, bool $ocultoEnCompu = false): string
     }
     return $c ? implode(' !important;', $c) . ' !important' : '';
 }
+
+/** Rotar y escala juntos ('' si no hay ninguno). */
+function cms_transform(array $v): string
+{
+    $t = [];
+    if (($v['rotar'] ?? '') !== '' && (float) $v['rotar'] != 0)   $t[] = 'rotate(' . (float) $v['rotar'] . 'deg)';
+    if (($v['escala'] ?? '') !== '' && (float) $v['escala'] != 100) $t[] = 'scale(' . ((float) $v['escala'] / 100) . ')';
+    return implode(' ', $t);
+}
+
+/**
+ * Efectos al pasar el mouse y animacion al aparecer: reglas aparte (con
+ * :hover y con la clase que pone el script cuando la parte entra en pantalla).
+ */
+function cms_css_fx(string $sel, array $v): array
+{
+    $r = [];
+    $h = [];
+    $ef = (string) ($v['hover_efecto'] ?? '');
+    if ($ef !== '') $h[] = 'transform:' . trim(cms_transform($v) . ' ' . $ef);
+    if (($v['hover_opacidad'] ?? '') !== '') $h[] = 'opacity:' . ((float) $v['hover_opacidad'] / 100);
+    if (!empty($v['hover_filtro'])) $h[] = 'filter:' . $v['hover_filtro'];
+    if (!empty($v['hover_sombra'])) $h[] = 'box-shadow:' . $v['hover_sombra'];
+    if ($h || ($v['transicion'] ?? '') !== '') {
+        $ms = ($v['transicion'] ?? '') !== '' ? (int) $v['transicion'] : 300;
+        $r[] = $sel . '{transition:transform ' . $ms . 'ms ease,opacity ' . $ms . 'ms ease,filter ' . $ms . 'ms ease,box-shadow ' . $ms . 'ms ease !important}';
+    }
+    if ($h) $r[] = $sel . ':hover{' . implode(' !important;', $h) . ' !important}';
+    $an = (string) ($v['animacion'] ?? '');
+    if ($an !== '' && preg_match('/^[a-z]+$/', $an)) {
+        $dur = ($v['animacion_duracion'] ?? '') !== '' ? (int) $v['animacion_duracion'] : 800;
+        $ret = ($v['animacion_retraso'] ?? '') !== '' ? (int) $v['animacion_retraso'] : 0;
+        $r[] = '.cms-anim ' . $sel . ':not(.cms-in){visibility:hidden}';
+        $r[] = $sel . '.cms-in{animation:cms-a-' . $an . ' ' . $dur . 'ms ease ' . $ret . 'ms backwards}';
+    }
+    return $r;
+}
+
+const CMS_KEYFRAMES = '@keyframes cms-a-fade{from{opacity:0}to{opacity:1}}'
+    . '@keyframes cms-a-up{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}'
+    . '@keyframes cms-a-down{from{opacity:0;transform:translateY(-40px)}to{opacity:1;transform:none}}'
+    . '@keyframes cms-a-left{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}'
+    . '@keyframes cms-a-right{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}'
+    . '@keyframes cms-a-zoom{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}';
 
 /* ───────────────────────── publicar ───────────────────────── */
 

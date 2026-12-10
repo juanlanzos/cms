@@ -17,6 +17,7 @@
   var pageSel = document.getElementById('pageSel');
 
   var S = {
+    openSects: {},     /* secciones del panel abiertas o cerradas por el usuario */
     user: null, pages: {}, catalog: {}, types: {}, site: '/',
     page: '', mode: 'editor',
     schema: {}, content: {}, lists: {},
@@ -38,13 +39,18 @@
   var TABS = [
     { id: 'contenido', name: 'Contenido', ic: '✎', sects: [{ t: '', p: ['texto', 'enlace', 'imagen', 'alt', 'lista'] }] },
     { id: 'estilo', name: 'Estilo', ic: '◐', sects: [
+      { t: 'Tamaño y ubicación', p: ['ancho', 'ancho_max', 'alto', 'ajuste', 'enfoque', 'ubicacion'] },
       { t: 'Tipografía', p: ['color', 'tamano_letra', 'peso', 'alineacion'] },
       { t: 'Fondo', p: ['fondo', 'fondo_imagen'] },
-      { t: 'Efectos', p: ['filtro', 'opacidad', 'redondeo'] }
+      { t: 'Filtros', p: ['filtro', 'brillo', 'contraste', 'saturacion', 'gris', 'desenfoque', 'tono', 'opacidad'] },
+      { t: 'Borde', p: ['borde_tipo', 'borde_ancho', 'borde_color', 'redondeo'] },
+      { t: 'Sombra', p: ['sombra'] },
+      { t: 'Al pasar el mouse', p: ['hover_efecto', 'hover_opacidad', 'hover_filtro', 'hover_sombra', 'transicion'] }
     ] },
     { id: 'avanzado', name: 'Avanzado', ic: '⚙', sects: [
       { t: 'Espaciado', p: ['margen', 'relleno'] },
-      { t: 'Tamaño', p: ['ancho', 'alto'] },
+      { t: 'Transformar', p: ['rotar', 'escala'] },
+      { t: 'Animación al aparecer', p: ['animacion', 'animacion_duracion', 'animacion_retraso'] },
       { t: 'Visibilidad', p: ['visible'] }
     ] }
   ];
@@ -116,8 +122,22 @@
     return el;
   }
 
+  /* estilos que pueden ser distintos en celular */
   var STYLE = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso', 'alineacion', 'ancho', 'alto',
-               'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible'];
+               'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible',
+               'ancho_max', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
+               'saturacion', 'tono', 'gris', 'borde_tipo', 'borde_ancho', 'borde_color', 'sombra',
+               'rotar', 'escala'];
+  /* efectos del mouse y animaciones: iguales en compu y celular */
+  var FX = ['hover_efecto', 'hover_opacidad', 'hover_filtro', 'hover_sombra', 'transicion',
+            'animacion', 'animacion_duracion', 'animacion_retraso'];
+
+  /** Lo que se muestra para editar: todo lo de su tipo (la lista de bloques, solo si se marco). */
+  function editProps(s) {
+    var out = s.props.indexOf('lista') >= 0 ? ['lista'] : [];
+    ((S.types[s.type] || {}).props || []).forEach(function (p) { if (p !== 'lista' && out.indexOf(p) < 0) out.push(p); });
+    return out;
+  }
 
   /** "2.0.1@k3f" -> "2.0.1": la configuracion es la misma para un bloque y sus copias. */
   function base(k) { return String(k || '').replace(/@.*$/, ''); }
@@ -434,7 +454,7 @@
   window.addEventListener('blur', closeCtx);
   window.addEventListener('resize', closeCtx);
 
-  var STYLE_KEYS = STYLE.concat(['@m']);
+  var STYLE_KEYS = STYLE.concat(FX, ['@m']);
   function styleOf(k) {
     var c = S.content[k] || {}, out = {};
     STYLE_KEYS.forEach(function (p) { if (c[p] !== undefined) out[p] = JSON.parse(JSON.stringify(c[p])); });
@@ -1229,26 +1249,19 @@
           ]));
         }
 
-        var grid = h('div', { class: 'props' }, [h('h4', { text: '¿Qué se puede cambiar?' })]);
-        /* agrupadas igual que las pestañas del editor */
-        var orden = [];
-        TABS.forEach(function (t) { t.sects.forEach(function (sc) { sc.p.forEach(function (p) {
-          if (S.types[s.type].props.indexOf(p) >= 0) orden.push({ p: p, tab: t.name });
-        }); }); });
-        var ultima = '';
-        orden.forEach(function (o) {
-          var p = o.p;
-          if (o.tab !== ultima) { ultima = o.tab; grid.appendChild(h('h4', { class: 'pgrp', text: o.tab })); }
-          grid.appendChild(h('label', { class: 'chk' }, [
-            h('input', { type: 'checkbox', checked: s.props.indexOf(p) >= 0, on: { change: function (e) {
-              if (e.target.checked) { if (s.props.indexOf(p) < 0) s.props.push(p); }
-              else s.props = s.props.filter(function (x) { return x !== p; });
+        /* se puede cambiar todo (textos, fotos, estilos, efectos); solo se elige si un bloque es una lista */
+        card.appendChild(h('p', { class: 'muted small', text: 'Se puede cambiar todo: contenido, estilo, efectos y animaciones (se edita en ✏️ Editar).' }));
+        if (S.types[s.type] && S.types[s.type].props.indexOf('lista') >= 0) {
+          card.appendChild(h('label', { class: 'chk' }, [
+            h('input', { type: 'checkbox', checked: s.props.indexOf('lista') >= 0, on: { change: function (e) {
+              if (e.target.checked) { if (s.props.indexOf('lista') < 0) s.props.push('lista'); }
+              else s.props = s.props.filter(function (x) { return x !== 'lista'; });
+              if (!s.props.length) s.props = S.types[s.type].defaults.slice();
               changed(k);
             } } }),
-            h('span', { text: S.catalog[p].label })
+            h('span', { text: S.catalog.lista.label })
           ]));
-        });
-        card.appendChild(grid);
+        }
       }
       side.appendChild(card);
     } else {
@@ -1373,7 +1386,7 @@
       if (S.device === 'm') card.appendChild(h('p', { class: 'devnote', text: '📱 Estás editando la versión celular: los colores, tamaños y espacios que cambies acá solo se aplican en celular.' }));
       card.appendChild(parentsBox(sel));
 
-      card.appendChild(tabbed(s.props, function (p) { return field(p, k, vals, sel.now); }));
+      card.appendChild(tabbed(editProps(s), function (p) { return field(p, k, vals, sel.now); }));
 
       card.appendChild(h('button', { class: 'btn small ghost', on: { click: function () {
         if (!confirm('¿Volver esta parte a como era originalmente?')) return;
@@ -1433,8 +1446,11 @@
       t.sects.forEach(function (s, i) {
         var kids = s.p.map(mk);
         if (!s.t) { kids.forEach(function (x) { pane.appendChild(x); }); return; }
-        pane.appendChild(h('details', { class: 'sect', open: i === 0 || t.sects.length === 1 }, [
-          h('summary', { text: s.t }), h('div', { class: 'in' }, kids)
+        var cambiados = kids.filter(function (x) { return x.classList && x.classList.contains('changed'); }).length;
+        var abierta = S.openSects[t.id + '/' + s.t];
+        pane.appendChild(h('details', { class: 'sect', open: abierta !== undefined ? abierta : (i === 0 || t.sects.length === 1), on: { toggle: function (e) { S.openSects[t.id + '/' + s.t] = e.target.open; } } }, [
+          h('summary', {}, [s.t, cambiados ? h('span', { class: 'sdot', title: cambiados + ' cambio' + (cambiados > 1 ? 's' : ''), text: String(cambiados) }) : null]),
+          h('div', { class: 'in' }, kids)
         ]));
       });
       panes[t.id] = pane;
@@ -1464,6 +1480,7 @@
     var bag = mobile ? (vals['@m'] || {}) : vals;
     var has = Object.prototype.hasOwnProperty.call(bag, p);
     var cur = has ? bag[p] : (now ? now[p] : '');
+    if (cur === undefined || cur === null) cur = '';
     var label = cat.label + (mobile ? ' · 📱' : (S.device === 'm' ? ' (igual en celular y compu)' : ''));
     var wrap = h('div', { class: 'field k-' + cat.kind + (has ? ' changed' : '') }, [h('span', { text: label })]);
 
@@ -1518,7 +1535,24 @@
         wrap.appendChild(txt);
         break;
       case 'size':
-        wrap.appendChild(h('input', { type: 'text', value: has ? cur : '', placeholder: 'Ej: 300px, 50%, auto', on: { change: function (e) { set(e.target.value.trim()); } } }));
+        var sm = String(has ? cur : '').match(/^(\d+(?:\.\d+)?)(px|%|vw|vh|rem|em)$/);
+        var unidad = sm ? sm[2] : (has && cur === 'auto' ? 'auto' : 'px');
+        var tope = { px: 1600, '%': 100, vw: 100, vh: 100, rem: 60, em: 60 };
+        var sr = h('input', { type: 'range', min: 0, max: tope[unidad] || 1600, value: sm ? sm[1] : 0, disabled: unidad === 'auto', on: { input: function (e) { sn.value = e.target.value; aplicar(); } } });
+        var sn = h('input', { type: 'number', class: 'rnum', min: 0, value: sm ? sm[1] : '', placeholder: '—', disabled: unidad === 'auto', on: { change: function (e) { sr.value = e.target.value; aplicar(); } } });
+        var su = h('select', { class: 'unit', on: { change: function (e) {
+          unidad = e.target.value;
+          sr.max = tope[unidad] || 1600;
+          sr.disabled = sn.disabled = unidad === 'auto';
+          aplicar();
+        } } });
+        ['px', '%', 'vw', 'vh', 'rem', 'auto'].forEach(function (u) { su.appendChild(h('option', { value: u, text: u, selected: u === unidad })); });
+        function aplicar() {
+          if (unidad === 'auto') { set('auto'); return; }
+          if (sn.value === '') { unset(); return; }
+          set(Number(sn.value) + unidad);
+        }
+        wrap.appendChild(h('div', { class: 'row' }, [sr, h('span', { class: 'rbox' }, [sn, su])]));
         break;
       case 'color':
         var picker = h('input', { type: 'color', value: cur || '#ffffff', on: { input: function (e) { set(e.target.value); } } });
@@ -1535,11 +1569,14 @@
         reset = null;
         break;
       case 'range':
-        var num = h('b', { text: (cur === '' ? '—' : cur) + cat.unit });
-        wrap.appendChild(h('div', { class: 'row' }, [
-          h('input', { type: 'range', min: cat.min, max: cat.max, value: cur === '' ? cat.min : cur, on: { input: function (e) { num.textContent = e.target.value + cat.unit; set(Number(e.target.value)); } } }),
-          num
-        ]));
+        var def = cat.def !== undefined ? cat.def : cat.min;
+        var rg = h('input', { type: 'range', min: cat.min, max: cat.max, value: cur === '' ? def : cur, on: { input: function (e) { nb.value = e.target.value; set(Number(e.target.value)); } } });
+        var nb = h('input', { type: 'number', class: 'rnum', min: cat.min, max: cat.max, value: has ? cur : '', placeholder: String(cur === '' ? def : cur), on: { change: function (e) {
+          if (e.target.value === '') { unset(); return; }
+          var n = Math.max(cat.min, Math.min(cat.max, Number(e.target.value)));
+          e.target.value = n; rg.value = n; set(n);
+        } } });
+        wrap.appendChild(h('div', { class: 'row' }, [rg, h('span', { class: 'rbox' }, [nb, h('small', { text: cat.unit })])]));
         break;
       case 'select':
         var sl = h('select', { on: { change: function (e) { set(e.target.value); } } });
@@ -1556,12 +1593,25 @@
         var b = Object.assign({ t: '', r: '', b: '', l: '' }, cur || {});
         var boxv = has ? Object.assign({}, b) : { t: '', r: '', b: '', l: '' };
         var g = h('div', { class: 'box4' });
+        var iguales = has && b.t !== '' && b.t === b.r && b.t === b.b && b.t === b.l;
+        var ins = [];
         [['t', 'Arriba'], ['r', 'Derecha'], ['b', 'Abajo'], ['l', 'Izquierda']].forEach(function (sd) {
-          g.appendChild(h('label', {}, [h('small', { text: sd[1] }), h('input', { type: 'number', value: has ? b[sd[0]] : '', placeholder: String(b[sd[0]]), on: { input: function (e) {
-            boxv[sd[0]] = e.target.value === '' ? '' : Number(e.target.value);
+          var inp = h('input', { type: 'number', 'aria-label': cat.label + ' ' + sd[1].toLowerCase(), value: has ? b[sd[0]] : '', placeholder: String(b[sd[0]]), on: { input: function (e) {
+            var x = e.target.value === '' ? '' : Number(e.target.value);
+            if (iguales) { ['t', 'r', 'b', 'l'].forEach(function (z, i) { boxv[z] = x; ins[i].value = e.target.value; }); }
+            else boxv[sd[0]] = x;
             set(Object.assign({}, boxv));
-          } } })]));
+          } } });
+          ins.push(inp);
+          g.appendChild(h('label', {}, [h('small', { text: sd[1] }), inp]));
         });
+        var lnk = h('button', { type: 'button', class: 'boxlink' + (iguales ? ' on' : ''), title: 'Mismo valor en los 4 lados', 'aria-pressed': String(iguales), on: { click: function () {
+          iguales = !iguales;
+          lnk.classList.toggle('on', iguales);
+          lnk.setAttribute('aria-pressed', String(iguales));
+          if (iguales && ins[0].value !== '') { ins[0].dispatchEvent(new Event('input')); }
+        } } }, ['🔗']);
+        g.appendChild(lnk);
         wrap.appendChild(g);
         wrap.appendChild(h('small', { class: 'muted', text: 'En píxeles. Vacío = como está.' }));
         break;
@@ -1581,6 +1631,9 @@
         break;
     }
     if (reset) wrap.appendChild(reset);
+    Array.prototype.forEach.call(wrap.querySelectorAll('input,select,textarea'), function (x) {
+      if (!x.getAttribute('aria-label')) x.setAttribute('aria-label', cat.label);
+    });
     return wrap;
   }
 

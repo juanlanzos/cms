@@ -61,7 +61,10 @@ function cms_write_json(string $file, $data): void
 {
     $dir = dirname($file);
     if (!is_dir($dir)) mkdir($dir, 0755, true);
-    file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    /* se escribe aparte y se reemplaza de una: quien lee al mismo tiempo nunca ve el archivo a medias */
+    $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    file_put_contents($tmp, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    if (!@rename($tmp, $file)) { @unlink($file); if (!@rename($tmp, $file)) { @unlink($tmp); throw new RuntimeException('No se pudo guardar ' . basename($file)); } }
     cms_touch_abs($file);
 }
 
@@ -349,7 +352,10 @@ function cms_load(string $page): ?array
     $html = (string) file_get_contents($f);
 
     $svgs = [];
-    $html = (string) preg_replace_callback('#<svg\b.*?</svg>#is', function ($m) use (&$svgs) {
+    /* los comentarios se saltean enteros: un <svg> dentro de un comentario queda como esta
+       (si no, el comentario quedaba sin cerrar y la pagina se cortaba ahi) */
+    $html = (string) preg_replace_callback('#<!--.*?-->|<svg\b.*?</svg>#is', function ($m) use (&$svgs) {
+        if (strncmp($m[0], '<!--', 4) === 0) return $m[0];
         $svgs[] = $m[0];
         return '<!--cms-svg-' . (count($svgs) - 1) . '-->';
     }, $html);
@@ -425,7 +431,8 @@ function cms_base_key(string $k): string { return (string) preg_replace('/@.*$/'
 
 /* Direccion de una parte: "2.0.1" en la pagina, o "g-menu/0.1" dentro de la
    parte comun "menu" (el 0 es la parte comun misma). Las copias: "...@id". */
-const CMS_KEY_RE = '/^(g-[a-z0-9]{1,20}\/)?\d+(\.\d+)*(@[a-z0-9]{1,12})?$/';
+/* una copia dentro de una copia (un logo copiado en una seccion duplicada) lleva dos sufijos */
+const CMS_KEY_RE = '/^(g-[a-z0-9]{1,20}\/)?\d+(\.\d+)*(@[a-z0-9]{1,12}){0,3}$/';
 const CMS_SCHEMA_KEY_RE = '/^(g-[a-z0-9]{1,20}\/)?\d+(\.\d+)*$/';
 
 /* ───────────────────────── partes comunes ─────────────────────────
@@ -658,8 +665,9 @@ function cms_create_page(string $from, string $title, string $slug, string $who)
     }
 
     $t = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
-    $html = (string) preg_replace('#<title[^>]*>.*?</title>#is', '<title>' . $t . '</title>', $html, 1);
-    $html = (string) preg_replace('#(<meta[^>]+property=["\']og:title["\'][^>]+content=["\'])[^"\']*#i', '${1}' . $t, $html, 1);
+    /* con callback: un $ o una \ del titulo no se toman como referencias ("$100" no se pierde) */
+    $html = (string) preg_replace_callback('#<title[^>]*>.*?</title>#is', fn() => '<title>' . $t . '</title>', $html, 1);
+    $html = (string) preg_replace_callback('#(<meta[^>]+property=["\']og:title["\'][^>]+content=["\'])[^"\']*#i', fn($m) => $m[1] . $t, $html, 1);
     $url  = preg_replace('#(^|/)index\.html?$#i', '$1', $dest);
     $html = (string) preg_replace_callback('#(<link[^>]+rel=["\']canonical["\'][^>]+href=["\'])([^"\']*)#i', function ($m) use ($url) {
         $p = parse_url($m[2]);
@@ -867,7 +875,7 @@ function cms_list_defaults(string $page, array $schema): array
  * Limpia todo lo que manda el panel antes de guardarlo o de mostrarlo.
  * Devuelve [contenido limpio, error o ''].
  */
-function cms_clean_content(array $raw, array $schema): array
+function cms_clean_content(array $raw, array $schema, bool $tolerante = false): array
 {
     $cat = cms_catalog();
     $out = [];
@@ -884,7 +892,7 @@ function cms_clean_content(array $raw, array $schema): array
                 foreach ($v as $mp => $mv) {
                     if (!in_array($mp, $props, true) || !in_array($mp, CMS_STYLE_PROPS, true)) continue;
                     $c = cms_clean_value((string) $mp, $mv);
-                    if ($c === null) return [[], 'Valor no válido en "' . $cat[$mp]['label'] . '" (celular)'];
+                    if ($c === null) { if ($tolerante) continue; return [[], 'Valor no válido en "' . $cat[$mp]['label'] . '" (celular)']; }
                     $out[$k]['@m'][$mp] = $c;
                 }
                 continue;
@@ -909,7 +917,7 @@ function cms_clean_content(array $raw, array $schema): array
             }
             if (!in_array($prop, $props, true) || $prop === 'lista') continue;
             $c = cms_clean_value($prop, $v);
-            if ($c === null) return [[], 'Valor no válido en "' . ($cat[$prop]['label'] ?? $prop) . '"'];
+            if ($c === null) { if ($tolerante) continue; return [[], 'Valor no válido en "' . ($cat[$prop]['label'] ?? $prop) . '"']; }
             $out[$k][$prop] = $c;
         }
     }
@@ -1047,6 +1055,8 @@ function cms_apply_list(DOMElement $list, string $k, ?array $items, bool $marcar
             $todos = array_merge([$nodo], iterator_to_array($nodo->getElementsByTagName('*')));
             foreach ($todos as $e) {
                 if ($e->hasAttribute('data-cms-p')) $e->setAttribute('data-cms-p', $e->getAttribute('data-cms-p') . '@' . $id);
+                /* una lista de adentro de la copia ya no es la del original (el panel no la confunde) */
+                if ($e->hasAttribute('data-cms-list')) $e->setAttribute('data-cms-list', $e->getAttribute('data-cms-list') . '@' . $id);
                 if ($e->hasAttribute('id')) $e->removeAttribute('id'); /* no repetir ids del HTML */
             }
         }
@@ -1409,7 +1419,7 @@ function cms_part_html(string $page, string $k): string
  * es copia de otra pagina (se copian tambien sus partes editables y contenidos).
  * Devuelve la direccion nueva.
  */
-function cms_insert_block(string $page, string $html, ?int $after, ?array $src, string $who): string
+function cms_insert_block(string $page, string $html, ?int $after, ?array $src, string $who, ?array $afterItem = null): string
 {
     $L = cms_enable_sections($page);
     $dom = cms_load($page);
@@ -1417,7 +1427,8 @@ function cms_insert_block(string $page, string $html, ?int $after, ?array $src, 
     if (!$cont) throw new RuntimeException('No encontré dónde agregar');
 
     /* los <svg> se guardan aparte, igual que al cargar el molde */
-    $html = (string) preg_replace_callback('#<svg\b.*?</svg>#is', function ($m) use (&$dom) {
+    $html = (string) preg_replace_callback('#<!--.*?-->|<svg\b.*?</svg>#is', function ($m) use (&$dom) {
+        if (strncmp($m[0], '<!--', 4) === 0) return $m[0];
         $dom['svgs'][] = $m[0];
         return '<!--cms-svg-' . (count($dom['svgs']) - 1) . '-->';
     }, $html);
@@ -1465,6 +1476,13 @@ function cms_insert_block(string $page, string $html, ?int $after, ?array $src, 
         $items = array_values(array_filter($items, fn($it) => isset(cms_children($cont)[$it['src']])));
     }
     $pos = $after === null ? count($items) : max(0, min(count($items), $after + 1));
+    /* el panel dice despues de cual seccion (no solo el numero): asi vale aunque el orden
+       que se ve todavia no estuviera publicado */
+    if ($afterItem !== null && $after !== null && $after >= 0) {
+        foreach ($items as $j => $it) {
+            if ((int) $it['src'] === (int) ($afterItem['src'] ?? -1) && (string) ($it['id'] ?? '') === (string) ($afterItem['id'] ?? '')) { $pos = $j + 1; break; }
+        }
+    }
     array_splice($items, $pos, 0, [['src' => $i, 'id' => '']]);
     $co[$L]['_items'] = $items;
     cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sc);

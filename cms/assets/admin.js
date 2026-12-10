@@ -193,7 +193,7 @@
   function topButtons() {
     var pub = document.getElementById('btnPublish');
     if (pub) {
-      pub.disabled = !S.dirty || !S.saveFn;
+      pub.disabled = !S.dirty || !S.saveFn || !!S.saving;
       pub.textContent = S.saveLabel || 'Publicar';
     }
     var u = document.getElementById('btnUndo'), r = document.getElementById('btnRedo');
@@ -289,6 +289,7 @@
       if (Array.isArray(S.schema)) S.schema = {};
       if (Array.isArray(S.content)) S.content = {};
       if (Array.isArray(S.lists)) S.lists = {};
+      markSaved();
       resetHistory();
       refresh();
       render();
@@ -486,7 +487,7 @@
       op('⧉', 'Duplicar este elemento', function () { itemOp(item.list, item.pos, 'dup'); });
       op('🗑', 'Borrar este elemento', function () { itemOp(item.list, item.pos, 'del'); }, items(item.list).length < 2, true);
     }
-    if (info && S.schema[k]) {
+    if (info && S.schema[base(k)]) {
       sep();
       op('🎨', 'Copiar estilo', function () { S.clipStyle = styleOf(k); toast('Estilo copiado'); });
       op('🖌', 'Pegar estilo', function () { setStyle(k, S.clipStyle); toast('Estilo pegado ✔ (falta Publicar)'); }, !S.clipStyle);
@@ -524,6 +525,7 @@
 
   function render() {
     side.innerHTML = '';
+    if (S.view !== 'library') S.insertAfter = null; /* el "agregar aca" vale solo para esa vez */
     S.saveFn = null; /* solo las vistas de edicion tienen algo para publicar */
     /* al cambiar de vista (o de modulo) el panel arranca arriba */
     var vista = S.view + '|' + (S.focus || '') + '|' + (S.sel ? 1 : 0);
@@ -759,15 +761,51 @@
     side.appendChild(saveBar('Publicar', publishContent));
   }
 
-  function publishContent() {
-    api('save_content', { content: S.content }).then(function (d) {
-      S.content = Array.isArray(d.content) ? {} : d.content;
-      setDirty(false);
-      resetHistory();
-      done('Publicado ✔', d.others);
-      refresh();
+  function publishContent() { saveAll('Publicado ✔'); }
+
+  /** Lo que hay guardado en el servidor, para saber que cambio. */
+  function markSaved() { S.savedSchema = JSON.stringify(S.schema); S.savedContent = JSON.stringify(S.content); }
+
+  /**
+   * Guarda todo lo que cambio: lo que se edita (admin principal) y el contenido.
+   * Lo que se cambia mientras se esta guardando no se pierde: queda para el proximo Publicar.
+   */
+  function saveAll(msg) {
+    if (S.saving) return;
+    var sch = JSON.stringify(S.schema), con = JSON.stringify(S.content);
+    var conSchema = S.mode === 'super' && sch !== S.savedSchema;
+    var conContenido = con !== S.savedContent || !conSchema;
+    if (conSchema) {
+      var bad = Object.keys(S.schema).filter(function (k) { return !S.schema[k].props.length; });
+      if (bad.length) { toast('Hay partes habilitadas sin ninguna propiedad tildada', true); return; }
+    }
+    S.saving = true;
+    topButtons();
+    var res = {};
+    var orig = S.savedContent ? JSON.parse(S.savedContent) : null;
+    var p = Promise.resolve();
+    if (conSchema) p = p.then(function () { return api('save_schema', { schema: JSON.parse(sch) }).then(function (d) { res.schema = d; }); });
+    if (conContenido) p = p.then(function () { return api('save_content', { content: JSON.parse(con), orig: orig }).then(function (d) { res.content = d; }); });
+    p.then(function () {
+      var tocado = JSON.stringify(S.schema) !== sch || JSON.stringify(S.content) !== con;
+      if (res.schema) {
+        S.lists = Array.isArray(res.schema.lists) ? {} : (res.schema.lists || {});
+        if (!tocado) S.schema = Array.isArray(res.schema.schema) ? {} : res.schema.schema;
+      }
+      if (res.content && !tocado) S.content = Array.isArray(res.content.content) ? {} : res.content.content;
+      if (tocado) {
+        /* se siguio editando mientras se guardaba: lo guardado queda como base y lo nuevo sigue pendiente */
+        S.savedSchema = sch; S.savedContent = res.content ? JSON.stringify(res.content.content) : S.savedContent;
+        toast('Guardado lo anterior · hay cambios nuevos sin publicar', true);
+      } else {
+        markSaved();
+        setDirty(false);
+        resetHistory();
+        done(msg, (res.content && res.content.others) || (res.schema && res.schema.others));
+        if (res.content) { if (S.mode !== 'super') S.sel = null; refresh(S.sel ? S.sel.k : null); }
+      }
       render();
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) { toast(e.message, true); }).then(function () { S.saving = false; topButtons(); });
   }
 
   /** Los colores que mas usa la pagina (texto y fondos), para elegir rapido. */
@@ -814,7 +852,7 @@
       if (S.dirty && !confirm('Hay cambios sin publicar que se van a perder. ¿Seguir?')) return;
       var after = donde.value === '' ? null : parseInt(donde.value, 10);
       toast('Agregando ' + nombre + '…');
-      api('insert_block', Object.assign({ after: after }, datos)).then(function (d) {
+      api('insert_block', Object.assign({ after: after, after_item: after != null && after >= 0 ? arr[after] : null }, datos)).then(function (d) {
         done(nombre + ' agregado ✔ — ya está publicado; ahora cambiá sus fotos y textos');
         /* ir hasta el bloque nuevo */
         var Lk = d.sections || S.sectionsKey;
@@ -1108,7 +1146,8 @@
   function siblingsOf(k) {
     var out = [];
     Object.keys(S.lists).forEach(function (L) {
-      if (k.indexOf(L + '.') !== 0) return;
+      /* las secciones de la pagina son todas distintas: lo de una no se copia a las otras */
+      if (L === S.sectionsKey || k.indexOf(L + '.') !== 0) return;
       var rest = k.slice(L.length + 1).split('.');
       var mine = rest.shift();
       var tail = rest.length ? '.' + rest.join('.') : '';
@@ -1218,16 +1257,7 @@
 
     if (S.sel) side.appendChild(backToParts()); else side.appendChild(partList('Partes editables en esta página (' + keys.length + ')', keys, 'Todavía ninguna.'));
     side.appendChild(saveBar('Guardar', function () {
-      var bad = Object.keys(S.schema).filter(function (k) { return !S.schema[k].props.length; });
-      if (bad.length) { toast('Hay partes habilitadas sin ninguna propiedad tildada', true); return; }
-      api('save_schema', { schema: S.schema }).then(function (d) {
-        S.schema = Array.isArray(d.schema) ? {} : d.schema;
-        S.lists = Array.isArray(d.lists) ? {} : (d.lists || {});
-        setDirty(false);
-        resetHistory();
-        done('Guardado ✔', d.others);
-        render();
-      }).catch(function (e) { toast(e.message, true); });
+      saveAll('Guardado ✔');
     }));
   }
 
@@ -1373,15 +1403,7 @@
     if (S.sel && (S.schema[base(S.sel.k)] || S.sel.item)) side.appendChild(backToParts()); else side.appendChild(partList('Lo que podés editar acá (' + keys.length + ')', keys, 'Nada habilitado todavía.'));
     side.appendChild(saveBar('Publicar', function () {
       tell({ cmd: 'select', k: null });
-      api('save_content', { content: S.content }).then(function (d) {
-        S.content = Array.isArray(d.content) ? {} : d.content;
-        setDirty(false);
-        resetHistory();
-        done('Publicado ✔', d.others);
-        S.sel = null;
-        refresh();
-        render();
-      }).catch(function (e) { toast(e.message, true); });
+      saveAll('Publicado ✔');
     }));
   }
 
@@ -1571,17 +1593,31 @@
 
   function newId() { return 'c' + Math.random().toString(36).replace(/[^a-z0-9]/g, '').slice(0, 6); }
 
-  /** Recorre las partes guardadas que pertenecen a un bloque de la lista. */
+  /**
+   * Recorre las partes guardadas que pertenecen a un bloque de la lista.
+   * El sufijo de la copia va al final ("4.3.1@c1"); lo de adentro puede tener
+   * antes los suyos (un logo copiado: "4.3.1.0.2@c9@c1"). fn recibe la clave
+   * sin el sufijo de este bloque.
+   */
   function eachKeyOf(L, it, fn) {
     var pre = L + '.' + it.src;
+    var ids = {};
+    items(L).forEach(function (x) { if (x.id) ids[x.id] = 1; });
     Object.keys(S.content).forEach(function (k) {
-      var m = k.match(/^((?:g-[a-z0-9]+\/)?[\d.]+)(?:@([a-z0-9]+))?$/);
-      if (!m || (m[2] || '') !== (it.id || '')) return;
-      if (m[1] === pre || m[1].indexOf(pre + '.') === 0) fn(k, m[1]);
+      var m = k.match(/^((?:g-[a-z0-9]+\/)?[\d.]+)((?:@[a-z0-9]+)*)$/);
+      if (!m || !(m[1] === pre || m[1].indexOf(pre + '.') === 0)) return;
+      var suf = m[2] ? m[2].slice(1).split('@') : [];
+      var ult = suf.length ? suf[suf.length - 1] : '';
+      if (it.id) { if (ult === it.id) fn(k, k.slice(0, k.length - it.id.length - 1)); }
+      else if (!ids[ult]) fn(k, k);
     });
   }
 
   function itemOp(L, pos, op, msg, to) {
+    if (String(L).indexOf('@') > 0) {
+      toast('Esta lista está dentro de una sección copiada: se ordena igual que en la original. Cambiala desde la sección original.', true);
+      return;
+    }
     var arr = items(L);
     var it = arr[pos];
     if (!it) return;
@@ -1609,8 +1645,11 @@
     setDirty(true);
     S.sel = null;
     render();
-    /* desde la vista de secciones no se cambia de vista: solo se recarga la pagina */
-    refresh(S.view === 'main' ? L : null);
+    /* se muestra el bloque que cambio de lugar o el nuevo (la lista entera no se elige:
+       en la de secciones seria toda la pagina) */
+    var donde = { up: pos - 1, down: pos + 1, move: to, dup: pos + 1, add: to == null ? arr.length - 1 : to + 1, del: Math.min(pos, arr.length - 1) }[op];
+    S.scrollItem = { list: L, pos: donde };
+    refresh(S.view === 'main' && L !== S.sectionsKey ? L : null);
   }
 
   function itemButtons(L, pos, total) {

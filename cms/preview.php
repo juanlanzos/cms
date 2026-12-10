@@ -20,8 +20,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!hash_equals(cms_csrf(), (string) ($_POST['csrf'] ?? ''))) { http_response_code(403); exit('La sesión venció, recargá la página'); }
     $raw = json_decode((string) ($_POST['content'] ?? ''), true);
     if (is_array($raw)) {
-        [$c, $err] = cms_clean_content($raw, cms_schema_all($page));
-        if ($err === '') $content = $c; /* si algo no es valido, se muestra lo guardado */
+        /* un valor que no es valido se saltea; el resto de los cambios se ve igual */
+        [$content] = cms_clean_content($raw, cms_schema_all($page), true);
     }
 }
 

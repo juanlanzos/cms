@@ -146,20 +146,37 @@ switch ($action) {
         pagina_ok($page);
         $GLOBALS['cms_what'] = 'contenido de ' . titulo($page);
         $ids = cms_page_globals($page);
-        [$limpio, $err] = cms_clean_content((array) ($in['content'] ?? []), cms_schema_all($page, $ids));
+        $schema = cms_schema_all($page, $ids);
+        [$limpio, $err] = cms_clean_content((array) ($in['content'] ?? []), $schema);
         if ($err !== '') out(false, $err, 422);
+        /* lo guardado de partes que hoy no se pueden editar se conserva (si se deshabilitan
+           partes, la pagina no pierde lo que ya se habia cambiado) */
+        $guardado = cms_content_all($page, $ids);
+        $conservar = function (array $c) use ($guardado, $schema): array {
+            foreach ($guardado as $k => $v) if (!isset($schema[cms_base_key((string) $k)]) && !isset($c[$k])) $c[$k] = $v;
+            return $c;
+        };
+        $limpio = $conservar($limpio);
+        /* lo que el panel tenia al abrir: un modulo (menu, pie) que este panel no toco no pisa
+           lo que otra persona guardo mientras tanto desde otra pagina */
+        $porGAntes = null;
+        if (isset($in['orig']) && is_array($in['orig'])) {
+            [$antes] = cms_clean_content($in['orig'], $schema, true);
+            [, $porGAntes] = cms_split($conservar($antes));
+        }
         [$propio, $porG] = cms_split($limpio);
         cms_write_json(cms_data('content') . '/' . cms_fname($page) . '.json', $propio);
         $gl = cms_globals();
         $cambiaron = [];
         foreach ($ids as $id) {
             $nuevo = $porG[$id] ?? [];
+            if ($porGAntes !== null && $nuevo == ($porGAntes[$id] ?? [])) continue;
             if (($gl[$id]['content'] ?? []) != $nuevo) { $gl[$id]['content'] = $nuevo; $cambiaron[] = $id; }
         }
         if ($cambiaron) cms_save_globals($gl);
         cms_publish($page, $who);
         $otras = $cambiaron ? cms_publish_with($cambiaron, $who, $page) : 0;
-        out(true, ['content' => $limpio, 'others' => $otras]);
+        out(true, ['content' => cms_content_all($page, $ids), 'others' => $otras]);
 
     /* partes comunes (menu, pie): solo el admin principal las define */
     case 'make_global':
@@ -245,30 +262,35 @@ switch ($action) {
         require_once __DIR__ . '/widgets.php';
         $w = [];
         foreach (cms_widgets() as $id => $x) $w[] = ['id' => $id, 'name' => $x['name'], 'icon' => $x['icon'], 'desc' => $x['desc']];
-        out(true, ['widgets' => $w, 'site' => cms_site_sections()]);
+        /* el admin de contenidos solo ve secciones de las paginas que tiene habilitadas */
+        $site = $isSuper ? cms_site_sections() : array_values(array_filter(cms_site_sections(), fn($x) => cms_page_open((string) ($x['page'] ?? ''))));
+        out(true, ['widgets' => $w, 'site' => $site]);
 
     case 'insert_block':
         pagina_ok($page);
         require_once __DIR__ . '/widgets.php';
         $after = isset($in['after']) && $in['after'] !== null ? (int) $in['after'] : null;
+        $afterItem = isset($in['after_item']) && is_array($in['after_item']) ? $in['after_item'] : null;
         try {
             if (!empty($in['widget'])) {
                 $w = cms_widgets()[(string) $in['widget']] ?? null;
                 if (!$w) out(false, 'No existe ese bloque', 404);
                 $GLOBALS['cms_what'] = 'agregar ' . $w['name'] . ' en ' . titulo($page);
-                $k = cms_insert_block($page, $w['html'], $after, null, $who);
+                $k = cms_insert_block($page, $w['html'], $after, null, $who, $afterItem);
             } else {
                 $sp = (string) ($in['src_page'] ?? '');
                 $sk = (string) ($in['src_k'] ?? '');
-                if (!cms_page_ok($sp) || !preg_match(CMS_SCHEMA_KEY_RE, $sk)) out(false, 'Elegí la sección a copiar', 422);
+                if (!cms_page_ok($sp) || (!$isSuper && !cms_page_open($sp)) || !preg_match(CMS_SCHEMA_KEY_RE, $sk)) out(false, 'Elegí la sección a copiar', 422);
                 $GLOBALS['cms_what'] = 'copiar sección de ' . titulo($sp) . ' a ' . titulo($page);
-                $k = cms_insert_block($page, cms_part_html($sp, $sk), $after, [$sp, $sk], $who);
+                $k = cms_insert_block($page, cms_part_html($sp, $sk), $after, [$sp, $sk], $who, $afterItem);
             }
         } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
         out(true, ['k' => $k] + datos_pagina($page));
 
     case 'delete_page':
         pagina_ok($page);
+        /* las paginas del sitio original solo las borra el admin principal */
+        if (!$isSuper && empty(cms_pages()[$page]['created'])) out(false, 'Solo el admin principal puede borrar páginas del sitio original', 403);
         $GLOBALS['cms_what'] = 'borrar página ' . titulo($page);
         try { cms_delete_page($page); }
         catch (Throwable $e) { out(false, $e->getMessage(), 422); }
@@ -359,6 +381,11 @@ switch ($action) {
         if (strlen($p) < 8) out(false, 'La contraseña tiene que tener 8 caracteres o más', 422);
         if (!isset(CMS_ROLES[$r])) out(false, 'Rol no válido', 422);
         $u = cms_users();
+        /* si ya existe se le cambia la contraseña; el rol solo si no deja al sitio sin admin principal */
+        if (isset($u[$n]) && $u[$n]['role'] === 'super' && $r !== 'super') {
+            $supers = count(array_filter($u, fn($x) => ($x['role'] ?? '') === 'super'));
+            if ($supers <= 1 || $n === $user['username']) $r = 'super';
+        }
         $u[$n] = ['hash' => password_hash($p, PASSWORD_DEFAULT), 'role' => $r];
         cms_save_users($u);
         out(true);

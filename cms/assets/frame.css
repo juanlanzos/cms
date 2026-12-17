@@ -40,3 +40,6 @@ html:not(.cms-ed) #cms-ui { display: none !important; }
 #cms-seltag button { all: unset; cursor: pointer; padding: 0 8px; display: flex; align-items: center;
   border-left: 1px solid rgba(255, 255, 255, .25); font: 700 13px/1 system-ui, sans-serif; color: #fff; }
 #cms-seltag button:hover { background: rgba(255, 255, 255, .18); }
+/* parte no habilitada (en Editar): recuadro punteado ambar */
+#cms-selbox.locked { border: 2px dashed #e0a100; box-shadow: 0 0 0 3px rgba(224, 161, 0, .18); }
+#cms-seltag.locked { background: #b37f00; }

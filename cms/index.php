@@ -54,7 +54,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="stylesheet" href="assets/admin.css?v=17">
+<link rel="stylesheet" href="assets/admin.css?v=19">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -69,22 +69,22 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
         <?php else: ?>
           <?php if ($error): ?><p class="error"><?= $e($error) ?></p><?php endif; ?>
           <input type="hidden" name="action" value="setup">
-          <label>Clave de instalación (la de config.php)</label>
-          <input type="password" name="code" required>
-          <label>Tu usuario</label>
-          <input type="text" name="username" required autocomplete="username">
-          <label>Tu contraseña (8 o más)</label>
-          <input type="password" name="password" required minlength="8" autocomplete="new-password">
+          <label for="fCode">Clave de instalación (la de config.php)</label>
+          <input type="password" id="fCode" name="code" required>
+          <label for="fUser1">Tu usuario</label>
+          <input type="text" id="fUser1" name="username" required autocomplete="username">
+          <label for="fPass1">Tu contraseña (8 o más)</label>
+          <input type="password" id="fPass1" name="password" required minlength="8" autocomplete="new-password">
           <button class="btn primary" type="submit">Crear y entrar</button>
         <?php endif; ?>
       <?php else: ?>
         <p class="sub">Panel de contenidos</p>
         <?php if ($error): ?><p class="error"><?= $e($error) ?></p><?php endif; ?>
         <input type="hidden" name="action" value="login">
-        <label>Usuario</label>
-        <input type="text" name="username" required autofocus autocomplete="username">
-        <label>Contraseña</label>
-        <input type="password" name="password" required autocomplete="current-password">
+        <label for="fUser">Usuario</label>
+        <input type="text" id="fUser" name="username" required autofocus autocomplete="username">
+        <label for="fPass">Contraseña</label>
+        <input type="password" id="fPass" name="password" required autocomplete="current-password">
         <button class="btn primary" type="submit">Entrar</button>
       <?php endif; ?>
     </form>
@@ -129,7 +129,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </main>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=24"></script>
+  <script src="assets/admin.js?v=25"></script>
 <?php endif; ?>
 </body>
 </html>

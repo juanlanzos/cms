@@ -119,8 +119,46 @@
       else if (attrs[a] !== false && attrs[a] !== null && attrs[a] !== undefined) el.setAttribute(a, attrs[a] === true ? '' : attrs[a]);
     });
     (kids || []).forEach(function (k) { if (k) el.appendChild(typeof k === 'string' ? document.createTextNode(k) : k); });
+    if (tag === 'button' || tag === 'a') nameIt(el);
     return el;
   }
+
+  /**
+   * Nombre para lectores de pantalla: el title no lo anuncian todos ni aparece con
+   * el teclado. Un boton de solo icono (↑, ⧉, 🗑) toma el title como nombre; uno con
+   * texto suma el title como descripcion.
+   */
+  function nameIt(el) {
+    var t = el.getAttribute('title');
+    if (!t || el.hasAttribute('aria-label')) return;
+    var txt = (el.textContent || '').trim();
+    if (!/[a-záéíóúñü0-9]/i.test(txt)) el.setAttribute('aria-label', t);
+    else if (txt.toLowerCase() !== t.toLowerCase()) el.setAttribute('aria-description', t);
+  }
+
+  /* barra de arriba y panel: roles, nombres y estado de los botones de modo */
+  (function () {
+    var top = document.querySelector('header.top');
+    if (top) {
+      top.setAttribute('role', 'toolbar');
+      top.setAttribute('aria-label', 'Barra del editor');
+      Array.prototype.forEach.call(top.querySelectorAll('button[title], a[title]'), nameIt);
+      Array.prototype.forEach.call(top.querySelectorAll('.seg'), function (g) {
+        g.setAttribute('role', 'group');
+        g.setAttribute('aria-label', g.getAttribute('title') || '');
+        Array.prototype.forEach.call(g.children, function (b) { b.setAttribute('aria-pressed', String(b.classList.contains('on'))); });
+        g.addEventListener('click', function () {
+          setTimeout(function () { Array.prototype.forEach.call(g.children, function (b) { b.setAttribute('aria-pressed', String(b.classList.contains('on'))); }); }, 0);
+        });
+      });
+    }
+    side.setAttribute('role', 'region');
+    side.setAttribute('aria-label', 'Panel de edición');
+    var st = document.querySelector('.stage');
+    if (st) { st.setAttribute('role', 'region'); st.setAttribute('aria-label', 'Vista previa de la página'); }
+    var tt = document.getElementById('toast');
+    if (tt) { tt.setAttribute('role', 'status'); tt.setAttribute('aria-live', 'polite'); }
+  })();
 
   /* estilos que pueden ser distintos en celular */
   var STYLE = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso', 'alineacion', 'ancho', 'alto',
@@ -163,7 +201,7 @@
 
   function setDirty(v) {
     S.dirty = v;
-    if (v) snapshot();
+    if (v) { snapshot(); writeDraft(); }
     topButtons();
   }
 
@@ -201,6 +239,7 @@
     S.schema = f.schema; S.content = f.content;
     S.dirty = i > 0;
     S.histAt = 0;
+    writeDraft();
     var k = S.sel ? S.sel.k : null;
     S.sel = null;
     refresh(k);
@@ -251,7 +290,7 @@
       try { guardado = localStorage.getItem('cmsMode') || ''; } catch (e) { /* sin almacenamiento */ }
       S.mode = d.user.role === 'super' ? (guardado === 'editor' ? 'editor' : 'super') : 'editor';
       var sg = document.getElementById('modeSeg');
-      if (sg) Array.prototype.forEach.call(sg.children, function (x) { x.classList.toggle('on', x.getAttribute('data-mode') === S.mode); });
+      if (sg) Array.prototype.forEach.call(sg.children, function (x) { x.classList.toggle('on', x.getAttribute('data-mode') === S.mode); x.setAttribute('aria-pressed', String(x.getAttribute('data-mode') === S.mode)); });
       fillPages(d.pages);
     }).catch(function (e) { toast(e.message, true); });
   }
@@ -294,10 +333,11 @@
     loadPage();
   });
 
-  function loadPage() {
+  function loadPage(reselect) {
     setDirty(false);
     S.sel = null;
     S.view = 'main';
+    S.draft = null;
     document.getElementById('btnView').href = (S.pages[S.page] && S.pages[S.page].url) || (S.site + S.page);
     api('page').then(function (d) {
       S.schema = d.schema || {};
@@ -311,9 +351,93 @@
       if (Array.isArray(S.lists)) S.lists = {};
       markSaved();
       resetHistory();
-      refresh();
+      S.draft = readDraft();
+      refresh(typeof reselect === 'string' ? reselect : null);
       render();
     }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /** Pasa de "Qué se edita" a "Editar" (o al reves) con la misma parte elegida. */
+  function switchMode(m, k) {
+    if (m === S.mode) return;
+    if (S.dirty && !confirm('Hay cambios sin guardar. ¿Cambiar de modo igual?')) return;
+    S.mode = m;
+    try { localStorage.setItem('cmsMode', S.mode); } catch (er) { /* sin almacenamiento */ }
+    var sg = document.getElementById('modeSeg');
+    if (sg) Array.prototype.forEach.call(sg.children, function (x) {
+      x.classList.toggle('on', x.getAttribute('data-mode') === S.mode);
+      x.setAttribute('aria-pressed', String(x.getAttribute('data-mode') === S.mode));
+    });
+    loadPage(k || null);
+  }
+
+  /** Aviso arriba del panel: en que modo se esta y un boton para pasar al otro. */
+  function modeNote(sel) {
+    if (!S.user || S.user.role !== 'super') return null;
+    var k = sel ? sel.k : null;
+    if (S.mode === 'super') {
+      return h('div', { class: 'modenote super', role: 'note' }, [
+        h('span', { html: 'Estás definiendo <b>permisos</b>: qué partes puede cambiar el cliente. Los textos, fotos y estilos se cambian en <b>✏️ Editar</b>.' }),
+        h('div', { class: 'row2' }, [h('button', { class: 'btn small', on: { click: function () { switchMode('editor', k); } } },
+          [k ? '✏️ Editar esta parte' : '✏️ Pasar a Editar'])])
+      ]);
+    }
+    return h('div', { class: 'modenote', role: 'note' }, [
+      h('span', { html: 'Estás <b>editando el contenido</b>. Para elegir qué partes se pueden cambiar, pasá a <b>🛠 Qué se edita</b>.' }),
+      h('div', { class: 'row2' }, [h('button', { class: 'btn small', on: { click: function () { switchMode('super', k); } } },
+        [k ? '🛠 Ver los permisos de esta parte' : '🛠 Pasar a Qué se edita'])])
+    ]);
+  }
+
+  /* ---------- borrador local ----------
+     Cada cambio se guarda tambien en este navegador. Si se cierra la pestaña o se
+     corta la luz sin publicar, al volver a abrir la pagina se ofrece recuperarlo. */
+
+  function draftKey() { return 'cmsDraft:' + S.mode + ':' + S.page; }
+  function hash(s) { var x = 5381; for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return String(x); }
+  function writeDraft() {
+    if (!S.page) return;
+    try {
+      if (!S.dirty) { localStorage.removeItem(draftKey()); return; }
+      localStorage.setItem(draftKey(), JSON.stringify({ t: Date.now(), base: hash(S.savedSchema + S.savedContent), schema: S.schema, content: S.content }));
+    } catch (e) { /* sin almacenamiento o lleno: no se guarda */ }
+  }
+  function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (e) { /* sin almacenamiento */ } }
+  function readDraft() {
+    try {
+      var d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
+      if (!d || !d.content) return null;
+      if (JSON.stringify(d.schema) === S.savedSchema && JSON.stringify(d.content) === S.savedContent) { clearDraft(); return null; }
+      d.otro = d.base !== hash(S.savedSchema + S.savedContent); /* alguien publico despues */
+      return d;
+    } catch (e) { return null; }
+  }
+  function hace(t) {
+    var m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'hace un momento';
+    if (m < 60) return 'hace ' + m + ' min';
+    var hs = Math.round(m / 60);
+    if (hs < 48) return 'hace ' + hs + ' h';
+    return 'hace ' + Math.round(hs / 24) + ' días';
+  }
+  function draftCard() {
+    var d = S.draft;
+    if (!d) return null;
+    return h('div', { class: 'card draft', role: 'alert' }, [
+      h('p', { html: '💾 Hay cambios <b>sin publicar</b> de esta página guardados en este navegador (' + hace(d.t) + ').' }),
+      d.otro ? h('p', { class: 'muted small', text: '⚠ La página se publicó de nuevo después de eso: si lo recuperás, reemplaza lo publicado al volver a publicar.' }) : null,
+      h('div', { class: 'row2' }, [
+        h('button', { class: 'btn primary small', on: { click: function () {
+          S.schema = d.schema; S.content = d.content; S.draft = null;
+          S.sel = null;
+          setDirty(true);
+          refresh();
+          render();
+          toast('Recuperado ✔ Revisalo y tocá Publicar');
+        } } }, ['Recuperar lo último']),
+        h('button', { class: 'btn small', on: { click: function () { S.draft = null; clearDraft(); render(); } } }, ['Descartar'])
+      ])
+    ]);
   }
 
   /* ---------- botones de arriba (solo admin principal) ---------- */
@@ -333,12 +457,9 @@
   var seg = document.getElementById('modeSeg');
   if (seg) seg.addEventListener('click', function (e) {
     var b = e.target.closest('button');
-    if (!b || b.getAttribute('data-mode') === S.mode) return;
-    if (S.dirty && !confirm('Hay cambios sin guardar. ¿Cambiar de modo igual?')) return;
-    S.mode = b.getAttribute('data-mode');
-    try { localStorage.setItem('cmsMode', S.mode); } catch (er) { /* sin almacenamiento */ }
-    Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); });
-    loadPage();
+    if (!b) return;
+    /* la parte elegida sigue elegida en el otro modo */
+    switchMode(b.getAttribute('data-mode'), S.sel ? S.sel.k : null);
   });
 
   var devSeg = document.getElementById('devSeg');
@@ -415,6 +536,8 @@
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     if (e.data.type === 'ready' && S.clean) tell({ cmd: 'clean', on: true });
     if (e.data.type === 'ready') readPalette();
+    /* las marcas de "habilitado" siguen lo que tiene el panel, aunque no este guardado */
+    if (e.data.type === 'ready') tell({ cmd: 'markall', keys: Object.keys(S.schema) });
     if (e.data.type === 'ready' && S.scrollItem) { tell(Object.assign({ cmd: 'reveal' }, S.scrollItem)); S.scrollItem = null; }
     /* estas vistas leen la pagina: se redibujan cuando termina de cargar */
     if (e.data.type === 'ready' && (S.view === 'sections' || S.view === 'nav')) render();
@@ -426,7 +549,8 @@
     if (e.data.type === 'key') {
       /* atajos apretados con el foco dentro de la pagina */
       var kk = e.data.key;
-      if (kk === 'escape') closeCtx();
+      if (kk === 'escape') escape();
+      else if (kk === 'delete') borrarElegida();
       else if (kk === 's') { if (S.saveFn && S.dirty) S.saveFn(); }
       else if (kk === 'z') goHistory(e.data.shift ? 1 : -1);
       else if (kk === 'y') goHistory(1);
@@ -450,7 +574,50 @@
   var ctxEl = null;
   function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
   document.addEventListener('mousedown', function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeCtx(); });
+  /* Esc: cierra el menu; si no hay menu, deja de elegir la parte */
+  function escape() {
+    if (ctxEl) { closeCtx(); return; }
+    if (S.sel) { tell({ cmd: 'select', k: null }); S.sel = null; render(); }
+  }
+  /* Supr: un bloque de una lista se borra (con Ctrl+Z vuelve); otra parte se esconde */
+  function borrarElegida() {
+    var sel = S.sel;
+    if (!sel || sel.locked || S.mode === 'super' || S.view !== 'main') return;
+    if (sel.item && sel.item.k === sel.k) {
+      var L = sel.item.list;
+      if (items(L).length < 2) { toast('Es el único bloque de la lista: no se puede borrar', true); return; }
+      var esSec = L === S.sectionsKey;
+      itemOp(L, sel.item.pos, 'del', esSec ? '¿Borrar esta sección?\n\nSe saca del sitio al publicar. Si fue un error: Ctrl+Z.' : '¿Borrar este bloque?\n\nSi fue un error: Ctrl+Z.');
+      return;
+    }
+    var s = S.schema[base(sel.k)];
+    if (!s) return;
+    var k = sel.k;
+    if (!S.content[k]) S.content[k] = {};
+    var bolsa = S.device === 'm' ? (S.content[k]['@m'] = S.content[k]['@m'] || {}) : S.content[k];
+    bolsa.visible = false;
+    tell({ cmd: 'apply', k: k, vals: S.content[k], content: S.content, schema: S.schema });
+    setDirty(true);
+    render();
+    toast('Escondido' + (S.device === 'm' ? ' en celular' : '') + ' · Ctrl+Z para deshacer (se vuelve a mostrar en Avanzado → Visibilidad)');
+  }
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    var escribiendo = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+    if (e.key === 'Escape') {
+      if (escribiendo && t.blur) { t.blur(); return; }
+      escape();
+      return;
+    }
+    if (escribiendo || e.ctrlKey || e.metaKey || e.altKey || !S.sel) return;
+    /* con el foco en un boton del panel, las flechas no le roban el lugar */
+    if (t && t.closest && t.closest('.ctxmenu')) return;
+    if (e.key === 'Delete') { e.preventDefault(); borrarElegida(); }
+    else if (S.view === 'main' && !(t && t.closest && t.closest('#side button, .top'))) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); tell({ cmd: 'step', dir: 1 }); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); tell({ cmd: 'step', dir: -1 }); }
+    }
+  });
   window.addEventListener('blur', closeCtx);
   window.addEventListener('resize', closeCtx);
 
@@ -565,6 +732,10 @@
     var mods = pageModules();
     var intro = side.querySelector('.intro');
     if (mods && intro) intro.parentNode.insertBefore(mods, intro.nextSibling);
+    var mn = modeNote(S.sel);
+    if (mn && intro) intro.parentNode.insertBefore(mn, intro.nextSibling);
+    var dc = draftCard();
+    if (dc) side.insertBefore(dc, side.firstChild);
     var st = pageStatus();
     if (st) side.insertBefore(st, bar);
   }
@@ -793,7 +964,8 @@
   function saveAll(msg) {
     if (S.saving) return;
     var sch = JSON.stringify(S.schema), con = JSON.stringify(S.content);
-    var conSchema = S.mode === 'super' && sch !== S.savedSchema;
+    /* el admin principal tambien puede habilitar una parte desde Editar */
+    var conSchema = (S.mode === 'super' || (S.user && S.user.role === 'super')) && sch !== S.savedSchema;
     var conContenido = con !== S.savedContent || !conSchema;
     if (conSchema) {
       var bad = Object.keys(S.schema).filter(function (k) { return !S.schema[k].props.length; });
@@ -820,6 +992,7 @@
       } else {
         markSaved();
         setDirty(false);
+        clearDraft();
         resetHistory();
         done(msg, (res.content && res.content.others) || (res.schema && res.schema.others));
         if (res.content) { if (S.mode !== 'super') S.sel = null; refresh(S.sel ? S.sel.k : null); }
@@ -1131,7 +1304,7 @@
           h('span', { text: '🧩 Editando el módulo «' + S.globals[fid].label + '»' }),
           h('button', { class: 'btn small', on: { click: function () { S.focus = null; S.sel = null; render(); } } }, ['✓ Listo'])
         ]),
-        h('p', { class: 'muted small', text: (oculto ? '⚠ Está oculto en esta página, pero lo podés editar igual. ' : '') + 'Lo que cambies se publica en todas las páginas que lo usan.' + (/men[uú]/i.test(S.globals[fid].label) ? ' Si está cerrado, abrilo con Alt + clic.' : '') })
+        h('p', { class: 'muted small', text: (oculto ? '⚠ Está oculto en esta página, pero lo podés editar igual. ' : '') + 'Lo que cambies se publica en todas las páginas que lo usan.' + (/men[uú]/i.test(S.globals[fid].label) ? ' Si está cerrado, abrilo con un clic en su botón (☰), o elegí una parte desde ☰ Estructura y se abre solo.' : '') })
       ]);
       if (!keys.length) {
         box.appendChild(h('p', { class: 'muted', text: S.user.role === 'super' ? 'Todavía no tiene partes habilitadas: en 🛠 Qué se puede editar, hacé clic adentro del módulo, o usá ⚙ Configuración → Habilitar todo (módulos).' : 'Todavía no tiene partes habilitadas.' }));
@@ -1189,7 +1362,7 @@
     var keys = Object.keys(S.schema);
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: '🛠 Qué se puede editar' }),
-      h('p', { class: 'muted', html: 'Hacé clic en cualquier parte de la página y decidí si el cliente la puede cambiar. Con <b>Alt + clic</b> la página funciona normal (abrir el menú, pestañas).' })
+      h('p', { class: 'muted', html: 'Hacé clic en cualquier parte de la página y decidí si el cliente la puede cambiar. El botón del menú y las flechas de los sliders funcionan con un clic; para todo lo demás (pestañas, desplegables), <b>Alt + clic</b>.' })
     ]));
     quickStart(keys);
 
@@ -1363,15 +1536,52 @@
 
   /* ===== Admin de contenidos: editar ===== */
 
+  /**
+   * En Editar se hizo clic en algo que no esta habilitado: se dice que es y,
+   * al admin principal, se le ofrece habilitarlo ahi mismo.
+   */
+  function lockedCard(sel) {
+    var k = base(sel.k);
+    var type = sel.type || 'bloque';
+    var nombre = sel.name || ((TYPE_NAMES[type] || type) + (sel.text ? ' · ' + sel.text : ''));
+    var arriba = (sel.chain || []).filter(function (c) { return S.schema[base(c.k)]; })[0];
+    var botones = [];
+    if (S.user && S.user.role === 'super') {
+      botones.push(h('button', { class: 'btn primary small', on: { click: function () {
+        S.schema[k] = { label: (sel.text || '').slice(0, 40), type: type, tag: sel.tag, props: (S.types[type] || S.types.bloque).defaults.slice() };
+        tell({ cmd: 'mark', k: k, on: true });
+        changed(k);
+        tell({ cmd: 'select', k: sel.k, tell: true });
+        toast('Habilitada ✔ Ya la podés editar (se guarda al Publicar)');
+      } } }, ['🔓 Habilitarla y editar']));
+    }
+    if (arriba) {
+      var sc = S.schema[base(arriba.k)];
+      botones.push(h('button', { class: 'btn small', on: { click: function () { tell({ cmd: 'select', k: arriba.k, tell: true }); } } },
+        ['↑ Editar lo que la contiene' + (sc && sc.label ? ' (' + sc.label + ')' : '')]));
+    }
+    return h('div', { class: 'card locked', role: 'status' }, [
+      h('p', { html: '🔒 <b></b> no está habilitada para editar.' }),
+      h('p', { class: 'muted small', text: S.user && S.user.role === 'super'
+        ? 'Podés habilitarla acá mismo, o definir los permisos en 🛠 Qué se edita.'
+        : 'Pedile al admin principal que la habilite.' }),
+      h('div', { class: 'row2' }, botones)
+    ].map(function (x, i) { if (i === 0) x.querySelector('b').textContent = nombre; return x; }));
+  }
+
   function renderEditor() {
     var keys = Object.keys(S.schema);
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: 'Editar contenido' }),
       h('p', { class: 'muted', html: 'Pasá el mouse por la página: lo que se puede editar se recuadra. Hacé clic para elegirlo (doble clic o <b>↑</b> elige lo que lo contiene; clic derecho, más opciones). Los cambios se ven al instante y salen al sitio con el botón verde <b>Publicar</b> (arriba a la derecha).' }),
-      h('p', { class: 'muted small', html: '💡 Si algo está escondido (por ejemplo, el menú cerrado), abrilo con <b>Alt + clic</b>.' })
+      h('p', { class: 'muted small', html: '💡 Si algo está escondido (por ejemplo, el menú cerrado), abrilo con un clic en su botón, o elegilo desde <b>☰ Estructura</b> y se abre solo. Atajos: <span class=kbd>Esc</span> suelta la parte, <span class=kbd>←</span> <span class=kbd>→</span> pasan a la parte vecina, <span class=kbd>Supr</span> borra un bloque o esconde la parte, <span class=kbd>Ctrl+Z</span> deshace.' })
     ]));
 
     var sel = S.sel;
+    if (sel && sel.locked && !S.schema[base(sel.k)]) {
+      side.appendChild(lockedCard(sel));
+      sel = null;
+    }
     if (sel && S.schema[base(sel.k)]) {
       var k = sel.k;
       var s = S.schema[base(k)];
@@ -1409,7 +1619,7 @@
     if (sel && sel.item && !esSeccion && S.schema[sel.item.list] && S.schema[sel.item.list].props.indexOf('lista') >= 0) {
       side.appendChild(itemCard(sel.item));
     }
-    if (!(sel && (S.schema[base(sel.k)] || sel.item))) {
+    if (!(sel && (S.schema[base(sel.k)] || sel.item)) && !(S.sel && S.sel.locked)) {
       side.appendChild(h('div', { class: 'card hint' }, [h('p', { text: keys.length ? '👆 Hacé clic en la página sobre lo que quieras cambiar.' : 'El admin principal todavía no habilitó partes en esta página.' })]));
     }
 
@@ -1592,15 +1802,23 @@
       case 'box':
         var b = Object.assign({ t: '', r: '', b: '', l: '' }, cur || {});
         var boxv = has ? Object.assign({}, b) : { t: '', r: '', b: '', l: '' };
-        var g = h('div', { class: 'box4' });
+        /* margen y relleno: px, %, vw, vh, rem o em (el grosor del borde, solo px) */
+        var conUnidad = p === 'margen' || p === 'relleno';
+        var bu = conUnidad && has && b.u ? b.u : 'px';
+        function guardarBox() {
+          var o = { t: boxv.t, r: boxv.r, b: boxv.b, l: boxv.l };
+          if (bu !== 'px') o.u = bu;
+          set(o);
+        }
+        var g = h('div', { class: 'box4' + (conUnidad ? ' withunit' : '') });
         var iguales = has && b.t !== '' && b.t === b.r && b.t === b.b && b.t === b.l;
         var ins = [];
         [['t', 'Arriba'], ['r', 'Derecha'], ['b', 'Abajo'], ['l', 'Izquierda']].forEach(function (sd) {
-          var inp = h('input', { type: 'number', 'aria-label': cat.label + ' ' + sd[1].toLowerCase(), value: has ? b[sd[0]] : '', placeholder: String(b[sd[0]]), on: { input: function (e) {
+          var inp = h('input', { type: 'number', step: 'any', 'aria-label': cat.label + ' ' + sd[1].toLowerCase(), value: has ? b[sd[0]] : '', placeholder: has ? '' : String(b[sd[0]]), on: { input: function (e) {
             var x = e.target.value === '' ? '' : Number(e.target.value);
             if (iguales) { ['t', 'r', 'b', 'l'].forEach(function (z, i) { boxv[z] = x; ins[i].value = e.target.value; }); }
             else boxv[sd[0]] = x;
-            set(Object.assign({}, boxv));
+            guardarBox();
           } } });
           ins.push(inp);
           g.appendChild(h('label', {}, [h('small', { text: sd[1] }), inp]));
@@ -1612,8 +1830,21 @@
           if (iguales && ins[0].value !== '') { ins[0].dispatchEvent(new Event('input')); }
         } } }, ['🔗']);
         g.appendChild(lnk);
+        if (conUnidad) {
+          var bsel = h('select', { class: 'unit', 'aria-label': 'Unidad de ' + cat.label.toLowerCase(), on: { change: function (e) {
+            bu = e.target.value;
+            try { localStorage.setItem('cmsBoxUnit', bu); } catch (er) { /* sin almacenamiento */ }
+            if (['t', 'r', 'b', 'l'].some(function (z) { return boxv[z] !== ''; })) guardarBox();
+          } } });
+          /* si todavia no tiene valor, arranca con la ultima unidad que se uso */
+          if (!has) { try { bu = localStorage.getItem('cmsBoxUnit') || 'px'; } catch (er) { /* sin almacenamiento */ } }
+          ['px', '%', 'vw', 'vh', 'rem', 'em'].forEach(function (u) { bsel.appendChild(h('option', { value: u, text: u, selected: u === bu })); });
+          g.appendChild(bsel);
+        }
         wrap.appendChild(g);
-        wrap.appendChild(h('small', { class: 'muted', text: 'En píxeles. Vacío = como está.' }));
+        wrap.appendChild(h('small', { class: 'muted', text: conUnidad
+          ? (has ? 'Vacío = como está.' : 'Ahora (en px): ' + [b.t, b.r, b.b, b.l].join(' · ') + '. Vacío = como está.')
+          : 'En píxeles. Vacío = como está.' }));
         break;
       case 'image':
         var thumb = h('img', { class: 'thumb', src: cur || '', alt: '' });

@@ -64,7 +64,7 @@ h2,h3,h4{font-weight:600}
 .side h2{margin:0;font-size:14px}.side h3{margin:0 0 8px;font-size:12px}.side h4{margin:2px 0 8px;font-size:12px}
 
 /* encabezado del panel */
-.intro{position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--line);padding:14px 16px 12px;display:flex;flex-direction:column;gap:6px}
+.intro{position:relative;background:var(--panel);border-bottom:1px solid var(--line);padding:14px 16px 12px;display:flex;flex-direction:column;gap:6px}
 .intro h2{text-align:center;font-size:13px;letter-spacing:.02em}
 .intro p{font-size:12px;color:var(--muted)}
 
@@ -319,3 +319,16 @@ details.mods>.in{padding:0 16px 12px;display:flex;flex-direction:column;gap:8px}
 .boxlink:focus-visible,.rbox input:focus-visible,.rbox select:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* cantidad de cambios en cada grupo, como en Elementor */
 .sect summary .sdot{display:inline-block;min-width:16px;height:16px;line-height:16px;margin-left:6px;padding:0 4px;border-radius:99px;background:var(--accent);color:#fff;font-size:10px;text-align:center;vertical-align:1px}
+/* espaciado con unidad (px, %, vw, vh, rem, em) */
+.box4.withunit{grid-template-columns:repeat(4,1fr) 30px 46px}
+.box4 select.unit,.field .box4 select.unit{width:100%;border:0;border-left:1px solid #d5dadf;border-radius:0;padding:4px 2px;font-size:11px;background:#f6f7f8}
+.box4 select.unit:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* aviso: parte no habilitada / modo / borrador recuperable */
+.card.locked{border-left:3px solid #e0a100;background:#fffbeb}
+.card.locked .row2,.card.draft .row2,.modenote .row2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.card.draft{border-left:3px solid var(--accent);background:#fdf2f8}
+.modenote{margin:0;border-bottom:1px solid var(--line);padding:10px 16px;background:#eef4fb;font-size:12px;line-height:1.4}
+.modenote.super{background:#f3e8ff}
+.kbd{font:11px/1 ui-monospace,monospace;background:#eef0f2;border:1px solid #d5dadf;border-bottom-width:2px;border-radius:3px;padding:1px 4px}
+.box4 input{-moz-appearance:textfield;padding:6px 2px}
+.box4 input::-webkit-inner-spin-button,.box4 input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}

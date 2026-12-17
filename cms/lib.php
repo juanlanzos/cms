@@ -304,6 +304,9 @@ const CMS_STYLE_PROPS = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso
 const CMS_FX_PROPS = ['hover_efecto', 'hover_opacidad', 'hover_filtro', 'hover_sombra', 'transicion',
                       'animacion', 'animacion_duracion', 'animacion_retraso'];
 
+/** Unidades del espaciado (margen y relleno). */
+const CMS_BOX_UNITS = ['px', '%', 'vw', 'vh', 'rem', 'em'];
+
 /** Ancho a partir del cual se considera "celular". */
 const CMS_MOBILE_MAX = 767;
 
@@ -379,8 +382,11 @@ function cms_clean_value(string $prop, $v)
             $o = [];
             foreach (['t', 'r', 'b', 'l'] as $s) {
                 $x = $v[$s] ?? '';
-                $o[$s] = ($x === '' || $x === null) ? '' : max(-500, min(500, (int) $x));
+                $o[$s] = ($x === '' || $x === null || !is_numeric($x)) ? '' : round(max(-2000, min(2000, (float) $x)), 2);
             }
+            /* unidad (px si no viene): el espaciado acepta %, vw, vh, rem y em */
+            $u = (string) ($v['u'] ?? 'px');
+            if ($u !== 'px' && in_array($u, CMS_BOX_UNITS, true)) $o['u'] = $u;
             return $o;
         case 'toggle':
             return (bool) $v;
@@ -1062,14 +1068,16 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
         if ($fx) $css['d'] = array_merge($css['d'], $fx);
         if (($dv['animacion'] ?? '') !== '') { $el->setAttribute('data-cms-a', '1'); $hayAnim = true; }
 
-        $marcar = $mode === 'super' || ($mode === 'editor' && $s) || $dcss !== '' || $mcss !== '' || $fx;
+        /* en el editor se marcan todas las partes (habilitadas o no): asi, si se hace clic
+           en una que no esta habilitada, el panel dice cual es en vez de elegir lo de atras */
+        $marcar = $mode === 'super' || $mode === 'editor' || $dcss !== '' || $mcss !== '' || $fx;
         if ($marcar) $el->setAttribute('data-cms-k', $k);
         if ($mode === 'super') {
             $el->setAttribute('data-cms-t', cms_type($el));
             if ($s) $el->setAttribute('data-cms-on', '1');
-        } elseif ($mode === 'editor' && $s) {
+        } elseif ($mode === 'editor') {
             $el->setAttribute('data-cms-t', (string) ($s['type'] ?? cms_type($el)));
-            $el->setAttribute('data-cms-on', '1');
+            if ($s) $el->setAttribute('data-cms-on', '1');
         }
     }
 
@@ -1112,11 +1120,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=14');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=15');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=18');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=20');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }
@@ -1247,8 +1255,10 @@ function cms_css(array $v, bool $ocultoEnCompu = false, string $tipo = ''): stri
     if ($t !== '') $c[] = 'transform:' . $t;
     foreach (['margen' => 'margin', 'relleno' => 'padding'] as $p => $css) {
         if (!is_array($v[$p] ?? null)) continue;
+        $u = in_array($v[$p]['u'] ?? 'px', CMS_BOX_UNITS, true) ? ($v[$p]['u'] ?? 'px') : 'px';
         foreach (['t' => 'top', 'r' => 'right', 'b' => 'bottom', 'l' => 'left'] as $s => $side) {
-            if (($v[$p][$s] ?? '') !== '') $c[] = $css . '-' . $side . ':' . (int) $v[$p][$s] . 'px';
+            $x = $v[$p][$s] ?? '';
+            if ($x !== '' && is_numeric($x)) $c[] = $css . '-' . $side . ':' . (0 + round((float) $x, 2)) . $u;
         }
     }
     if (array_key_exists('visible', $v)) {

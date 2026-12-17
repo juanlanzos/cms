@@ -113,6 +113,54 @@
     return el;
   }
 
+  /* La parte marcada mas de adentro en ese punto, este habilitada o no. */
+  function rawAt(e) {
+    var pila = document.elementsFromPoint(e.clientX, e.clientY);
+    for (var i = 0; i < pila.length; i++) {
+      if (isUi(pila[i])) continue;
+      if (pila[i].hasAttribute && pila[i].hasAttribute('data-cms-k')) return pila[i];
+    }
+    return e.target && e.target.closest ? e.target.closest('[data-cms-k]') : null;
+  }
+
+  /* Un boton de la pagina que abre o cierra algo: tiene aria-controls / aria-expanded,
+     o es un boton de solo icono (sin texto). */
+  function toggleOf(n) {
+    var b = n && n.closest ? n.closest('button,[role="button"],summary,[aria-controls],[aria-expanded]') : null;
+    if (!b || b.closest('form')) return null;
+    if (b.hasAttribute('aria-controls') || b.hasAttribute('aria-expanded') || b.tagName === 'SUMMARY') return b;
+    return (b.textContent || '').replace(/\s+/g, '') === '' ? b : null;
+  }
+
+  /* Si una parte esta adentro de algo cerrado (el menu, un desplegable), lo abre con
+     su propio boton, como lo haria un visitante. */
+  var pasar = false;
+  function oculto(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return true;
+    if (r.right <= 0 || r.left >= window.innerWidth) return true;
+    for (var p = el; p && p !== document.body; p = p.parentElement) {
+      if (p.getAttribute('aria-hidden') === 'true' || p.hasAttribute('hidden')) return true;
+      var cs = getComputedStyle(p);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) return true;
+    }
+    return false;
+  }
+  function openFor(el) {
+    if (!el || !oculto(el)) return false;
+    for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (p.tagName === 'DETAILS' && !p.open) { p.open = true; return true; }
+      if (!p.id) continue;
+      var tog = document.querySelector('[aria-controls="' + p.id.replace(/"/g, '') + '"]');
+      if (tog && tog.getAttribute('aria-expanded') !== 'true') {
+        pasar = true;
+        try { tog.click(); } finally { pasar = false; }
+        return true;
+      }
+    }
+    return false;
+  }
+
   function nameOf(el) {
     var mod = el.getAttribute('data-cms-gl');
     if (mod) return '🧩 ' + mod;
@@ -147,9 +195,12 @@
   function placeAll() {
     /* parte elegida */
     var rs = box(selBox, selected, 1);
+    selBox.classList.toggle('locked', locked);
+    selTag.classList.toggle('locked', locked);
     if (rs) {
-      selTag.querySelector('.nm').textContent = '✎ ' + nameOf(selected);
-      selTag.querySelector('[data-a="up"]').style.display = editableUp(selected.parentElement && selected.parentElement.closest('[data-cms-k]')) ? '' : 'none';
+      selTag.querySelector('.nm').textContent = locked ? '🔒 ' + nameOf(selected) + ' · no habilitada' : '✎ ' + nameOf(selected);
+      selTag.querySelector('[data-a="up"]').style.display = !locked && editableUp(selected.parentElement && selected.parentElement.closest('[data-cms-k]')) ? '' : 'none';
+      selTag.querySelector('[data-a="menu"]').style.display = locked ? 'none' : '';
       selTag.style.display = 'flex';
       tagAt(selTag, rs, false);
     } else selTag.style.display = 'none';
@@ -182,13 +233,47 @@
 
   /* ---------- seleccionar ---------- */
 
+  var locked = false; /* lo elegido es una parte no habilitada (solo se muestra el aviso) */
   function select(el, tell) {
     if (selected) selected.removeAttribute('data-cms-sel');
     selected = el;
+    locked = false;
     if (el) el.setAttribute('data-cms-sel', '1');
+    /* si vive adentro de algo cerrado, se abre y se vuelve a ubicar el recuadro */
+    if (el && openFor(el)) setTimeout(placeAll, 450);
     placeAll();
     if (!tell) return;
     send({ type: 'pick', info: el ? info(el) : null });
+  }
+  function selectLocked(el) {
+    if (selected) selected.removeAttribute('data-cms-sel');
+    selected = el;
+    locked = true;
+    placeAll();
+    var i = info(el);
+    i.locked = true;
+    i.name = nameOf(el);
+    send({ type: 'pick', info: i });
+  }
+
+  /* Las partes hermanas de la elegida (mismo contenedor), en orden: para las flechas. */
+  function siblings(el) {
+    var padre = editableUp(el.parentElement && el.parentElement.closest('[data-cms-k]'));
+    var raiz = padre || document.body;
+    return Array.prototype.filter.call(raiz.querySelectorAll('[data-cms-k]'), function (x) {
+      if (!editable(x) || isUi(x)) return false;
+      return editableUp(x.parentElement && x.parentElement.closest('[data-cms-k]')) === padre;
+    });
+  }
+  function step(dir) {
+    if (!selected || locked) return;
+    var sib = siblings(selected);
+    var i = sib.indexOf(selected);
+    var nx = sib[i + dir];
+    if (!nx) return;
+    select(nx, true);
+    var r = nx.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) nx.scrollIntoView({ block: 'center' });
   }
 
   /* la seccion = el bloque de lista mas de afuera (fuera del menu y el pie) */
@@ -247,10 +332,25 @@
       if (a && !/^#/.test(a.getAttribute('href'))) e.preventDefault();
       return;
     }
-    if (e.altKey) return; /* con Alt la pagina funciona normal (pestañas, menus) */
+    if (e.altKey || pasar) return; /* con Alt la pagina funciona normal (pestañas, menus) */
+    var el = targetAt(e);
+    var raw = rawAt(e);
+    /* botones de la pagina que abren o cierran algo (el icono del menu, la X, las flechas
+       de un slider): si no son una parte para editar, funcionan con un clic normal */
+    var tog = toggleOf(e.target);
+    if (tog && !editable(tog) && !(el && tog.contains(el))) return;
+    /* si ese boton es una parte habilitada: se elige y ademas hace lo suyo (abrir/cerrar el menu, pasar el slider) */
+    if (tog && el === tog && e.detail < 2) {
+      setTimeout(function () { pasar = true; try { tog.click(); } finally { pasar = false; } setTimeout(placeAll, 450); }, 0);
+    }
     e.preventDefault();
     e.stopPropagation();
-    var el = targetAt(e);
+    /* en Editar: si el clic cae sobre algo que no esta habilitado, se dice cual es
+       (en vez de elegir lo que esta detras, que parece una falla) */
+    if (mode !== 'super' && raw && !editable(raw) && (!el || (el !== raw && el.contains(raw)))) {
+      selectLocked(raw);
+      return;
+    }
     /* doble clic sobre lo ya elegido: elige lo que lo contiene (para llegar a bloques grandes) */
     if (el && el === selected && e.detail === 2) {
       var up = editableUp(el.parentElement && el.parentElement.closest('[data-cms-k]'));
@@ -296,6 +396,11 @@
       send({ type: 'key', key: k, shift: e.shiftKey });
     } else if (k === 'escape') {
       send({ type: 'key', key: 'escape' });
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && selected && !clean && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') && !(e.target && e.target.isContentEditable)) {
+      /* flechas: parte hermana anterior / siguiente; Supr: borrar o esconder la elegida */
+      if (k === 'arrowdown' || k === 'arrowright') { e.preventDefault(); step(1); }
+      else if (k === 'arrowup' || k === 'arrowleft') { e.preventDefault(); step(-1); }
+      else if (k === 'delete' || k === 'backspace') { e.preventDefault(); send({ type: 'key', key: 'delete' }); }
     }
   }, true);
 
@@ -370,8 +475,10 @@
     [['margen', 'margin'], ['relleno', 'padding']].forEach(function (p) {
       var b = v[p[0]];
       if (!b) return;
+      var u = ['px', '%', 'vw', 'vh', 'rem', 'em'].indexOf(b.u) >= 0 ? b.u : 'px';
       sides.forEach(function (s) {
-        if (set(b[s[0]])) c.push(p[1] + '-' + s[1] + ':' + parseInt(b[s[0]], 10) + 'px');
+        var x = parseFloat(b[s[0]]);
+        if (set(b[s[0]]) && !isNaN(x)) c.push(p[1] + '-' + s[1] + ':' + (Math.round(x * 100) / 100) + u);
       });
     });
     if (v.visible === false) c.push('display:none');
@@ -518,8 +625,18 @@
     }
     if (d.cmd === 'select') {
       var el = d.k ? byK(d.k) : null;
-      select(el, !!d.tell);
+      if (el && d.tell && !editable(el)) { openFor(el); selectLocked(el); }
+      else select(el, !!d.tell);
       if (el && d.scroll) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (d.cmd === 'step') step(d.dir);
+    if (d.cmd === 'markall') {
+      /* deja las marcas de "habilitado" igual a lo que tiene el panel (deshacer, borrador recuperado) */
+      var on = {};
+      (d.keys || []).forEach(function (x) { on[x] = 1; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-cms-k]'), function (m) {
+        if (on[base(m.getAttribute('data-cms-k'))]) m.setAttribute('data-cms-on', '1'); else m.removeAttribute('data-cms-on');
+      });
     }
     if (d.cmd === 'mark') {
       Array.prototype.forEach.call(document.querySelectorAll('[data-cms-k]'), function (m) {

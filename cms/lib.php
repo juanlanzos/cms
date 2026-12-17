@@ -309,6 +309,8 @@ const CMS_BOX_UNITS = ['px', '%', 'vw', 'vh', 'rem', 'em'];
 
 /** Ancho a partir del cual se considera "celular". */
 const CMS_MOBILE_MAX = 767;
+/** Tablet: de 768 a 1024 px (como Elementor). Lo de celular manda sobre lo de tablet. */
+const CMS_TABLET_MAX = 1024;
 
 /** Que propiedades tienen sentido para cada tipo de parte. */
 function cms_props_for(string $type): array
@@ -961,13 +963,13 @@ function cms_clean_content(array $raw, array $schema, bool $tolerante = false): 
         $props = cms_allowed_props($s);
         foreach ($vals as $prop => $v) {
             $prop = (string) $prop;
-            if ($prop === '@m') {
+            if ($prop === '@m' || $prop === '@t') {
                 if (!is_array($v)) continue;
                 foreach ($v as $mp => $mv) {
                     if (!in_array($mp, $props, true) || !in_array($mp, CMS_STYLE_PROPS, true)) continue;
                     $c = cms_clean_value((string) $mp, $mv);
-                    if ($c === null) { if ($tolerante) continue; return [[], 'Valor no válido en "' . $cat[$mp]['label'] . '" (celular)']; }
-                    $out[$k]['@m'][$mp] = $c;
+                    if ($c === null) { if ($tolerante) continue; return [[], 'Valor no válido en "' . $cat[$mp]['label'] . '" (' . ($prop === '@m' ? 'celular' : 'tablet') . ')']; }
+                    $out[$k][$prop][$mp] = $c;
                 }
                 continue;
             }
@@ -1045,7 +1047,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
     }
 
     /* 3. valores de cada parte */
-    $css = ['d' => [], 'm' => []];
+    $css = ['d' => [], 't' => [], 'm' => []];
     $hayAnim = false;
     foreach (iterator_to_array($xp->query('//*[@data-cms-p]')) as $el) {
         /** @var DOMElement $el */
@@ -1056,13 +1058,16 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
         $props = $s ? array_flip(cms_allowed_props($s)) : [];
         $dv = array_intersect_key($v, $props);
         $mv = is_array($v['@m'] ?? null) ? array_intersect_key($v['@m'], $props) : [];
+        $tv = is_array($v['@t'] ?? null) ? array_intersect_key($v['@t'], $props) : [];
 
         if ($dv) cms_apply_dom($el, $dv, $doc);
         $tipo = (string) ($s['type'] ?? '');
         $dcss = cms_css($dv, false, $tipo);
-        $mcss = cms_css($mv, isset($dv['visible']) && $dv['visible'] === false, $tipo);
+        $tcss = cms_css($tv, isset($dv['visible']) && $dv['visible'] === false, $tipo);
+        $mcss = cms_css($mv, (isset($dv['visible']) && $dv['visible'] === false) || (isset($tv['visible']) && $tv['visible'] === false), $tipo);
         $sel = '[data-cms-k="' . $k . '"]';
         if ($dcss !== '') $css['d'][] = $sel . '{' . $dcss . '}';
+        if ($tcss !== '') $css['t'][] = $sel . '{' . $tcss . '}';
         if ($mcss !== '') $css['m'][] = $sel . '{' . $mcss . '}';
         $fx = cms_css_fx($sel, $dv);
         if ($fx) $css['d'] = array_merge($css['d'], $fx);
@@ -1070,7 +1075,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
 
         /* en el editor se marcan todas las partes (habilitadas o no): asi, si se hace clic
            en una que no esta habilitada, el panel dice cual es en vez de elegir lo de atras */
-        $marcar = $mode === 'super' || $mode === 'editor' || $dcss !== '' || $mcss !== '' || $fx;
+        $marcar = $mode === 'super' || $mode === 'editor' || $dcss !== '' || $tcss !== '' || $mcss !== '' || $fx;
         if ($marcar) $el->setAttribute('data-cms-k', $k);
         if ($mode === 'super') {
             $el->setAttribute('data-cms-t', cms_type($el));
@@ -1082,6 +1087,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
     }
 
     $hoja = implode("\n", $css['d']);
+    if (!empty($css['t'])) $hoja .= "\n@media (max-width: " . CMS_TABLET_MAX . "px) {\n" . implode("\n", $css['t']) . "\n}";
     if ($css['m']) $hoja .= "\n@media (max-width: " . CMS_MOBILE_MAX . "px) {\n" . implode("\n", $css['m']) . "\n}";
     if ($hayAnim) $hoja .= "\n" . CMS_KEYFRAMES;
     if ($dom['head'] && ($hoja !== '' || $mode !== 'live')) {
@@ -1124,7 +1130,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=20');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=21');
         $js->setAttribute('data-mode', $mode);
         $dom['body']->appendChild($js);
     }

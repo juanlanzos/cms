@@ -470,6 +470,7 @@
     Array.prototype.forEach.call(devSeg.children, function (x) { x.classList.toggle('on', x === b); });
     document.querySelector('.stage').classList.toggle('mobile', S.device === 'm');
     document.querySelector('.stage').classList.toggle('tablet', S.device === 't');
+    tell({ cmd: 'restyle', content: S.content, schema: S.schema, device: S.device });
     /* con otro ancho cambian las medidas: se vuelve a leer lo elegido */
     if (S.sel) setTimeout(function () { tell({ cmd: 'select', k: S.sel.k, tell: true }); }, 350);
     else render();
@@ -538,6 +539,8 @@
     if (e.data.type === 'ready') readPalette();
     /* las marcas de "habilitado" siguen lo que tiene el panel, aunque no este guardado */
     if (e.data.type === 'ready') tell({ cmd: 'markall', keys: Object.keys(S.schema) });
+    /* los estilos de la vista previa siguen al boton compu / tablet / celular */
+    if (e.data.type === 'ready') tell({ cmd: 'restyle', content: S.content, schema: S.schema, device: S.device });
     if (e.data.type === 'ready' && S.scrollItem) { tell(Object.assign({ cmd: 'reveal' }, S.scrollItem)); S.scrollItem = null; }
     /* estas vistas leen la pagina: se redibujan cuando termina de cargar */
     if (e.data.type === 'ready' && (S.view === 'sections' || S.view === 'nav')) render();
@@ -594,12 +597,13 @@
     if (!s) return;
     var k = sel.k;
     if (!S.content[k]) S.content[k] = {};
-    var bolsa = S.device === 'm' ? (S.content[k]['@m'] = S.content[k]['@m'] || {}) : S.content[k];
+    var bk = S.device === 'm' ? '@m' : '@t';
+    var bolsa = S.device !== 'd' ? (S.content[k][bk] = S.content[k][bk] || {}) : S.content[k];
     bolsa.visible = false;
     tell({ cmd: 'apply', k: k, vals: S.content[k], content: S.content, schema: S.schema });
     setDirty(true);
     render();
-    toast('Escondido' + (S.device === 'm' ? ' en celular' : '') + ' · Ctrl+Z para deshacer (se vuelve a mostrar en Avanzado → Visibilidad)');
+    toast('Escondido' + (S.device === 'm' ? ' en celular' : (S.device === 't' ? ' en tablet y celular' : '')) + ' · Ctrl+Z para deshacer (se vuelve a mostrar en Avanzado → Visibilidad)');
   }
   document.addEventListener('keydown', function (e) {
     var t = e.target;
@@ -621,7 +625,7 @@
   window.addEventListener('blur', closeCtx);
   window.addEventListener('resize', closeCtx);
 
-  var STYLE_KEYS = STYLE.concat(FX, ['@m']);
+  var STYLE_KEYS = STYLE.concat(FX, ['@m', '@t']);
   function styleOf(k) {
     var c = S.content[k] || {}, out = {};
     STYLE_KEYS.forEach(function (p) { if (c[p] !== undefined) out[p] = JSON.parse(JSON.stringify(c[p])); });
@@ -1594,6 +1598,7 @@
       ]));
       if (gid(k)) card.appendChild(h('p', { class: 'devnote gnote', text: '🌐 Es parte de «' + gname(k) + '»: lo que cambies acá se publica en todas las páginas.' }));
       if (S.device === 'm') card.appendChild(h('p', { class: 'devnote', text: '📱 Estás editando la versión celular: los colores, tamaños y espacios que cambies acá solo se aplican en celular.' }));
+      if (S.device === 't') card.appendChild(h('p', { class: 'devnote', text: '▭ Estás editando la versión tablet (hasta 1024 px): lo que cambies acá vale en tablet y también en celular, salvo lo que cambies aparte en 📱.' }));
       card.appendChild(parentsBox(sel));
 
       card.appendChild(tabbed(editProps(s), function (p) { return field(p, k, vals, sel.now); }));
@@ -1686,24 +1691,27 @@
   function field(p, k, vals, now) {
     var cat = S.catalog[p];
     if (cat.kind === 'list') return listManager(k);
-    var mobile = S.device === 'm' && STYLE.indexOf(p) >= 0;
-    var bag = mobile ? (vals['@m'] || {}) : vals;
+    /* en tablet o celular, los estilos se guardan aparte (@t / @m) */
+    var mobile = S.device !== 'd' && STYLE.indexOf(p) >= 0;
+    var bk = S.device === 'm' ? '@m' : '@t';
+    var bag = mobile ? (vals[bk] || {}) : vals;
     var has = Object.prototype.hasOwnProperty.call(bag, p);
     var cur = has ? bag[p] : (now ? now[p] : '');
     if (cur === undefined || cur === null) cur = '';
-    var label = cat.label + (mobile ? ' · 📱' : (S.device === 'm' ? ' (igual en celular y compu)' : ''));
+    var label = cat.label + (mobile ? (S.device === 'm' ? ' · 📱' : ' · ▭') : (S.device !== 'd' ? ' (igual en todos los tamaños)' : ''));
     var wrap = h('div', { class: 'field k-' + cat.kind + (has ? ' changed' : '') }, [h('span', { text: label })]);
 
     function target() {
       if (!S.content[k]) S.content[k] = {};
       if (!mobile) return S.content[k];
-      if (!S.content[k]['@m']) S.content[k]['@m'] = {};
-      return S.content[k]['@m'];
+      if (!S.content[k][bk]) S.content[k][bk] = {};
+      return S.content[k][bk];
     }
     function tidy() {
       var c = S.content[k];
       if (!c) return;
       if (c['@m'] && !Object.keys(c['@m']).length) delete c['@m'];
+      if (c['@t'] && !Object.keys(c['@t']).length) delete c['@t'];
       if (!Object.keys(c).length) delete S.content[k];
     }
     function set(v) {

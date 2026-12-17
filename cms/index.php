@@ -54,7 +54,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="stylesheet" href="assets/admin.css?v=19">
+<link rel="stylesheet" href="assets/admin.css?v=20">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -108,7 +108,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
       <?php endif; ?>
       <div class="seg" id="devSeg" title="Cómo se ve">
         <button data-dev="d" class="on" title="Computadora">🖥</button>
-        <button data-dev="t" title="Tablet (usa los valores de computadora)">▭</button>
+        <button data-dev="t" title="Tablet (hasta 1024 px): tamaños, espacios y colores propios">▭</button>
         <button data-dev="m" title="Celular">📱</button>
       </div>
       <span class="spacer"></span>
@@ -129,7 +129,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </main>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=25"></script>
+  <script src="assets/admin.js?v=26"></script>
 <?php endif; ?>
 </body>
 </html>

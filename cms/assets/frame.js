@@ -10,7 +10,10 @@
 
   var me = document.currentScript;
   var mode = me ? me.getAttribute('data-mode') : 'editor';
-  var MOBILE_MAX = 767;
+  var MOBILE_MAX = 767, TABLET_MAX = 1024;
+  /* dispositivo elegido en el panel (d, t, m): en el editor los estilos siguen a ese boton,
+     no al ancho del marco (que en una pantalla chica puede ser menor a 1024) */
+  var device = null;
   var selected = null;
   var originals = {};
   var clean = false;
@@ -507,21 +510,31 @@
 
   /** Rehace toda la hoja de estilos con lo que tiene el panel ahora. */
   function restyle(content, schema) {
-    var d = [], m = [];
+    var d = [], t = [], m = [];
     Object.keys(content || {}).forEach(function (k) {
       var s = schema[base(k)];
       if (!s) return;
       var dv = pick(content[k], STYLE.concat(FX));
       var mv = pick(content[k]['@m'], STYLE);
+      var tv = pick(content[k]['@t'], STYLE);
       var sel = '[data-cms-k="' + k + '"]';
-      var a = css(dv, false, s.type), b = css(mv, dv.visible === false, s.type);
+      var a = css(dv, false, s.type), c = css(tv, dv.visible === false, s.type), b = css(mv, dv.visible === false || tv.visible === false, s.type);
       if (a) d.push(sel + '{' + a + '}');
+      if (c) t.push(sel + '{' + c + '}');
       if (b) m.push(sel + '{' + b + '}');
       d = d.concat(cssFx(sel, dv));
     });
     var st = document.getElementById('cms-css');
     if (!st) { st = document.createElement('style'); st.id = 'cms-css'; document.head.appendChild(st); }
-    st.textContent = d.join('\n') + (m.length ? '\n@media (max-width: ' + MOBILE_MAX + 'px) {\n' + m.join('\n') + '\n}' : '') + '\n' + KEYFRAMES;
+    var txt = d.join('\n');
+    if (device) {
+      if (device !== 'd') txt += '\n' + t.join('\n');
+      if (device === 'm') txt += '\n' + m.join('\n');
+    } else {
+      if (t.length) txt += '\n@media (max-width: ' + TABLET_MAX + 'px) {\n' + t.join('\n') + '\n}';
+      if (m.length) txt += '\n@media (max-width: ' + MOBILE_MAX + 'px) {\n' + m.join('\n') + '\n}';
+    }
+    st.textContent = txt + '\n' + KEYFRAMES;
   }
 
   /** Muestra la animacion de entrada de nuevo (al elegirla o cambiarla en el panel). */
@@ -582,7 +595,7 @@
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     var d = e.data;
     if (d.cmd === 'apply') { apply(d.k, d.vals); restyle(d.content, d.schema); replayAnim(d.k, d.vals); placeAll(); }
-    if (d.cmd === 'restyle') restyle(d.content, d.schema);
+    if (d.cmd === 'restyle') { if (d.device) device = d.device; restyle(d.content, d.schema); placeAll(); }
     if (d.cmd === 'clean') {
       clean = !!d.on;
       document.documentElement.classList.toggle('cms-ed', !clean);

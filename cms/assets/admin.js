@@ -294,8 +294,8 @@
       S.editor = d.editor !== false;
       if (!S.editor) document.getElementById('app').classList.add('sin-editor');
       fillPages(d.pages);
-      /* el panel arranca en el Inicio (#editar abre directo el editor) */
-      if (!(S.editor && location.hash === '#editar' && Object.keys(S.pages || {}).length)) { S.view = 'inicio'; render(); }
+      /* el panel arranca en el Inicio, o en la sección del link (#robots, #editor…) */
+      if (!vistaDelHash()) { S.view = 'inicio'; render(); }
     }).catch(function (e) { toast(e.message, true); });
   }
 
@@ -729,14 +729,15 @@
     if (vista !== S.lastView) { side.scrollTop = 0; S.lastView = vista; }
     markTop();
     if (S.view === 'main' && (!S.editor || !Object.keys(S.pages || {}).length)) S.view = 'inicio';
-    /* sobre la página: el Inicio (tarjetas) o la pantalla de un módulo; sin editor, el Inicio queda siempre de fondo */
-    var conFrame = S.view === 'propio' || (!S.editor && (S.view === 'estadisticas' || S.view === 'robots'));
-    var conInicio = !conFrame && (S.view === 'inicio' || !S.editor);
-    var capa = document.getElementById('propioFrame');
-    if (capa && !conFrame) capa.parentNode.removeChild(capa);
-    var ini = document.getElementById('inicioCapa');
-    if (ini && !conInicio) ini.parentNode.removeChild(ini);
-    if (conInicio) pintarInicio();
+    /* Panel como el de Exxit: menú a la izquierda y la sección a la derecha. El editor visual es una sección más:
+       solo en sus vistas se ven la barra del editor y la página. */
+    var enEditor = S.editor && VISTAS_EDITOR.indexOf(S.view) >= 0;
+    app.classList.toggle('modo-editor', enEditor);
+    app.classList.toggle('modo-seccion', !enEditor);
+    pintarMenu();
+    var sec = seccionDeVista(S.view);
+    if (sec && location.hash !== '#' + sec) history.replaceState(null, '', '#' + sec);
+    if (!enEditor) setTimeout(sinEmojis, 0);
     if (S.view === 'inicio') return renderInicio();
     if (S.view === 'propio') return renderPropio();
     if (S.view === 'users') return renderUsers();
@@ -2455,7 +2456,7 @@
 
   function renderResumen(id) {
     var esRob = id === 'robots';
-    if (!S.editor) ponerFrame(esRob ? 'modulos/robots/informe/' : 'modulos/estadisticas/panel.php', esRob ? 'Robots' : 'Estadísticas');
+    return ponerFrame(esRob ? 'modulos/robots/informe/' : 'modulos/estadisticas/panel.php', esRob ? 'Robots y posicionamiento' : 'Estadísticas');
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: esRob ? 'Robots' : 'Estadísticas' }),
       h('p', { class: 'muted', text: esRob ? 'Robots de buscadores e IA que leen el sitio, y personas que llegan desde una IA o un buscador.' : 'Personas que visitaron el sitio (sin cookies; los robots no cuentan).' })
@@ -2547,22 +2548,19 @@
   function renderPropio() {
     var m = (S.propios || []).filter(function (x) { return x.id === S.propio; })[0];
     if (!m) { S.view = 'settings'; return render(); }
-    side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: m.icono + ' ' + m.nombre }), h('p', { class: 'muted', text: m.descripcion || 'Módulo propio de este sitio.' })]));
-    side.appendChild(h('div', { class: 'card' }, [h('a', { class: 'btn', href: m.pantalla, target: '_blank', text: 'Abrir en otra pestaña ↗' })]));
-    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
-    ponerFrame(m.pantalla, m.nombre);
+    ponerFrame(m.pantalla, m.nombre, m.descripcion);
   }
 
-  /** Muestra una pantalla (de un módulo) encima de la página, en el lugar grande del panel. */
-  function ponerFrame(url, titulo) {
-    var capa = document.getElementById('propioFrame');
-    if (!capa) {
-      capa = h('iframe', { id: 'propioFrame', title: titulo, style: 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:5' });
-      var st = frame.parentNode;
-      if (getComputedStyle(st).position === 'static') st.style.position = 'relative';
-      st.appendChild(capa);
-    }
-    if (capa.getAttribute('src') !== url) capa.setAttribute('src', url);
+  /** Muestra la pantalla de un módulo (estadísticas, robots, propios) ocupando toda la sección. */
+  function ponerFrame(url, titulo, bajada) {
+    side.appendChild(encabezado(titulo, bajada || '', [h('a', { class: 'pbtn', href: url, target: '_blank', rel: 'noopener', text: 'Abrir en otra pestaña' })]));
+    side.appendChild(h('iframe', { class: 'pframe', src: url, title: titulo }));
+  }
+
+  /** Encabezado de sección, como el del Panel de Exxit: título, bajada y acciones. */
+  function encabezado(titulo, bajada, acciones) {
+    return h('div', { class: 'penc' }, [h('div', {}, [h('h2', { text: titulo }), bajada ? h('p', { class: 'muted', text: bajada }) : null].filter(Boolean)),
+      h('div', { class: 'penc-acc' }, acciones || [])]);
   }
 
   /** Botón para volver a donde se vino: el Inicio o Configuración. */
@@ -2573,42 +2571,92 @@
 
   /* ===== Inicio: todo lo que tiene este sitio, en tarjetas ===== */
 
-  function tarjetasInicio() {
+  /* Íconos de trazo de un color (como el Panel de Exxit) */
+  var ICONOS = {
+    inicio: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6',
+    editor: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+    paginas: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+    estadisticas: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+    robots: 'M12 4v3M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 12h.01M15 12h.01M9 16h6',
+    blog: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4',
+    form: 'M4 6h16v12H4zM4 7l8 6 8-6',
+    variables: 'M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 2 1 0 2 1 2 2v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1 1 2 2 2-1 0-2 1-2 2v2c0 2-1 3-3 3',
+    propio: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
+    modulos: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
+    users: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8',
+    settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
+  };
+  function icono(id) {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'pic');
+    p.setAttribute('d', ICONOS[id] || ICONOS.propio); svg.appendChild(p);
+    return svg;
+  }
+
+  /* Vistas que son del editor visual (se ven con la página y la barra del editor) */
+  var VISTAS_EDITOR = ['main', 'modules', 'nav', 'library', 'sections'];
+  function seccionDeVista(v) {
+    if (VISTAS_EDITOR.indexOf(v) >= 0) return 'editor';
+    if (v === 'pages' || v === 'newpage') return 'paginas';
+    if (v === 'propio') return 'propio-' + S.propio;
+    return v;
+  }
+
+  /** Todas las secciones del panel, por grupo (como el menú de Exxit). Mismo orden en el menú y en el Inicio. */
+  function secciones() {
     var t = [], mods = S.modulos || [], hay = Object.keys(S.pages || {}).length, sup = S.user && S.user.role === 'super';
     function ir(v, extra) { return function () { S.volverA = 'inicio'; if (extra) extra(); S.view = v; render(); }; }
-    if (S.editor && hay) t.push(['✏️', 'Editar páginas', 'Cambiá textos, fotos y links de las ' + hay + ' páginas.', ir('main')]);
-    if (S.editor && hay) t.push(['📄', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ir('pages')]);
-    if (mods.indexOf('estadisticas') >= 0) t.push(['📊', 'Estadísticas', 'Quién visita el sitio, qué mira y de dónde viene.', ir('estadisticas')]);
-    if (mods.indexOf('blog') >= 0) t.push(['📝', 'Blog', 'Escribir y publicar notas.', ir('blog')]);
-    if (mods.indexOf('formularios') >= 0 && sup) t.push(['✉', 'Formulario de contacto', 'A quién llegan los mensajes y los últimos recibidos.', ir('form')]);
-    if (mods.indexOf('variables') >= 0 && S.editor) t.push(['🔤', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ir('variables')]);
-    if (mods.indexOf('robots') >= 0) t.push(['🤖', 'Robots', 'Google, Bing y las IA que leen el sitio.', ir('robots')]);
-    (S.propios || []).forEach(function (m) { t.push([m.icono || '📦', m.nombre, m.descripcion || 'Propio de este sitio.', ir('propio', function () { S.propio = m.id; })]); });
-    if (sup) t.push(['🧩', 'Módulos', 'Instalar o desinstalar funciones.', ir('modulos')]);
-    if (sup) t.push(['👥', 'Usuarios', 'Quién entra al panel.', ir('users')]);
-    if (sup) t.push(['⚙', 'Configuración', 'Qué se edita, copias y mantenimiento.', function () { S.view = 'settings'; render(); }]);
+    function sum(grupo, id, ic, titulo, desc, fn) { t.push({ grupo: grupo, id: id, ic: ic, titulo: titulo, desc: desc, ir: fn }); }
+    sum('General', 'inicio', 'inicio', 'Inicio', 'Todo lo que tiene este sitio.', ir('inicio'));
+    if (mods.indexOf('estadisticas') >= 0) sum('General', 'estadisticas', 'estadisticas', 'Estadísticas', 'Quién visita el sitio, qué mira y de dónde viene.', ir('estadisticas'));
+    if (S.editor && hay) sum('Sitio', 'editor', 'editor', 'Editor visual', 'Cambiá textos, fotos y links de las ' + hay + ' páginas, viendo la página.', ir('main'));
+    if (S.editor && hay) sum('Sitio', 'paginas', 'paginas', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ir('pages'));
+    if (mods.indexOf('variables') >= 0 && S.editor) sum('Sitio', 'variables', 'variables', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ir('variables'));
+    if (mods.indexOf('blog') >= 0) sum('Sitio', 'blog', 'blog', 'Blog', 'Escribir y publicar notas.', ir('blog'));
+    if (mods.indexOf('formularios') >= 0 && sup) sum('Clientes', 'form', 'form', 'Formulario de contacto', 'A quién llegan los mensajes y los últimos recibidos.', ir('form'));
+    if (mods.indexOf('robots') >= 0) sum('Buscadores', 'robots', 'robots', 'Robots y posicionamiento', 'Google, Bing y las IA que leen el sitio.', ir('robots'));
+    (S.propios || []).forEach(function (m) { sum('Propios de este sitio', 'propio-' + m.id, 'propio', m.nombre, m.descripcion || 'Propio de este sitio.', ir('propio', function () { S.propio = m.id; })); });
+    if (sup) sum('Sistema', 'modulos', 'modulos', 'Módulos', 'Instalar o desinstalar funciones.', ir('modulos'));
+    if (sup) sum('Sistema', 'users', 'users', 'Usuarios', 'Quién entra al panel.', ir('users'));
+    if (sup) sum('Sistema', 'settings', 'settings', 'Configuración', 'Qué se edita, copias y mantenimiento.', ir('settings'));
     return t;
   }
 
-  function pintarInicio() {
-    var capa = document.getElementById('inicioCapa');
-    var st = frame.parentNode;
-    if (!capa) {
-      capa = h('div', { id: 'inicioCapa', class: 'inicio' });
-      if (getComputedStyle(st).position === 'static') st.style.position = 'relative';
-      st.appendChild(capa);
-    }
-    capa.innerHTML = '';
-    capa.appendChild(h('h1', { text: (S.name || document.querySelector('.brand').textContent) }));
-    capa.appendChild(h('p', { class: 'muted', text: S.editor ? 'Elegí qué querés hacer.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.' }));
-    capa.appendChild(h('div', { class: 'tarjetas' }, tarjetasInicio().map(function (x) {
-      return h('button', { class: 'tarjeta', on: { click: x[3] } }, [h('span', { class: 'ic', text: x[0] }), h('b', { text: x[1] }), h('span', { class: 'muted', text: x[2] })]);
-    })));
+  /** En las secciones, los títulos van sin emojis (regla del Panel de Exxit: solo íconos de trazo). */
+  function sinEmojis() {
+    Array.prototype.forEach.call(side.querySelectorAll('.intro h2, .card h4'), function (t) {
+      if (t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = t.firstChild.nodeValue.replace(/^[^\p{L}\p{N}]+/u, '');
+    });
+  }
+
+  function pintarMenu() {
+    var nav = document.getElementById('pmenu');
+    if (!nav) return;
+    var act = seccionDeVista(S.view), grupo = '', ul = null;
+    nav.innerHTML = '';
+    secciones().forEach(function (x) {
+      if (x.grupo !== grupo) { grupo = x.grupo; nav.appendChild(h('p', { class: 'pgrupo', text: grupo })); ul = h('ul'); nav.appendChild(ul); }
+      var b = h('button', { type: 'button', class: 'pnav-it' + (x.id === act ? ' on' : ''), title: x.desc, on: { click: x.ir } }, [icono(x.ic), h('span', { text: x.titulo })]);
+      if (x.id === act) b.setAttribute('aria-current', 'page');
+      ul.appendChild(h('li', {}, [b]));
+    });
+  }
+
+  /** Abre la sección del link (#estadisticas, #robots, #editor…), así se puede recargar o pasar el link. */
+  function vistaDelHash() {
+    var id = decodeURIComponent(location.hash.replace('#', ''));
+    if (id === 'editar') id = 'editor';
+    var x = secciones().filter(function (s) { return s.id === id; })[0];
+    if (x) { x.ir(); return true; }
+    return false;
   }
 
   function renderInicio() {
     S.volverA = 'inicio';
-    side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: '🏠 Inicio' }), h('p', { class: 'muted', text: 'Todo lo que tiene este sitio. Tocá una tarjeta para abrirla.' })]));
+    side.appendChild(encabezado(S.name || 'Inicio', S.editor ? 'Elegí qué querés hacer. Todo está también en el menú de la izquierda.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.'));
+    side.appendChild(h('div', { class: 'tarjetas' }, secciones().filter(function (x) { return x.id !== 'inicio'; }).map(function (x) {
+      return h('button', { type: 'button', class: 'tarjeta', on: { click: x.ir } }, [h('span', { class: 'tic' }, [icono(x.ic)]), h('b', { text: x.titulo }), h('span', { class: 'muted', text: x.desc })]);
+    })));
   }
 
   /* ===== Blog: notas (módulo blog) ===== */

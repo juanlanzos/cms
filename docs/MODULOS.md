@@ -130,3 +130,12 @@ ficha del sitio. Las partes de ventas de Rezdy solo aparecen si el sitio tiene `
   `cms/data/robots-informe/` (config `robots_datos` para usar otra carpeta: Habi apunta a sus datos de antes).
 - Grupos de páginas propios del sitio: config `robots_grupos` => ['Nombre' => ['/ruta/', ...]].
 - No toca robots.txt, sitemap ni llms.txt del sitio: eso sigue igual que antes (apagado hasta "Prender").
+
+## Panel con la estética de Exxit (0.12.0)
+- El panel se ve como el Panel de Exxit (habi-core: components/Panel/Marco y Sidebar): fondo crema, cabecera blanca con
+  borde ámbar, menú a la izquierda por grupos (General, Sitio, Clientes, Buscadores, Propios de este sitio, Sistema),
+  íconos de trazo de un color y sin emojis en los títulos.
+- El editor visual (tipo Elementor) es una sección más del menú: solo ahí se ven su barra y la página.
+- Estadísticas, Robots y los módulos propios ocupan toda la sección. La sección abierta queda en la dirección
+  (#estadisticas, #robots, #editor…), así se puede recargar o pasar el link.
+- Menú y tarjetas del Inicio salen de una sola lista: `secciones()` en assets/admin.js.

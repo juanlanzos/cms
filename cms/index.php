@@ -54,7 +54,8 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="stylesheet" href="assets/admin.css?v=21">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/admin.css?v=22">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -90,12 +91,26 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </form>
   </div>
 <?php else: ?>
-  <div id="app" data-csrf="<?= $e($csrf) ?>">
+  <div id="app" class="panel" data-csrf="<?= $e($csrf) ?>">
+    <header class="pcab">
+      <div class="pcab-titulo">
+        <span class="pcab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></span>
+        <div>
+          <h1>Panel de administración <span class="pbadge">Admin</span></h1>
+          <p><?= $e(cms_config()['site_name']) ?> · <?= $e($user['username']) ?><?= $user['role'] === 'super' ? ' (dueño)' : '' ?></p>
+        </div>
+      </div>
+      <div class="pcab-acciones">
+        <a class="pbtn" href="../" target="_blank" rel="noopener" title="Ver el sitio en otra pestaña">Ver sitio</a>
+        <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><button class="pbtn salir" name="action" value="logout">Cerrar sesión</button></form>
+      </div>
+    </header>
+    <div class="pcuerpo">
+      <nav class="pmenu" id="pmenu" aria-label="Secciones del panel"></nav>
+      <section class="psec" id="psec">
     <header class="top">
-      <span class="brand"><?= $e(cms_config()['site_name']) ?></span>
-      <button class="btn" id="btnHome" title="Inicio del panel: todo lo que tiene este sitio">🏠 Inicio</button>
+      <span class="brand"></span>
       <label class="pagepicker" title="Elegí qué página editar">📄 <select id="pageSel" aria-label="Página"></select></label>
-      <button class="btn" id="btnPages" title="Todas las páginas: crear, pasar a borrador, activar o borrar">📄 Páginas</button>
       <button class="btn" id="btnModules" title="Encabezado, menú y pie: se editan una vez y elegís en qué páginas se muestran">🧩 Módulos</button>
       <button class="btn add" id="btnAdd" title="Agregar un bloque: slider, logos, texto, galería o una sección de otra página">＋ Agregar</button>
       <button class="btn" id="btnSections" title="Agregar, sacar, duplicar y ordenar las secciones de esta página">🧱 Secciones</button>
@@ -115,22 +130,19 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
       <span class="spacer"></span>
       <button class="btn icon" id="btnClean" title="Vista limpia: la página como la ve un visitante, sin marcas de edición">👁</button>
       <a class="btn icon" id="btnView" target="_blank" rel="noopener" title="Ver la página publicada en otra pestaña">↗</a>
-      <?php if ($user['role'] === 'super'): ?>
-        <button class="btn icon" id="btnSettings" title="Configuración: qué edita el cliente, usuarios y mantenimiento">⚙</button>
-      <?php endif; ?>
       <button class="btn icon" id="btnUndo" title="Deshacer (Ctrl+Z)" disabled>↶</button>
       <button class="btn icon" id="btnRedo" title="Rehacer (Ctrl+Y)" disabled>↷</button>
       <button class="btn publish" id="btnPublish" title="Publicar los cambios en el sitio (Ctrl+S)" disabled>Publicar</button>
-      <span class="who" title="<?= $e(CMS_ROLES[$user['role']]) ?>"><?= $e($user['username']) ?></span>
-      <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><button class="btn icon" name="action" value="logout" title="Salir">⏻</button></form>
     </header>
     <main class="work">
       <div class="stage"><iframe id="frame" name="frame" title="Página"></iframe></div>
       <aside class="side" id="side"></aside>
     </main>
+      </section>
+    </div>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=35"></script>
+  <script src="assets/admin.js?v=36"></script>
 <?php endif; ?>
 </body>
 </html>

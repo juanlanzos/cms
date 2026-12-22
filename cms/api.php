@@ -421,6 +421,21 @@ switch ($action) {
         try { out(true, cms_modulo_cambiar((string) ($in['id'] ?? ''), !empty($in['instalar']), $who)); }
         catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
 
+    /* módulo variables: {{nombre}} en los textos. Cualquier usuario las puede cambiar (son contenido). */
+    case 'variables_get':
+        if (!cms_modulo_instalado('variables')) out(false, 'El módulo Variables no está instalado', 404);
+        require_once __DIR__ . '/modulos/variables/variables.php';
+        out(true, ['variables' => cms_variables_leer(), 'usos' => cms_variables_usos()]);
+
+    case 'variables_save':
+        if (!cms_modulo_instalado('variables')) out(false, 'El módulo Variables no está instalado', 404);
+        require_once __DIR__ . '/modulos/variables/variables.php';
+        try { $lista = cms_variables_guardar((array) ($in['variables'] ?? [])); }
+        catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
+        @set_time_limit(120);
+        $n = cms_variables_republicar($who);
+        out(true, ['variables' => $lista, 'usos' => cms_variables_usos(), 'republicadas' => $n]);
+
     /* módulo formularios: a quién se manda, remitente y SMTP (solo admin principal).
        No pasa por GitHub: form.json tiene la contraseña del SMTP. */
     case 'form_get':

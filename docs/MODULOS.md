@@ -19,6 +19,7 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 
 | `estadisticas` | Personas que visitan, páginas vistas, de dónde vienen, celular o compu. Sin cookies y sin Google; los robots no cuentan. | carpeta `estadisticas/` (un archivo por día) |
 | `robots` | Robots de Google, Bing y las IA que leen el sitio, qué páginas y qué errores; y personas que llegan desde una IA o un buscador. | carpeta `robots/` (un archivo por día) |
+| `variables` | `{{nombre}}` en cualquier texto se cambia por su valor al publicar (también dentro de links, ej. `tel:{{telefono}}`). Un valor puede usar otra variable; lo que no existe queda a la vista. Guardar vuelve a publicar todas las páginas. Cualquier usuario del panel las puede cambiar. | `variables.json` |
 
 ### Estadísticas
 - Al instalar pone `<script src="/cms/modulos/estadisticas/contar.js" defer>` antes de `</body>` en las páginas `.html`

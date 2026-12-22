@@ -724,6 +724,7 @@
     markTop();
     if (S.view === 'users') return renderUsers();
     if (S.view === 'form') return renderForm();
+    if (S.view === 'variables') return renderVariables();
     if (S.view === 'modulos') return renderModulos();
     if (S.view === 'estadisticas' || S.view === 'robots') return renderResumen(S.view);
     if (S.view === 'newpage') return renderNewPage();
@@ -2248,6 +2249,7 @@
           h('button', { class: 'btn', on: { click: function () { S.view = 'users'; render(); } } }, ['👥 Usuarios']),
           h('button', { class: 'btn', title: 'Formularios, y los que vengan: se instalan y desinstalan acá', on: { click: function () { S.view = 'modulos'; render(); } } }, ['🧩 Módulos']),
           (S.modulos || []).indexOf('formularios') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'form'; render(); } } }, ['✉ Formulario de contacto']) : null,
+          (S.modulos || []).indexOf('variables') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'variables'; render(); } } }, ['🔤 Variables']) : null,
           (S.modulos || []).indexOf('estadisticas') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'estadisticas'; render(); } } }, ['📊 Estadísticas']) : null,
           (S.modulos || []).indexOf('robots') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'robots'; render(); } } }, ['🤖 Robots']) : null,
           bScan, bUpd
@@ -2255,6 +2257,49 @@
       ]));
     }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
     side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+  }
+
+  /* ===== Variables: {{nombre}} en los textos, se cambia al publicar ===== */
+
+  function renderVariables() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: 'Variables' }),
+      h('p', { class: 'muted', text: 'Escribí {{nombre}} en cualquier texto del sitio (ej. {{precio_clase}} o {{telefono}}). En el editor se ve así; en el sitio publicado aparece el valor. Al guardar se vuelven a publicar todas las páginas.' })
+    ]));
+    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
+    side.appendChild(box);
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+
+    function dibujar(datos) {
+      box.innerHTML = '';
+      var usos = datos.usos || {};
+      var filas = [];
+      var lista = h('div', { class: 'stack' });
+      function fila(v) {
+        var n = h('input', { type: 'text', value: v.nombre || '', placeholder: 'nombre (ej. precio_clase)' });
+        var val = h('input', { type: 'text', value: v.valor || '', placeholder: 'valor (ej. $ 15.000)' });
+        var donde = usos[v.nombre] ? 'Se usa en: ' + usos[v.nombre].join(', ') : (v.nombre ? 'Todavía no se usa en ninguna página' : '');
+        var f = { n: n, val: val };
+        var el = h('div', { class: 'card' }, [
+          h('label', { class: 'field' }, [h('span', { text: 'Nombre' }), n]),
+          h('label', { class: 'field' }, [h('span', { text: 'Valor' }), val, donde ? h('small', { class: 'muted', text: donde }) : null]),
+          h('button', { class: 'btn', title: 'Quitar esta variable', on: { click: function () { filas.splice(filas.indexOf(f), 1); lista.removeChild(el); } } }, ['✕ Quitar'])
+        ]);
+        filas.push(f); lista.appendChild(el);
+      }
+      (datos.variables || []).forEach(fila);
+      if (!(datos.variables || []).length) fila({});
+      box.appendChild(lista);
+      box.appendChild(h('button', { class: 'btn', on: { click: function () { fila({}); } } }, ['+ Agregar variable']));
+      var bSave = h('button', { class: 'btn primary', on: { click: function () {
+        bSave.disabled = true;
+        api('variables_save', { variables: filas.map(function (f) { return { nombre: f.n.value, valor: f.val.value }; }) })
+          .then(function (r) { toast('Guardado ✔ (' + r.republicadas + ' páginas publicadas de nuevo)'); dibujar(r); })
+          .catch(function (e) { toast(e.message, true); }).then(function () { bSave.disabled = false; });
+      } } }, ['Guardar y publicar']);
+      box.appendChild(bSave);
+    }
+    api('variables_get').then(dibujar).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
   }
 
   /* ===== Formulario de contacto: a quién se manda, remitente y SMTP ===== */

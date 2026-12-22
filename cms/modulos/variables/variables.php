@@ -116,7 +116,7 @@ function cms_variables_empezar(): void
 {
     if (!empty($GLOBALS['cms_variables_on'])) return;
     $GLOBALS['cms_variables_on'] = true;
-    if (isset($_GET['cms_edit']) || isset($_GET['sba_edit'])) return;
+    if (isset($_GET['cms_edit']) || isset($_GET['sba_edit']) || isset($_GET['cms_molde'])) return;
     if (!cms_modulo_instalado('variables')) return;
     ob_start('cms_variables_poner');
 }

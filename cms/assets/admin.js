@@ -284,7 +284,7 @@
   function boot() {
     api('state').then(function (d) {
       S.user = d.user; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
-      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || [];
+      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || []; S.propios = d.propios || [];
       /* el admin principal vuelve al modo en el que estaba */
       var guardado = '';
       try { guardado = localStorage.getItem('cmsMode') || ''; } catch (e) { /* sin almacenamiento */ }
@@ -722,6 +722,9 @@
     var vista = S.view + '|' + (S.focus || '') + '|' + (S.sel ? 1 : 0);
     if (vista !== S.lastView) { side.scrollTop = 0; S.lastView = vista; }
     markTop();
+    var capa = document.getElementById('propioFrame');
+    if (capa && S.view !== 'propio') capa.parentNode.removeChild(capa);
+    if (S.view === 'propio') return renderPropio();
     if (S.view === 'users') return renderUsers();
     if (S.view === 'form') return renderForm();
     if (S.view === 'variables') return renderVariables();
@@ -2251,6 +2254,10 @@
           h('button', { class: 'btn', title: 'Formularios, y los que vengan: se instalan y desinstalan acá', on: { click: function () { S.view = 'modulos'; render(); } } }, ['🧩 Módulos']),
           (S.modulos || []).indexOf('formularios') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'form'; render(); } } }, ['✉ Formulario de contacto']) : null,
           (S.modulos || []).indexOf('variables') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'variables'; render(); } } }, ['🔤 Variables']) : null,
+          (S.propios || []).length ? h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px', text: 'Propios de este sitio' }) : null,
+          h('div', { class: 'stack' }, (S.propios || []).map(function (m) {
+            return h('button', { class: 'btn', title: m.descripcion, on: { click: function () { S.view = 'propio'; S.propio = m.id; render(); } } }, [m.icono + ' ' + m.nombre]);
+          })),
           (S.modulos || []).indexOf('blog') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'blog'; render(); } } }, ['📝 Blog']) : null,
           (S.modulos || []).indexOf('estadisticas') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'estadisticas'; render(); } } }, ['📊 Estadísticas']) : null,
           (S.modulos || []).indexOf('robots') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'robots'; render(); } } }, ['🤖 Robots']) : null,
@@ -2516,6 +2523,24 @@
     }
     mandar();
     return box;
+  }
+
+  /* ===== Módulos propios del sitio (cms-propio/<id>): su pantalla se abre dentro del panel ===== */
+
+  function renderPropio() {
+    var m = (S.propios || []).filter(function (x) { return x.id === S.propio; })[0];
+    if (!m) { S.view = 'settings'; return render(); }
+    side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: m.icono + ' ' + m.nombre }), h('p', { class: 'muted', text: m.descripcion || 'Módulo propio de este sitio.' })]));
+    side.appendChild(h('div', { class: 'card' }, [h('a', { class: 'btn', href: m.pantalla, target: '_blank', text: 'Abrir en otra pestaña ↗' })]));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    var capa = document.getElementById('propioFrame');
+    if (!capa) {
+      capa = h('iframe', { id: 'propioFrame', title: m.nombre, style: 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:5' });
+      var st = frame.parentNode;
+      if (getComputedStyle(st).position === 'static') st.style.position = 'relative';
+      st.appendChild(capa);
+    }
+    if (capa.getAttribute('src') !== m.pantalla) capa.setAttribute('src', m.pantalla);
   }
 
   /* ===== Blog: notas (módulo blog) ===== */

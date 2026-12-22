@@ -110,6 +110,7 @@ switch ($action) {
             'version' => cms_read_json(cms_data() . '/version.json', ['sha' => '', 'date' => '', 'message' => '']),
             'base'    => cms_version_base(),
             'modulos' => cms_modulos_instalados(),
+            'propios' => cms_modulos_propios(),
         ]);
 
     case 'scan':

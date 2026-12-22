@@ -131,8 +131,20 @@ function cms_capa_empezar(): void
         /* el CMS pidiendo el molde: sale tal cual lo arma PHP */
         if (isset($_GET['cms_molde']) && cms_capa_permiso_ok($page, (string) $_GET['cms_molde'])) return;
         if (!cms_content_all($page)) return; /* sin cambios guardados: la página ni se toca */
+        /* Si la página ya mandó su principio (<!DOCTYPE…<head>) antes de llamar acá, se recupera del buffer donde
+           todavía está, así los cambios se ponen sobre la página entera. Si ya salió al navegador, no se toca nada. */
+        $antes = '';
+        if (headers_sent() && ob_get_level() === 0) return;
+        if (ob_get_level() > 0) {
+            $antes = (string) ob_get_contents();
+            if ($antes !== '' && stripos($antes, '<html') === false) return;
+            if ($antes !== '') ob_clean();
+        } elseif (headers_sent()) {
+            return;
+        }
         $GLOBALS['cms_capa_pagina'] = $page;
         ob_start('cms_capa_poner');
+        echo $antes;
     } catch (Throwable $e) {
         error_log('CMS capa: ' . $e->getMessage());
     }

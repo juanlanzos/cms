@@ -56,6 +56,11 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.9: Variables
+- Módulo **Variables** (mismo nombre que en las tiendas): escribís `{{precio}}` o `{{telefono}}` en cualquier texto y
+  al publicar se cambia por su valor. En el editor se sigue viendo `{{…}}`. Al guardar una variable se vuelven a
+  publicar todas las páginas. Configuración → 🔤 Variables.
+
 ## Novedades v0.8: Estadísticas y Robots
 - Módulo **Estadísticas**: personas, páginas, de dónde vienen y dispositivo, sin cookies ni Google.
 - Módulo **Robots**: qué robots de buscadores e IA leen el sitio y quién llega desde una IA.

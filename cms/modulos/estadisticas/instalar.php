@@ -48,6 +48,12 @@ function cms_estadisticas_recorrer(callable $fn): int
 
 function cms_modulo_estadisticas_instalar(): string
 {
+    /* datos de un contador anterior con el mismo formato (San Blas: config 'estadisticas_traer' => 'stats/data') */
+    $traer = (string) (cms_config()['estadisticas_traer'] ?? '');
+    if ($traer !== '' && !str_contains($traer, '..')) {
+        require_once __DIR__ . '/motor.php';
+        cms_est_traer(cms_site_dir() . '/' . trim($traer, '/'));
+    }
     if (cms_sitio_desde_repo()) return 'Este sitio se publica desde GitHub: la etiqueta de contar.js va en las páginas de su repo.';
     $n = cms_estadisticas_recorrer('cms_estadisticas_poner');
     return $n ? '' : 'No hay páginas .html: en un sitio en PHP sumar ' . CMS_ESTADISTICAS_TAG . ' antes de </body> en el pie común.';

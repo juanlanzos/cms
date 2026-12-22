@@ -34,8 +34,14 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
   como imagen; el informe muestra el código para pegar (Rezdy) y une cada venta con la visita que la trajo.
 - Lo viejo sigue: los días con el contador anterior (`.json`) se suman igual en el resumen, y si llega un aviso del
   `contar.js` viejo (página en caché) se cuenta como antes (`viejo.php`).
-- San Blas: `cms_est_traer('<ruta>/stats/data')` copia una vez sus datos (mismo formato) y el navegador pasa sus
+- San Blas: `config.php` → `'estadisticas_traer' => 'stats/data'` hace que al instalar se copien una vez sus datos (mismo formato) y el navegador pasa sus
   `sba_v/sba_s` a `cms_v/cms_s`, así nadie cuenta como persona nueva.
+
+### Módulos propios de un sitio
+- Pantallas que solo tiene ese sitio (ej. Reservas de San Blas) van en `<sitio>/cms-propio/<id>/modulo.json` con
+  `id`, `nombre`, `icono`, `pantalla` (dirección de su pantalla, ej. `/admin/calendar/`) y `descripcion`. El panel las
+  muestra en "Propios de este sitio" y las abre dentro del panel. El CMS nunca toca esa carpeta al actualizarse.
+  La pantalla tiene que aceptar la sesión del CMS (cookie `cmshtml`, usuario en `cms_users()`).
 
 ### Robots
 - Sitios en HTML: al instalar suma al `.htaccess` un bloque marcado que manda solo a robots y a quienes llegan desde

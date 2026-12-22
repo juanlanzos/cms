@@ -162,3 +162,4 @@ RewriteRule ^ /cms/capa-html.php [L]
 Si falta la regla, el sitio se ve como siempre (sin los cambios del panel): nunca se rompe.
 Si el programa vuelve a armar la página y en el lugar de un cambio ahora hay otra etiqueta (ej. un título pasó
 a ser un párrafo), ese cambio no se pone: sale la página como vino (0.13.1).
+Los robots que pasan por Robots (registro.php) también ven la página con los cambios (0.13.2).

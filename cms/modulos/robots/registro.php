@@ -20,6 +20,14 @@ $tipos = [
     'pdf' => 'application/pdf',
 ];
 
+/* capa HTML (config 'capa_html'): las páginas salen con los cambios del panel, también para los robots.
+   capa-html.php entrega la página y anota la visita igual que este archivo. */
+if (preg_match('#(/|\.html?)$#i', $ruta) && !preg_match('#^/cms(/|$)#', $ruta)) {
+    $capaOn = false;
+    try { require_once dirname(__DIR__, 2) . '/lib.php'; $capaOn = !empty(cms_config()['capa_html']); } catch (Throwable $e) {}
+    if ($capaOn && is_file(dirname(__DIR__, 2) . '/capa-html.php')) { require dirname(__DIR__, 2) . '/capa-html.php'; exit; }
+}
+
 $estado = 200;
 $archivo = null;
 $destino = null;

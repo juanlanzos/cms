@@ -111,6 +111,7 @@ switch ($action) {
             'base'    => cms_version_base(),
             'modulos' => cms_modulos_instalados(),
             'propios' => cms_modulos_propios(),
+            'editor'  => (cms_config()['editor'] ?? true) !== false,
         ]);
 
     case 'scan':

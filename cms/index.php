@@ -54,7 +54,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="stylesheet" href="assets/admin.css?v=20">
+<link rel="stylesheet" href="assets/admin.css?v=21">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -93,6 +93,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
   <div id="app" data-csrf="<?= $e($csrf) ?>">
     <header class="top">
       <span class="brand"><?= $e(cms_config()['site_name']) ?></span>
+      <button class="btn" id="btnHome" title="Inicio del panel: todo lo que tiene este sitio">🏠 Inicio</button>
       <label class="pagepicker" title="Elegí qué página editar">📄 <select id="pageSel" aria-label="Página"></select></label>
       <button class="btn" id="btnPages" title="Todas las páginas: crear, pasar a borrador, activar o borrar">📄 Páginas</button>
       <button class="btn" id="btnModules" title="Encabezado, menú y pie: se editan una vez y elegís en qué páginas se muestran">🧩 Módulos</button>
@@ -129,7 +130,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </main>
     <div class="toast" id="toast"></div>
   </div>
-  <script src="assets/admin.js?v=34"></script>
+  <script src="assets/admin.js?v=35"></script>
 <?php endif; ?>
 </body>
 </html>

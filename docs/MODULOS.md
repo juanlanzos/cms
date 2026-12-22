@@ -139,3 +139,24 @@ ficha del sitio. Las partes de ventas de Rezdy solo aparecen si el sitio tiene `
 - Estadísticas, Robots y los módulos propios ocupan toda la sección. La sección abierta queda en la dirección
   (#estadisticas, #robots, #editor…), así se puede recargar o pasar el link.
 - Menú y tarjetas del Inicio salen de una sola lista: `secciones()` en assets/admin.js.
+
+## Editar páginas HTML sin tocar los archivos: "capa HTML" (0.13.0)
+
+Para sitios cuyas páginas las arma un programa (Quicklift, Tasador IA) o que se publican desde git
+(Matde, Habi). Con `'capa_html' => true` en la configuración:
+
+- El escaneo marca cada `.html` como página "de capa": el CMS **nunca escribe** el archivo.
+- Lo que se cambia en el editor se guarda en `cms/data` y se aplica al vuelo cuando alguien pide la página,
+  por medio de `cms/capa-html.php`. Así los cambios sobreviven al próximo armado o deploy.
+- `capa-html.php` resuelve la dirección igual que el servidor (`/x/` → `x/index.html`, `/x` → 301 a `/x/`,
+  `.html` directo, si no existe → la página 404 del sitio) y también anota robots (Robots común).
+- El sitio necesita esta regla en su `.htaccess`, antes del bloque de Robots:
+
+```
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{REQUEST_URI} !^/(cms|api|panel)/
+RewriteCond %{REQUEST_URI} (/|\.html)$
+RewriteRule ^ /cms/capa-html.php [L]
+```
+
+Si falta la regla, el sitio se ve como siempre (sin los cambios del panel): nunca se rompe.

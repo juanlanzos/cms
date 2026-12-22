@@ -119,7 +119,8 @@ function cms_capa_pagina_actual(): string
     $path = (string) preg_replace('#/index\.php$#', '/', $path);
     $t = trim($path, '/');
     /* "/faq/" o "/faq" → faq/index.php; "/nosotros" o "/nosotros.php" → nosotros.php */
-    $ids = $t === '' ? ['index.php'] : [$t . '/index.php', preg_replace('#\.php$#', '', $t) . '.php'];
+    $ids = $t === '' ? ['index.php', 'index.html'] : [$t . '/index.php', preg_replace('#\.php$#', '', $t) . '.php', $t . '/index.html',
+        preg_match('#\.html?$#', $t) ? $t : $t . '.html'];
     $pages = cms_pages();
     foreach ($ids as $id) {
         $p = $pages[$id] ?? null;

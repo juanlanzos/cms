@@ -187,6 +187,15 @@ function cms_scan(): array
         }
         $pages[$rel]['count'] = cms_count_parts($rel);
     }
+    /* capa HTML (config 'capa_html' => true): las páginas .html no se reescriben al publicar; los cambios se ponen al
+       vuelo en cada visita (cms/capa-html.php). Para sitios que se publican desde GitHub o se arman con un programa:
+       al volver a publicar el sitio, los cambios del panel no se pierden. */
+    if (!empty(cms_config()['capa_html'])) {
+        foreach ($found as $rel) {
+            $pages[$rel]['php'] = true;
+            $pages[$rel]['url'] = '/' . preg_replace('#(^|/)index\.html?$#', '$1', $rel);
+        }
+    }
     /* páginas PHP (config 'paginas_php'): el molde es lo que arma PHP */
     if (!empty(cms_config()['paginas_php'])) {
         require_once __DIR__ . '/capa.php';

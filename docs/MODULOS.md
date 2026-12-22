@@ -47,3 +47,9 @@ no la próxima publicación pisaría lo actualizado. Lo que llega queda anotado 
 2. Su receptor público chequea `cms_modulo_instalado('<id>')` y responde 404 si no está.
 3. Sus acciones de `api.php` y su pantalla del panel se muestran solo si está instalado.
 4. Subir `cms/VERSION` y anotar la novedad en el README.
+
+## Poner el CMS en otro sitio
+`herramientas/instalar-en-repo.sh <carpeta-web> <central_id> "<Nombre>" <dominio> [git]` copia el código (sin datos
+ni claves) y arma `cms/config.php`. Con `git` (sitios que se publican desde GitHub) el botón ⟳ queda apagado y para
+actualizar se vuelve a correr el script en el repo del sitio. Después, en el servidor: `cms/config.local.php` con
+`central_secreto` (y `setup_code` si se va a usar el panel).

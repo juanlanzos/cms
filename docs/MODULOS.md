@@ -85,6 +85,11 @@ Site Control manda `POST { "pase": "…" }`, con el mismo pase firmado que usan 
 - `actualizar`: baja la última versión (igual que el botón ⟳ Actualizar).
 - `modulo`: instala (`i: true`) o desinstala (`i: false`) el módulo `m`.
 
+**Entrar al panel** (botón "Entrar al Panel" de Site Control): el navegador va a `GET cms/central.php?pase=…` con un pase
+`a: "entrar"`, `e` (mail) y `p` (`"dueno"` = Admin principal; si no, Admin de contenidos). Si la persona no está en
+`cms/data/users.json` se la suma sin clave propia (`central: true`, solo entra desde Site Control). Abre la sesión del
+panel (la misma que lee `cms/sesion-comun.php`, así las pantallas propias del sitio también la reconocen) y lleva a `/cms/`.
+
 Para prenderlo, en `cms/config.php` **del servidor**: `central_id` (el id del sitio en Site Control) y
 `central_secreto` (el mismo `CENTRAL_SECRETO` de Site Control). Nunca va en el repositorio ni por chat.
 Sin secreto queda apagado.

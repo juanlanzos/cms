@@ -2467,7 +2467,8 @@
           [['De dónde', r.familias], ['Quiénes', r.quien], ['Páginas más leídas', r.paginas], ['Errores que encontraron', r.errores]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
           if ((r.ultimas || []).length) box.appendChild(lista('Últimas visitas', r.ultimas.reduce(function (o, u) { o[u[0] + ' · ' + u[1] + ' · ' + u[2]] = u[3]; return o; }, {})));
         } else {
-          box.appendChild(h('p', { html: '<b>' + r.personas + '</b> personas · ' + r.vistas + ' páginas vistas · hoy ' + r.hoy.personas }));
+          box.appendChild(h('p', { html: '<b>' + r.personas + '</b> personas · ' + r.vistas + ' páginas vistas · hoy ' + r.hoy.personas + (r.ahora ? ' · <b>' + r.ahora + '</b> en el sitio ahora' : '') + (r.contactos ? ' · ' + r.contactos + ' contactos' : '') }));
+          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/estadisticas/panel.php', target: '_blank', text: '📈 Informe completo (recorridos, fuentes, contactos, ventas)' })]));
           box.appendChild(barras(r.por_dia, 'personas'));
           [['Páginas más vistas', r.paginas], ['De dónde vienen', r.origenes], ['Celular o compu', r.dispositivos]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
         }

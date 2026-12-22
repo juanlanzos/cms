@@ -24,7 +24,18 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 ### Estadísticas
 - Al instalar pone `<script src="/cms/modulos/estadisticas/contar.js" defer>` antes de `</body>` en las páginas `.html`
   (y el CMS lo suma al publicar). Desinstalar lo saca. Sitios en PHP o publicados desde GitHub: la etiqueta va en su repo.
-- Una persona se reconoce en el día por un hash de IP + navegador con sal propia del sitio; no se guarda la IP.
+- Desde 1.1 (CMS 0.10, traído de San Blas): cada página vista, el tiempo mirando, los clics de contacto (WhatsApp,
+  Instagram, teléfono, mail, formulario, reservar) y de dónde vino (utm, gclid, buscador, red social) se anotan en
+  `cms/data/estadisticas/AAAA-MM-DD.jsonl` (`motor.php`). La persona se reconoce con un número al azar en su navegador
+  (localStorage, sin cookies); no se guarda la IP.
+- Informe completo: `cms/modulos/estadisticas/panel.php` (botón "Informe completo" en 📊 Estadísticas): visitas,
+  fuentes, páginas, recorridos, contactos, ventas, audiencia y visita por visita. Pide estar logueado en el CMS.
+- Ventas (opcional): el sistema de cobro o reservas llama a `venta.php?o=<orden>&t=<total>&d=<pagado>&p=<personas>`
+  como imagen; el informe muestra el código para pegar (Rezdy) y une cada venta con la visita que la trajo.
+- Lo viejo sigue: los días con el contador anterior (`.json`) se suman igual en el resumen, y si llega un aviso del
+  `contar.js` viejo (página en caché) se cuenta como antes (`viejo.php`).
+- San Blas: `cms_est_traer('<ruta>/stats/data')` copia una vez sus datos (mismo formato) y el navegador pasa sus
+  `sba_v/sba_s` a `cms_v/cms_s`, así nadie cuenta como persona nueva.
 
 ### Robots
 - Sitios en HTML: al instalar suma al `.htaccess` un bloque marcado que manda solo a robots y a quienes llegan desde

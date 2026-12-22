@@ -63,18 +63,40 @@ function cms_modulo_estadisticas_desinstalar(): string
 function cms_modulo_estadisticas_resumen(int $n = 30): array
 {
     require_once dirname(__DIR__) . '/comun.php';
-    $dias = cms_dias_leer('estadisticas', $n);
-    $porDia = []; $personas = 0; $vistas = 0; $pag = []; $org = []; $disp = [];
-    foreach ($dias as $dia => $d) {
-        $porDia[$dia] = ['personas' => (int) ($d['personas'] ?? 0), 'vistas' => (int) ($d['vistas'] ?? 0)];
+    require_once __DIR__ . '/motor.php';
+    /* Días con el contador nuevo (.jsonl): se arman desde las visitas. Días viejos (.json): como antes. */
+    $desde = date('Y-m-d', strtotime('-' . ($n - 1) . ' days'));
+    $nuevas = [];
+    foreach (cms_est_visitas($desde, date('Y-m-d')) as $s) $nuevas[$s['dia']][] = $s;
+    $porDia = []; $personas = 0; $vistas = 0; $pag = []; $org = []; $disp = []; $contactos = 0; $quien = [];
+    foreach (cms_dias_leer('estadisticas', $n) as $dia => $d) {
+        if (isset($nuevas[$dia])) {
+            $v = 0; $gente = [];
+            foreach ($nuevas[$dia] as $s) {
+                $gente[$s['v']] = 1; $quien[$s['v']] = 1;
+                $v += count($s['paginas']);
+                foreach ($s['paginas'] as $pg) $pag[$pg['p']] = ($pag[$pg['p']] ?? 0) + 1;
+                if ($s['canal'] !== 'Direct') $org[$s['fuente']] = ($org[$s['fuente']] ?? 0) + 1;
+                else $org['directo'] = ($org['directo'] ?? 0) + 1;
+                $k = in_array($s['disp'], ['Mobile', 'Tablet'], true) ? 'celular' : 'compu';
+                $disp[$k] = ($disp[$k] ?? 0) + 1;
+                $contactos += $s['contacto'] ? 1 : 0;
+            }
+            /* día del cambio: lo que sumó el contador viejo antes de pasar al nuevo también cuenta */
+            $porDia[$dia] = ['personas' => count($gente) + (int) ($d['personas'] ?? 0), 'vistas' => $v + (int) ($d['vistas'] ?? 0), 'visitas' => count($nuevas[$dia])];
+        }
+        if (!isset($nuevas[$dia]) || $d) {
+            if (!isset($nuevas[$dia])) $porDia[$dia] = ['personas' => (int) ($d['personas'] ?? 0), 'vistas' => (int) ($d['vistas'] ?? 0)];
+            foreach (['paginas' => &$pag, 'origenes' => &$org, 'dispositivos' => &$disp] as $k => &$acc) {
+                foreach (($d[$k] ?? []) as $x => $c) $acc[$x] = ($acc[$x] ?? 0) + $c;
+            }
+            unset($acc);
+        }
         $personas += $porDia[$dia]['personas'];
         $vistas += $porDia[$dia]['vistas'];
-        foreach (['paginas' => &$pag, 'origenes' => &$org, 'dispositivos' => &$disp] as $k => &$acc) {
-            foreach (($d[$k] ?? []) as $x => $v) $acc[$x] = ($acc[$x] ?? 0) + $v;
-        }
-        unset($acc);
     }
     $hoy = end($porDia) ?: ['personas' => 0, 'vistas' => 0];
     return ['dias' => $n, 'personas' => $personas, 'vistas' => $vistas, 'hoy' => $hoy, 'por_dia' => $porDia,
-        'paginas' => cms_mapa_top($pag, 15), 'origenes' => cms_mapa_top($org, 15), 'dispositivos' => $disp];
+        'paginas' => cms_mapa_top($pag, 15), 'origenes' => cms_mapa_top($org, 15), 'dispositivos' => $disp,
+        'contactos' => $contactos, 'ahora' => cms_est_ahora()['visitas'] ?? 0];
 }

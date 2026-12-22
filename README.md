@@ -61,6 +61,8 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
   cualquier error, la página sale como siempre. Ver `docs/PAGINAS-PHP.md`.
 - Variables 1.1: HTML simple (enlaces, negrita), nota, copia de cada guardado, `{{precio_numero}}` automático y uso en
   sitios PHP (`cms_variables_empezar()`).
+- Estadísticas 1.1: recorridos, tiempo, clics de contacto, fuentes (utm/gclid) y ventas unidas a la visita, con informe
+  completo (`cms/modulos/estadisticas/panel.php`). Los datos y el contador viejo siguen sirviendo.
 
 ## Novedades v0.9: Variables
 - Módulo **Variables** (mismo nombre que en las tiendas): escribís `{{precio}}` o `{{telefono}}` en cualquier texto y

@@ -34,7 +34,12 @@ Site Control manda `POST { "pase": "…" }`, con el mismo pase firmado que usan 
 
 Para prenderlo, en `cms/config.php` **del servidor**: `central_id` (el id del sitio en Site Control) y
 `central_secreto` (el mismo `CENTRAL_SECRETO` de Site Control). Nunca va en el repositorio ni por chat.
-Sin secreto queda apagado. Lo que llega queda anotado en `cms/data/central.log`.
+Sin secreto queda apagado.
+
+**Sitios que se publican desde GitHub** (Matde, Tasador, Quicklift…): `cms/config.php` va en el repo sin claves y el
+secreto va en `cms/config.local.php`, que existe solo en el servidor (pisa a `config.php`; el repo lo ignora). En esos
+sitios `update_repo` queda vacío: el CMS se actualiza con un PR en el repo del sitio, no con el botón ⟳, porque si
+no la próxima publicación pisaría lo actualizado. Lo que llega queda anotado en `cms/data/central.log`.
 
 ## Agregar un módulo nuevo
 1. Carpeta `cms/modulos/<id>/` (id: solo letras y números) con `modulo.json`:

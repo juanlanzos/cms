@@ -1056,6 +1056,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
     $content = $content ?? cms_content_all($page, array_keys($ids));
     $doc     = $dom['doc'];
     $xp      = new DOMXPath($doc);
+    $capa    = isset($GLOBALS['cms_capa_html'][$page]);
 
     /* 1. cada elemento recibe su direccion de molde (las partes comunes, la suya) */
     $ocultos = cms_hidden_modules($page);
@@ -1092,6 +1093,9 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
         $k = $el->getAttribute('data-cms-p');
         $el->removeAttribute('data-cms-p');
         $s = $schema[cms_base_key($k)] ?? null;
+        /* capa: si el sitio se volvió a armar y en ese lugar ahora hay otra etiqueta, el cambio guardado no se pone
+           (mejor la página como vino que un texto en el lugar equivocado) */
+        if ($s && $capa && !empty($s['tag']) && $s['tag'] !== strtolower($el->tagName)) $s = null;
         $v = $s ? ($content[$k] ?? []) : [];
         $props = $s ? array_flip(cms_allowed_props($s)) : [];
         $dv = array_intersect_key($v, $props);

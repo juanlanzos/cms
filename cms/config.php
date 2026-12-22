@@ -20,6 +20,14 @@
  *   git_path   : carpeta del repo donde va el sitio ('' = la raíz).
  *   git_token  : token de GitHub con permiso de ESCRITURA (Contents: read and write)
  *                solo para ese repo. Se escribe acá en el servidor, nunca por chat.
+ *
+ * Site Control (ver estado, actualizar y módulos desde sites-control, sin entrar al panel):
+ *   central_id      : el id de este sitio en Site Control (ej. 'brandgger').
+ *   central_secreto : el MISMO secreto que tiene Site Control (CENTRAL_SECRETO), 32 caracteres o más.
+ *                     Se escribe acá en el servidor, nunca por chat ni en el repositorio. Vacío = apagado.
+ *
+ * Formularios (módulo): site_domains = dominios propios además del que está en la barra
+ *   (ej. ['misitio.com', 'misitio.com.ar']); lo que llega desde otro sitio se toma como spam.
  */
 return [
     'site_name'     => 'Sitio del cliente',
@@ -31,4 +39,7 @@ return [
     'git_branch'    => 'contenido',
     'git_path'      => '',
     'git_token'     => '',
+    'central_id'      => '',
+    'central_secreto' => '',
+    'site_domains'    => [],
 ];

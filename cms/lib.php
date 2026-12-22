@@ -1359,6 +1359,7 @@ function cms_touch_abs(string $abs): void
 }
 
 require_once __DIR__ . '/git.php';
+require_once __DIR__ . '/modulos.php';
 
 /* ───────────────────────── borrador / activa ───────────────────────── */
 

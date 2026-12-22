@@ -9,12 +9,15 @@ function cms_estadisticas_paginas(): array
 {
     $o = [];
     $base = cms_site_dir();
+    /* Si el CMS ya conoce las páginas del sitio, solo esas (así no toca firmas de mail, verificaciones de Google, etc.). */
+    foreach (array_keys(cms_pages()) as $p) if (is_file($base . '/' . $p)) $o[] = $base . '/' . $p;
+    if ($o) return $o;
     $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
         new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS),
         function ($f) use ($base) {
             $rel = substr($f->getPathname(), strlen($base) + 1);
-            if ($f->isDir()) return !preg_match('#^(cms|wp-|work|test|node_modules|_app|\.)#', $rel) && substr_count($rel, '/') < 6;
-            return preg_match('/\.html?$/i', $f->getFilename()) === 1;
+            if ($f->isDir()) return !preg_match('#^(cms|wp-|work|test|node_modules|_app|\.)|firma#i', $rel) && substr_count($rel, '/') < 6;
+            return preg_match('/\.html?$/i', $f->getFilename()) === 1 && !preg_match('/^(google|yandex|bing|firma)|firma/i', $f->getFilename());
         }
     ));
     foreach ($it as $f) $o[] = $f->getPathname();

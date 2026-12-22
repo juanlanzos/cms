@@ -12,6 +12,9 @@ declare(strict_types=1);
  *   estado     → versión del CMS (VERSION y commit), si hay una nueva en GitHub y los módulos.
  *   actualizar → baja la última versión del CMS (igual que el botón ⟳ Actualizar del panel).
  *   modulo     → instala o desinstala un módulo.
+ *   entrar     → (GET ?pase=…, desde el navegador) abre el panel del CMS sin clave. El pase lleva e (mail) y p
+ *                ("dueno" = Admin principal, si no Admin de contenidos). Si la persona no está en users.json se la
+ *                suma (sin clave propia: solo entra desde Site Control). Redirige a /cms/.
  *
  * El secreto va en config.php del servidor (central_secreto, 32 caracteres o más), NUNCA en el repositorio ni por
  * chat. Sin secreto, todo esto queda apagado (responde 503).
@@ -46,7 +49,7 @@ function central_verificar(string $valor, string $secreto, string $miSitio, int 
     if (!hash_equals(central_firmar($contenido, $secreto), $firma)) return [false, 'firma inválida'];
     $p = json_decode(central_b64url_decode($contenido), true);
     if (!is_array($p) || !is_string($p['n'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{16,40}$/', $p['n'])) return [false, 'pase mal formado'];
-    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo'], true)) return [false, 'acción desconocida'];
+    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar'], true)) return [false, 'acción desconocida'];
     if (($p['d'] ?? '') !== $miSitio) return [false, 'el pase es para otro sitio'];
     $x = $p['x'] ?? null;
     if (!is_int($x) || $x < $ahora || $x > $ahora + 90) return [false, 'pase vencido'];
@@ -77,17 +80,56 @@ function central_log(string $texto): void
     @file_put_contents(cms_data() . '/central.log', date('c') . ' ' . $texto . "\n", FILE_APPEND | LOCK_EX);
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') central_out(405, ['ok' => false, 'error' => 'Solo POST']);
 $conf = cms_config();
 $secreto = (string) ($conf['central_secreto'] ?? '');
 $miSitio = (string) ($conf['central_id'] ?? '');
+$ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+
+/* Entrar al panel desde Site Control: GET ?pase=… en el navegador de la persona. */
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['pase'])) {
+    $error = function (string $motivo): void {
+        http_response_code(403);
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><meta charset="utf-8"><title>No se pudo entrar</title><body style="font-family:sans-serif;max-width:32rem;margin:4rem auto">'
+            . '<h1>No se pudo entrar</h1><p>' . htmlspecialchars($motivo) . '.</p><p>Volvé a Site Control y tocá otra vez <b>Entrar al Panel</b>.</p>';
+        exit;
+    };
+    if (strlen($secreto) < 32 || $miSitio === '') $error('Este sitio todavía no está conectado a Site Control');
+    [$ok, $r] = central_verificar((string) $_GET['pase'], $secreto, $miSitio, time());
+    if (!$ok) { central_log("entrar rechazado ($r) IP $ip"); $error($r === 'pase vencido' ? 'El pase venció' : 'El pase no es válido'); }
+    $p = $r;
+    if ($p['a'] !== 'entrar') $error('El pase no es para entrar');
+    $mail = strtolower(trim((string) ($p['e'] ?? '')));
+    if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) $error('El pase no trae un mail válido');
+    if (!central_usar($p['n'], (int) $p['x'])) $error('Ese pase ya se usó');
+    $rol = ($p['p'] ?? '') === 'dueno' ? 'super' : 'editor';
+    $users = cms_users();
+    if (!isset($users[$mail])) {
+        // Sin clave propia: una al azar que nadie conoce (solo se entra desde Site Control).
+        $users[$mail] = ['role' => $rol, 'hash' => password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT), 'central' => true];
+        cms_save_users($users);
+    } elseif (!empty($users[$mail]['central']) && ($users[$mail]['role'] ?? '') !== $rol) {
+        $users[$mail]['role'] = $rol;
+        cms_save_users($users);
+    }
+    cms_session();
+    session_regenerate_id(true);
+    $_SESSION['user'] = $mail;
+    central_log("entró $mail desde Site Control (IP $ip)");
+    header('Cache-Control: no-store');
+    header('Location: ./');
+    http_response_code(303);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') central_out(405, ['ok' => false, 'error' => 'Solo POST']);
 if (strlen($secreto) < 32 || $miSitio === '') central_out(503, ['ok' => false, 'error' => 'acceso central apagado en este sitio']);
 
 $in = json_decode((string) file_get_contents('php://input'), true);
-$ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
 [$ok, $r] = central_verificar(is_array($in) ? (string) ($in['pase'] ?? '') : '', $secreto, $miSitio, time());
 if (!$ok) { central_log("rechazado ($r) IP $ip"); central_out(403, ['ok' => false, 'error' => $r]); }
 $p = $r;
+if ($p['a'] === 'entrar') central_out(400, ['ok' => false, 'error' => 'entrar se hace desde el navegador (GET ?pase=)']);
 if (!central_usar($p['n'], (int) $p['x'])) central_out(403, ['ok' => false, 'error' => 'pase ya usado']);
 
 require_once __DIR__ . '/updater.php';

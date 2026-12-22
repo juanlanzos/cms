@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.10.1: entrar al panel desde Site Control
+- Botón "Entrar al Panel" de Site Control: entra sin clave con un pase de un solo uso (`cms/central.php?pase=…`).
+  Detalle en `docs/MODULOS.md`.
+
 ## Novedades v0.10: páginas PHP
 - El CMS ahora edita también páginas que arma PHP, sin tocar el código: los cambios se ponen en cada visita y, ante
   cualquier error, la página sale como siempre. Ver `docs/PAGINAS-PHP.md`.

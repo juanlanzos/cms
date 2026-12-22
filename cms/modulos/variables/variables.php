@@ -1,8 +1,11 @@
 <?php
 declare(strict_types=1);
-/* Módulo Variables: {{nombre}} en cualquier texto se cambia por su valor al publicar.
-   En el editor se ve {{nombre}} (así se puede seguir editando); en el sitio publicado, el valor.
-   Un valor puede usar otra variable ({{whatsapp}} dentro de {{contacto}}). Lo que no existe queda a la vista. */
+/* Módulo Variables: {{nombre}} en cualquier texto se cambia por su valor.
+   - Sitios HTML: al publicar (en el editor se sigue viendo {{nombre}}).
+   - Sitios PHP: al mandar la página (cms_variables_empezar() en una cabecera común, ver docs/MODULOS.md).
+   Un valor puede usar otra variable ({{precio}} dentro de {{barra}}) y llevar HTML simple (enlaces, negrita).
+   {{algo_numero}} sale solo: los números de {{algo}} (ej. 635 de "$635"), para datos de Google.
+   Lo que no existe queda a la vista. Cada guardado deja una copia en data/backups/variables/. */
 
 function cms_variables_archivo(): string { return cms_data() . '/variables.json'; }
 
@@ -34,16 +37,25 @@ function cms_variables_guardar(array $lista): array
         if ($n === '') throw new InvalidArgumentException('"' . $crudo . '" no sirve como nombre: usá letras sin acento, números, - o _ (ej. precio_clase)');
         if (isset($vistos[$n])) throw new InvalidArgumentException('La variable {{' . $n . '}} está dos veces');
         $vistos[$n] = 1;
-        $o[] = ['nombre' => $n, 'valor' => mb_substr((string) ($v['valor'] ?? ''), 0, 2000), 'nota' => mb_substr((string) ($v['nota'] ?? ''), 0, 200)];
+        $o[] = ['nombre' => $n, 'valor' => cms_variables_sanear(mb_substr((string) ($v['valor'] ?? ''), 0, 5000)), 'nota' => trim(strip_tags(mb_substr((string) ($v['nota'] ?? ''), 0, 200)))];
     }
     if (count($o) > 300) throw new InvalidArgumentException('Hasta 300 variables');
-    cms_write_json(cms_variables_archivo(), ['variables' => $o, 'actualizado' => date('c')]);
+    $f = cms_variables_archivo();
+    if (is_file($f)) {
+        $vdir = cms_data('backups/variables');
+        @copy($f, $vdir . '/' . date('Ymd-His') . '.json');
+        $todas = (array) glob($vdir . '/*.json'); sort($todas);
+        while (count($todas) > 50) @unlink((string) array_shift($todas));
+    }
+    cms_write_json($f, ['variables' => $o, 'actualizado' => date('c')]);
     return $o;
 }
 
 /** Mapa nombre => valor ya resuelto (las variables dentro de otras, hasta 3 niveles). */
 function cms_variables_mapa(): array
 {
+    static $cache = null;
+    if ($cache !== null) return $cache;
     $m = [];
     foreach (cms_variables_leer() as $v) $m[$v['nombre']] = $v['valor'];
     for ($i = 0; $i < 3; $i++) {
@@ -54,7 +66,10 @@ function cms_variables_mapa(): array
             }, $val);
         }
     }
-    return $m;
+    foreach ($m as $k => $val) {
+        if (!isset($m[$k . '_numero'])) $m[$k . '_numero'] = (string) preg_replace('/[^0-9.]/', '', strip_tags($val));
+    }
+    return $cache = $m;
 }
 
 /** Cambia {{nombre}} por su valor en el HTML publicado. Texto: se escapa; dentro de atributos (href="tel:{{tel}}") también. */
@@ -65,12 +80,12 @@ function cms_variables_poner(string $html): string
     if (!$m) return $html;
     $html = (string) preg_replace_callback('/\{\{\s*([a-z0-9_-]+)\s*\}\}/i', function ($x) use ($m) {
         $n = strtolower($x[1]);
-        return isset($m[$n]) ? htmlspecialchars($m[$n], ENT_QUOTES, 'UTF-8') : $x[0];
+        return isset($m[$n]) ? $m[$n] : $x[0];
     }, $html);
     /* en links (href="tel:{{tel}}") el editor guarda las llaves codificadas: %7B%7Btel%7D%7D */
     return (string) preg_replace_callback('/%7B%7B([a-z0-9_-]+)%7D%7D/i', function ($x) use ($m) {
         $n = strtolower($x[1]);
-        return isset($m[$n]) ? str_replace(' ', '%20', htmlspecialchars($m[$n], ENT_QUOTES, 'UTF-8')) : $x[0];
+        return isset($m[$n]) ? str_replace(' ', '%20', htmlspecialchars(strip_tags($m[$n]), ENT_QUOTES, 'UTF-8')) : $x[0];
     }, $html);
 }
 
@@ -93,4 +108,65 @@ function cms_variables_republicar(string $quien): int
     $n = 0;
     foreach (array_keys(cms_pages()) as $p) { cms_publish($p, $quien); $n++; }
     return $n;
+}
+
+/** Sitios PHP: cambia las variables en toda la página que se está mandando (llamar una vez, arriba de todo).
+    No cambia nada si se está editando la página (?cms_edit o ?sba_edit): ahí se ve {{nombre}}. */
+function cms_variables_empezar(): void
+{
+    if (!empty($GLOBALS['cms_variables_on'])) return;
+    $GLOBALS['cms_variables_on'] = true;
+    if (isset($_GET['cms_edit']) || isset($_GET['sba_edit'])) return;
+    if (!cms_modulo_instalado('variables')) return;
+    ob_start('cms_variables_poner');
+}
+
+/** Deja solo HTML simple (enlaces, negrita, cursiva, span con clase, saltos): nada de scripts ni estilos. */
+function cms_variables_sanear(string $html): string
+{
+    $html = trim($html);
+    if ($html === '' || strpos($html, '<') === false) return $html;
+    $ok = ['br' => ['class'], 'strong' => ['class'], 'b' => ['class'], 'em' => ['class'], 'i' => ['class'], 'u' => ['class'],
+           'span' => ['class'], 'a' => ['class', 'href', 'target', 'rel', 'title']];
+    $doc = new DOMDocument();
+    $prev = libxml_use_internal_errors(true);
+    $doc->loadHTML('<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body>'
+        . $html . '</body></html>', LIBXML_NOERROR | LIBXML_NOWARNING);
+    libxml_clear_errors(); libxml_use_internal_errors($prev);
+    $body = $doc->getElementsByTagName('body')->item(0);
+    if (!$body) return '';
+    $limpiar = function (DOMNode $padre) use (&$limpiar, $ok) {
+        foreach (iterator_to_array($padre->childNodes) as $n) {
+            if ($n instanceof DOMText) continue;
+            if (!($n instanceof DOMElement)) { $padre->removeChild($n); continue; }
+            $tag = strtolower($n->tagName);
+            if (in_array($tag, ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'svg', 'link', 'meta'], true)) { $padre->removeChild($n); continue; }
+            if (!isset($ok[$tag])) { $limpiar($n); while ($n->firstChild) $padre->insertBefore($n->firstChild, $n); $padre->removeChild($n); continue; }
+            foreach (iterator_to_array($n->attributes ?? []) as $at) {
+                $nom = strtolower($at->nodeName);
+                if (!in_array($nom, $ok[$tag], true)) { $n->removeAttribute($at->nodeName); continue; }
+                if ($nom === 'href') {
+                    $h = trim((string) $at->nodeValue);
+                    if (!($h === '' || $h[0] === '#' || $h[0] === '/' || preg_match('#^(https?://|mailto:|tel:)#i', $h))) $n->setAttribute('href', '#');
+                }
+            }
+            $limpiar($n);
+        }
+    };
+    $limpiar($body);
+    $out = '';
+    foreach ($body->childNodes as $n) $out .= $doc->saveHTML($n);
+    return trim($out);
+}
+
+/** Trae variables de un archivo viejo con forma {"vars": {nombre: {value, note}}} (ej. San Blas). Solo si todavía no hay. */
+function cms_variables_traer(string $archivo): int
+{
+    if (is_file(cms_variables_archivo()) || !is_file($archivo)) return 0;
+    $d = json_decode((string) file_get_contents($archivo), true);
+    $lista = [];
+    foreach ((array) ($d['vars'] ?? []) as $k => $v) $lista[] = ['nombre' => (string) $k, 'valor' => (string) ($v['value'] ?? ''), 'nota' => (string) ($v['note'] ?? '')];
+    if (!$lista) return 0;
+    cms_variables_guardar($lista);
+    return count($lista);
 }

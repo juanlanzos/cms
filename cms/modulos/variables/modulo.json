@@ -2,6 +2,6 @@
   "id": "variables",
   "nombre": "Variables",
   "descripcion": "Escribís {{precio}}, {{telefono}} o {{horario}} en cualquier texto del sitio y al publicar se cambia por su valor. Si cambia un precio o un teléfono, se cambia en un solo lugar y se vuelven a publicar todas las páginas.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "datos": ["variables.json"]
 }

@@ -2264,7 +2264,7 @@
   function renderVariables() {
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: 'Variables' }),
-      h('p', { class: 'muted', text: 'Escribí {{nombre}} en cualquier texto del sitio (ej. {{precio_clase}} o {{telefono}}). En el editor se ve así; en el sitio publicado aparece el valor. Al guardar se vuelven a publicar todas las páginas.' })
+      h('p', { class: 'muted', text: 'Escribí {{nombre}} en cualquier texto del sitio (ej. {{precio_clase}} o {{telefono}}). En el editor se ve así; en el sitio publicado aparece el valor. {{precio_numero}} sale solo: los números de {{precio}}. Al guardar se vuelven a publicar todas las páginas.' })
     ]));
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(box);
@@ -2277,12 +2277,14 @@
       var lista = h('div', { class: 'stack' });
       function fila(v) {
         var n = h('input', { type: 'text', value: v.nombre || '', placeholder: 'nombre (ej. precio_clase)' });
-        var val = h('input', { type: 'text', value: v.valor || '', placeholder: 'valor (ej. $ 15.000)' });
+        var val = h('input', { type: 'text', value: v.valor || '', placeholder: 'valor (ej. $ 15.000). Podés usar un enlace <a href="/ofertas/">…</a>' });
+        var nota = h('input', { type: 'text', value: v.nota || '', placeholder: 'para qué es (opcional)' });
         var donde = usos[v.nombre] ? 'Se usa en: ' + usos[v.nombre].join(', ') : (v.nombre ? 'Todavía no se usa en ninguna página' : '');
-        var f = { n: n, val: val };
+        var f = { n: n, val: val, nota: nota };
         var el = h('div', { class: 'card' }, [
           h('label', { class: 'field' }, [h('span', { text: 'Nombre' }), n]),
           h('label', { class: 'field' }, [h('span', { text: 'Valor' }), val, donde ? h('small', { class: 'muted', text: donde }) : null]),
+          h('label', { class: 'field' }, [h('span', { text: 'Nota' }), nota]),
           h('button', { class: 'btn', title: 'Quitar esta variable', on: { click: function () { filas.splice(filas.indexOf(f), 1); lista.removeChild(el); } } }, ['✕ Quitar'])
         ]);
         filas.push(f); lista.appendChild(el);
@@ -2293,7 +2295,7 @@
       box.appendChild(h('button', { class: 'btn', on: { click: function () { fila({}); } } }, ['+ Agregar variable']));
       var bSave = h('button', { class: 'btn primary', on: { click: function () {
         bSave.disabled = true;
-        api('variables_save', { variables: filas.map(function (f) { return { nombre: f.n.value, valor: f.val.value }; }) })
+        api('variables_save', { variables: filas.map(function (f) { return { nombre: f.n.value, valor: f.val.value, nota: f.nota.value }; }) })
           .then(function (r) { toast('Guardado ✔ (' + r.republicadas + ' páginas publicadas de nuevo)'); dibujar(r); })
           .catch(function (e) { toast(e.message, true); }).then(function () { bSave.disabled = false; });
       } } }, ['Guardar y publicar']);

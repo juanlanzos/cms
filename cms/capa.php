@@ -150,6 +150,17 @@ function cms_capa_empezar(): void
     }
 }
 
+/**
+ * Cierra la capa ya (pone los cambios y suelta el HTML al buffer de abajo). Para páginas que abren su propio buffer
+ * ANTES del CMS y lo cierran al final (ej. San Blas arma el FAQ con la página entera): llamarla antes de su
+ * ob_get_clean(), si no, ese ob_get_clean() se llevaría el buffer de la capa sin los cambios.
+ */
+function cms_capa_cerrar(): void
+{
+    $st = ob_get_status();
+    if (!empty($GLOBALS['cms_capa_pagina']) && ($st['name'] ?? '') === 'cms_capa_poner') ob_end_flush();
+}
+
 /** Pone los cambios sobre el HTML que armó PHP. Ante cualquier problema devuelve el HTML tal cual. */
 function cms_capa_poner(string $html): string
 {

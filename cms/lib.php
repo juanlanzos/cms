@@ -1728,6 +1728,10 @@ function cms_save_site_code(string $head, string $body): void
 function cms_inject_code(string $html): string
 {
     $c = cms_site_code();
+    if (function_exists('cms_modulo_instalado') && cms_modulo_instalado('estadisticas')) {
+        require_once __DIR__ . '/modulos/estadisticas/instalar.php';
+        $html = cms_estadisticas_poner($html);
+    }
     if (trim($c['head']) !== '') {
         $html = (string) preg_replace_callback('#<head\b[^>]*>#i', fn($m) => $m[0] . "\n<!-- cms:codigo-head -->\n" . $c['head'] . "\n<!-- /cms:codigo-head -->", $html, 1);
     }

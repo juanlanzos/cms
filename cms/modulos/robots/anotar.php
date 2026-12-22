@@ -34,6 +34,12 @@ if (!function_exists('cms_robots_anotar')) {
                 return $d;
             });
             if (random_int(1, 500) === 1) cms_dias_limpiar('robots');
+            /* informe completo (robots uno por uno, verificación, Search Console, Bing, bitácora) */
+            if (class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+                require_once __DIR__ . '/informe/lib/base.php';
+                anotar_en_informe($ua, (string) ($_SERVER['HTTP_REFERER'] ?? ''), (string) (parse_url($pedido, PHP_URL_QUERY) ?? ''),
+                    (string) (parse_url($ruta ?? $pedido, PHP_URL_PATH) ?? '/'), (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $estado);
+            }
         } catch (Throwable $e) {
             // anotar nunca rompe la página
         }

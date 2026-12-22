@@ -283,7 +283,7 @@
 
   function boot() {
     api('state').then(function (d) {
-      S.user = d.user; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
+      S.user = d.user; S.name = d.name; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
       S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || []; S.propios = d.propios || [];
       /* el admin principal vuelve al modo en el que estaba */
       var guardado = '';
@@ -291,7 +291,11 @@
       S.mode = d.user.role === 'super' ? (guardado === 'editor' ? 'editor' : 'super') : 'editor';
       var sg = document.getElementById('modeSeg');
       if (sg) Array.prototype.forEach.call(sg.children, function (x) { x.classList.toggle('on', x.getAttribute('data-mode') === S.mode); x.setAttribute('aria-pressed', String(x.getAttribute('data-mode') === S.mode)); });
+      S.editor = d.editor !== false;
+      if (!S.editor) document.getElementById('app').classList.add('sin-editor');
       fillPages(d.pages);
+      /* el panel arranca en el Inicio (#editar abre directo el editor) */
+      if (!(S.editor && location.hash === '#editar' && Object.keys(S.pages || {}).length)) { S.view = 'inicio'; render(); }
     }).catch(function (e) { toast(e.message, true); });
   }
 
@@ -509,6 +513,8 @@
     }).catch(function (e) { toast(e.message, true); })
       .then(function () { btnUpdate.disabled = false; });
   }
+  var btnHome = document.getElementById('btnHome');
+  if (btnHome) btnHome.addEventListener('click', function () { S.view = S.view === 'inicio' && S.editor ? 'main' : 'inicio'; render(); });
   var btnPages = document.getElementById('btnPages');
   if (btnPages) btnPages.addEventListener('click', function () { S.view = (S.view === 'pages' || S.view === 'newpage') ? 'main' : 'pages'; render(); });
   var btnSettings = document.getElementById('btnSettings');
@@ -524,7 +530,7 @@
 
   /* los botones de arriba se marcan segun la vista abierta */
   function markTop() {
-    [['btnPages', ['pages', 'newpage']], ['btnModules', ['modules']], ['btnNav', ['nav']], ['btnSections', ['sections']], ['btnAdd', ['library']], ['btnSettings', ['settings', 'users']]].forEach(function (x) {
+    [['btnHome', ['inicio']], ['btnPages', ['pages', 'newpage']], ['btnModules', ['modules']], ['btnNav', ['nav']], ['btnSections', ['sections']], ['btnAdd', ['library']], ['btnSettings', ['settings', 'users']]].forEach(function (x) {
       var b = document.getElementById(x[0]);
       if (b) b.classList.toggle('on', x[1].indexOf(S.view) >= 0);
     });
@@ -722,8 +728,16 @@
     var vista = S.view + '|' + (S.focus || '') + '|' + (S.sel ? 1 : 0);
     if (vista !== S.lastView) { side.scrollTop = 0; S.lastView = vista; }
     markTop();
+    if (S.view === 'main' && (!S.editor || !Object.keys(S.pages || {}).length)) S.view = 'inicio';
+    /* sobre la página: el Inicio (tarjetas) o la pantalla de un módulo; sin editor, el Inicio queda siempre de fondo */
+    var conFrame = S.view === 'propio' || (!S.editor && (S.view === 'estadisticas' || S.view === 'robots'));
+    var conInicio = !conFrame && (S.view === 'inicio' || !S.editor);
     var capa = document.getElementById('propioFrame');
-    if (capa && S.view !== 'propio') capa.parentNode.removeChild(capa);
+    if (capa && !conFrame) capa.parentNode.removeChild(capa);
+    var ini = document.getElementById('inicioCapa');
+    if (ini && !conInicio) ini.parentNode.removeChild(ini);
+    if (conInicio) pintarInicio();
+    if (S.view === 'inicio') return renderInicio();
     if (S.view === 'propio') return renderPropio();
     if (S.view === 'users') return renderUsers();
     if (S.view === 'form') return renderForm();
@@ -834,7 +848,7 @@
       box.appendChild(ul);
     }
     side.appendChild(box);
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = S.editor ? 'main' : 'inicio'; render(); } } }, [S.editor ? '← Volver al editor' : '← Volver al inicio'])]));
   }
 
   /* ===== Secciones (agregar, sacar, ordenar) ===== */
@@ -959,7 +973,7 @@
       box.appendChild(h('p', { class: 'muted small', text: 'Después de agregarla, tocá sus textos y fotos en la página para cambiarlos. Los cambios se ven al instante y salen al sitio cuando tocás Publicar (arriba a la derecha).' }));
       side.appendChild(box);
     }
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = S.editor ? 'main' : 'inicio'; render(); } } }, [S.editor ? '← Volver al editor' : '← Volver al inicio'])]));
     /* las secciones son contenido: se publican igual en los dos modos */
     side.appendChild(saveBar('Publicar', publishContent));
   }
@@ -1115,7 +1129,7 @@
     }
     pintar();
     api('library').then(function (d) { lib = d; pintar(); }).catch(function (e) { toast(e.message, true); });
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = S.editor ? 'main' : 'inicio'; render(); } } }, [S.editor ? '← Volver al editor' : '← Volver al inicio'])]));
   }
 
   /* ===== Módulos ===== */
@@ -1244,7 +1258,7 @@
           det
         ]));
       });
-      side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+      side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = S.editor ? 'main' : 'inicio'; render(); } } }, [S.editor ? '← Volver al editor' : '← Volver al inicio'])]));
     }).catch(function (e) { toast(e.message, true); });
   }
 
@@ -2117,7 +2131,7 @@
     pintar();
     side.appendChild(h('div', { class: 'card' }, [
       h('p', { class: 'muted small', html: '<b>Borrador</b>: la página sale del sitio pero se puede seguir editando. <b>Activar</b>: se publica con lo último guardado. La de inicio y la de error no se pueden pasar a borrador ni borrar.' }),
-      h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])
+      h('button', { class: 'btn', on: { click: function () { S.view = S.editor ? 'main' : 'inicio'; render(); } } }, [S.editor ? '← Volver al editor' : '← Volver al inicio'])
     ]));
   }
 
@@ -2147,6 +2161,7 @@
   }
 
   function renderSettings() {
+    S.volverA = 'settings';
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: '⚙ Configuración' }),
       h('p', { class: 'muted', text: 'Elegí qué páginas puede ver y editar el admin de contenidos, y habilitá de una vez todos los textos, fotos o links que quieras.' })
@@ -2265,7 +2280,7 @@
         ])
       ]));
     }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = S.editor ? 'main' : 'inicio'; render(); } } }, [S.editor ? '← Volver al editor' : '← Volver al inicio'])]));
   }
 
   /* ===== Variables: {{nombre}} en los textos, se cambia al publicar ===== */
@@ -2277,7 +2292,7 @@
     ]));
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(box);
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
 
     function dibujar(datos) {
       box.innerHTML = '';
@@ -2322,7 +2337,7 @@
     ]));
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(box);
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
 
     function inp(type, val, ph) { return h('input', { type: type, value: val == null ? '' : String(val), placeholder: ph || '' }); }
     function fld(label, el, help) {
@@ -2409,7 +2424,7 @@
     ]));
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(box);
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
 
     function pintar(lista) {
       box.innerHTML = '';
@@ -2440,6 +2455,7 @@
 
   function renderResumen(id) {
     var esRob = id === 'robots';
+    if (!S.editor) ponerFrame(esRob ? 'modulos/robots/informe/' : 'modulos/estadisticas/panel.php', esRob ? 'Robots' : 'Estadísticas');
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: esRob ? 'Robots' : 'Estadísticas' }),
       h('p', { class: 'muted', text: esRob ? 'Robots de buscadores e IA que leen el sitio, y personas que llegan desde una IA o un buscador.' : 'Personas que visitaron el sitio (sin cookies; los robots no cuentan).' })
@@ -2449,7 +2465,7 @@
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(h('div', { class: 'card' }, [sel]));
     side.appendChild(box);
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
 
     function lista(titulo, obj) {
       var ks = Object.keys(obj || {});
@@ -2471,13 +2487,14 @@
         box.innerHTML = '';
         if (esRob) {
           box.appendChild(h('p', { html: '<b>' + r.total + '</b> visitas anotadas' }));
+          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/robots/informe/', target: '_blank', text: '📈 Informe completo (robots uno por uno, Search Console, Bing, bitácora)' })]));
           box.appendChild(barras(r.por_dia));
           if (r.sitio_php) box.appendChild(h('p', { class: 'muted', text: 'Sitio en PHP: se anota desde el encabezado común (anotar.php).' }));
           [['De dónde', r.familias], ['Quiénes', r.quien], ['Páginas más leídas', r.paginas], ['Errores que encontraron', r.errores]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
           if ((r.ultimas || []).length) box.appendChild(lista('Últimas visitas', r.ultimas.reduce(function (o, u) { o[u[0] + ' · ' + u[1] + ' · ' + u[2]] = u[3]; return o; }, {})));
         } else {
           box.appendChild(h('p', { html: '<b>' + r.personas + '</b> personas · ' + r.vistas + ' páginas vistas · hoy ' + r.hoy.personas + (r.ahora ? ' · <b>' + r.ahora + '</b> en el sitio ahora' : '') + (r.contactos ? ' · ' + r.contactos + ' contactos' : '') }));
-          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/estadisticas/panel.php', target: '_blank', text: '📈 Informe completo (recorridos, fuentes, contactos, ventas)' })]));
+          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/estadisticas/panel.php', target: '_blank', text: '📈 Informe completo (recorridos, fuentes, contactos)' })]));
           box.appendChild(barras(r.por_dia, 'personas'));
           [['Páginas más vistas', r.paginas], ['De dónde vienen', r.origenes], ['Celular o compu', r.dispositivos]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
         }
@@ -2532,15 +2549,66 @@
     if (!m) { S.view = 'settings'; return render(); }
     side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: m.icono + ' ' + m.nombre }), h('p', { class: 'muted', text: m.descripcion || 'Módulo propio de este sitio.' })]));
     side.appendChild(h('div', { class: 'card' }, [h('a', { class: 'btn', href: m.pantalla, target: '_blank', text: 'Abrir en otra pestaña ↗' })]));
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
+    ponerFrame(m.pantalla, m.nombre);
+  }
+
+  /** Muestra una pantalla (de un módulo) encima de la página, en el lugar grande del panel. */
+  function ponerFrame(url, titulo) {
     var capa = document.getElementById('propioFrame');
     if (!capa) {
-      capa = h('iframe', { id: 'propioFrame', title: m.nombre, style: 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:5' });
+      capa = h('iframe', { id: 'propioFrame', title: titulo, style: 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:5' });
       var st = frame.parentNode;
       if (getComputedStyle(st).position === 'static') st.style.position = 'relative';
       st.appendChild(capa);
     }
-    if (capa.getAttribute('src') !== m.pantalla) capa.setAttribute('src', m.pantalla);
+    if (capa.getAttribute('src') !== url) capa.setAttribute('src', url);
+  }
+
+  /** Botón para volver a donde se vino: el Inicio o Configuración. */
+  function volverBtn() {
+    var aInicio = S.volverA !== 'settings' || !S.user || S.user.role !== 'super';
+    return h('button', { class: 'btn', on: { click: function () { S.view = aInicio ? 'inicio' : 'settings'; render(); } } }, [aInicio ? '← Volver al inicio' : '← Volver a Configuración']);
+  }
+
+  /* ===== Inicio: todo lo que tiene este sitio, en tarjetas ===== */
+
+  function tarjetasInicio() {
+    var t = [], mods = S.modulos || [], hay = Object.keys(S.pages || {}).length, sup = S.user && S.user.role === 'super';
+    function ir(v, extra) { return function () { S.volverA = 'inicio'; if (extra) extra(); S.view = v; render(); }; }
+    if (S.editor && hay) t.push(['✏️', 'Editar páginas', 'Cambiá textos, fotos y links de las ' + hay + ' páginas.', ir('main')]);
+    if (S.editor && hay) t.push(['📄', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ir('pages')]);
+    if (mods.indexOf('estadisticas') >= 0) t.push(['📊', 'Estadísticas', 'Quién visita el sitio, qué mira y de dónde viene.', ir('estadisticas')]);
+    if (mods.indexOf('blog') >= 0) t.push(['📝', 'Blog', 'Escribir y publicar notas.', ir('blog')]);
+    if (mods.indexOf('formularios') >= 0 && sup) t.push(['✉', 'Formulario de contacto', 'A quién llegan los mensajes y los últimos recibidos.', ir('form')]);
+    if (mods.indexOf('variables') >= 0 && S.editor) t.push(['🔤', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ir('variables')]);
+    if (mods.indexOf('robots') >= 0) t.push(['🤖', 'Robots', 'Google, Bing y las IA que leen el sitio.', ir('robots')]);
+    (S.propios || []).forEach(function (m) { t.push([m.icono || '📦', m.nombre, m.descripcion || 'Propio de este sitio.', ir('propio', function () { S.propio = m.id; })]); });
+    if (sup) t.push(['🧩', 'Módulos', 'Instalar o desinstalar funciones.', ir('modulos')]);
+    if (sup) t.push(['👥', 'Usuarios', 'Quién entra al panel.', ir('users')]);
+    if (sup) t.push(['⚙', 'Configuración', 'Qué se edita, copias y mantenimiento.', function () { S.view = 'settings'; render(); }]);
+    return t;
+  }
+
+  function pintarInicio() {
+    var capa = document.getElementById('inicioCapa');
+    var st = frame.parentNode;
+    if (!capa) {
+      capa = h('div', { id: 'inicioCapa', class: 'inicio' });
+      if (getComputedStyle(st).position === 'static') st.style.position = 'relative';
+      st.appendChild(capa);
+    }
+    capa.innerHTML = '';
+    capa.appendChild(h('h1', { text: (S.name || document.querySelector('.brand').textContent) }));
+    capa.appendChild(h('p', { class: 'muted', text: S.editor ? 'Elegí qué querés hacer.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.' }));
+    capa.appendChild(h('div', { class: 'tarjetas' }, tarjetasInicio().map(function (x) {
+      return h('button', { class: 'tarjeta', on: { click: x[3] } }, [h('span', { class: 'ic', text: x[0] }), h('b', { text: x[1] }), h('span', { class: 'muted', text: x[2] })]);
+    })));
+  }
+
+  function renderInicio() {
+    S.volverA = 'inicio';
+    side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: '🏠 Inicio' }), h('p', { class: 'muted', text: 'Todo lo que tiene este sitio. Tocá una tarjeta para abrirla.' })]));
   }
 
   /* ===== Blog: notas (módulo blog) ===== */
@@ -2550,7 +2618,7 @@
       h('p', { class: 'muted', text: 'Notas del blog. Lo que se guarda como "Publicada" se ve enseguida en el sitio.' })]));
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(box);
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
     function lista() {
       api('blog_lista').then(function (r) {
         box.innerHTML = '';
@@ -2673,7 +2741,7 @@
       h('a', { class: 'btn', href: 'installer/descargar.php' }, ['⬇ Descargar instalador']),
       h('p', { class: 'muted', text: 'Versión instalada acá: ' + (v.sha ? v.sha.slice(0, 7) + (v.message ? ' · ' + v.message : '') : 'sin dato (tocá ⟳ Actualizar)') })
     ]));
-    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
   }
 
   boot();

@@ -111,3 +111,22 @@ no la próxima publicación pisaría lo actualizado. Lo que llega queda anotado 
 ni claves) y arma `cms/config.php`. Con `git` (sitios que se publican desde GitHub) el botón ⟳ queda apagado y para
 actualizar se vuelve a correr el script en el repo del sitio. Después, en el servidor: `cms/config.local.php` con
 `central_secreto` (y `setup_code` si se va a usar el panel).
+
+## Inicio del panel (0.10.2)
+
+El panel arranca en **🏠 Inicio**: una tarjeta por cada cosa que tiene el sitio (Editar páginas, Páginas, Estadísticas,
+Blog, Formulario, Variables, Robots, los módulos propios, Módulos, Usuarios y Configuración). Solo aparece lo instalado.
+`/cms/#editar` abre directo el editor. En los sitios con `'editor' => false` (páginas armadas por un programa) no se ven
+las herramientas del editor y el Inicio queda de fondo; Estadísticas abre el informe completo en el lugar grande.
+
+El informe de Estadísticas se ve en castellano (`modulos/estadisticas/es.php`), salvo `'idioma_panel' => 'en'` en la
+ficha del sitio. Las partes de ventas de Rezdy solo aparecen si el sitio tiene `'ventas_rezdy' => true` o si ya llegó una venta.
+
+## Informe de Robots (0.11.0)
+- Robots trae el informe completo que nació en habi.ar (`cms/modulos/robots/informe/`): Resumen, Comparar, Página por
+  página, Registro (robot por robot, si es real o falso), Línea de tiempo, Recorrido, Bitácora, Ajustes (Search Console y
+  Bing) y Ayuda. Se entra con la sesión del CMS (sin clave aparte), desde la tarjeta 🤖 Robots del Inicio.
+- Cada visita de robot (o de una persona que llega desde una IA o un buscador) se anota también en una base SQLite en
+  `cms/data/robots-informe/` (config `robots_datos` para usar otra carpeta: Habi apunta a sus datos de antes).
+- Grupos de páginas propios del sitio: config `robots_grupos` => ['Nombre' => ['/ruta/', ...]].
+- No toca robots.txt, sitemap ni llms.txt del sitio: eso sigue igual que antes (apagado hasta "Prender").

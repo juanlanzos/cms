@@ -19,6 +19,20 @@ if (!cms_modulo_instalado('estadisticas')) {
 }
 header('X-Robots-Tag: noindex');
 
+/* Ventas de Rezdy: solo en los sitios que las usan (config 'ventas_rezdy' => true, o si ya llegó alguna). */
+$conVentas = !empty(cms_config()['ventas_rezdy']) || (is_file(CMS_EST_VENTAS) && filesize(CMS_EST_VENTAS) > 0);
+/* El informe está escrito en inglés; se muestra en castellano salvo que la ficha diga 'idioma_panel' => 'en'. */
+if ((cms_config()['idioma_panel'] ?? 'es') !== 'en') {
+    $tradEs = require __DIR__ . '/es.php';
+    ob_start(function (string $html) use ($tradEs): string {
+        $html = strtr($html, $tradEs);
+        $mes = ['Jan' => 'ene', 'Feb' => 'feb', 'Mar' => 'mar', 'Apr' => 'abr', 'May' => 'may', 'Jun' => 'jun', 'Jul' => 'jul', 'Aug' => 'ago',
+                'Sep' => 'sep', 'Oct' => 'oct', 'Nov' => 'nov', 'Dec' => 'dic', 'Mon' => 'lun', 'Tue' => 'mar', 'Wed' => 'mié', 'Thu' => 'jue',
+                'Fri' => 'vie', 'Sat' => 'sáb', 'Sun' => 'dom'];
+        return (string) preg_replace_callback('/(?<=[>\s(])(' . implode('|', array_keys($mes)) . ')\b(?=[^<]*<)/', fn($m) => $mes[$m[1]], $html);
+    });
+}
+
 $e   = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $hoy = date('Y-m-d');
 
@@ -183,7 +197,10 @@ $descCanal = [
 ];
 
 /** Tabla generica: columnas = [titulo => funcion(fila) => html]. */
-$tabla = function (array $filas, array $cols, string $vacio = 'No data for this period yet.') {
+$tabla = function (array $filas, array $cols, string $vacio = 'No data for this period yet.') use ($conVentas) {
+    if (!$conVentas) {
+        unset($cols['Sales'], $cols['Revenue']);
+    }
     if (!$filas) {
         return '<p class="st-empty">' . $vacio . '</p>';
     }
@@ -361,7 +378,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 
   <nav class="st-nav">
     <a href="#sources">Traffic sources</a><a href="#pages">Pages</a><a href="#journeys">Journeys</a>
-    <a href="#sales">Sales</a><a href="#contacts">Contacts</a><a href="#audience">Audience</a><a href="#recent">Visit by visit</a>
+    <?php if ($conVentas): ?><a href="#sales">Sales</a><?php endif; ?><a href="#contacts">Contacts</a><a href="#audience">Audience</a><a href="#recent">Visit by visit</a>
   </nav>
 
   <div class="st-kpis">
@@ -371,11 +388,11 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
     <div class="st-kpi"><span class="l">Avg. visit time</span><b><?php echo $tiempo($act['dur']); ?></b><?php echo $cambio($act['dur'], $ant['dur']); ?></div>
     <div class="st-kpi"><span class="l">Bounce rate</span><b><?php echo $act['rebote']; ?>%</b><?php echo $cambio($act['rebote'], $ant['rebote'], true); ?><small>left after 1 page, &lt;10s</small></div>
     <div class="st-kpi"><span class="l">Contacts</span><b><?php echo $num($act['contactos']); ?></b><?php echo $cambio($act['contactos'], $ant['contactos']); ?><small><?php echo $act['tasa']; ?>% of visits</small></div>
-    <div class="st-kpi"><span class="l">Went to pay</span><b><?php echo $num($act['reservar']); ?></b><?php echo $cambio($act['reservar'], $ant['reservar']); ?><small>visits that opened Rezdy</small></div>
-    <div class="st-kpi st-kpi-v"><span class="l">Sales (Rezdy)</span><b><?php echo $num($act['ventas']); ?></b><?php echo $cambio($act['ventas'], $ant['ventas']); ?><small><?php echo $act['conversion']; ?>% of visits</small></div>
-    <div class="st-kpi st-kpi-v"><span class="l">Revenue</span><b><?php echo $plata($act['ingresos']); ?></b><?php echo $cambio($act['ingresos'], $ant['ingresos']); ?><small><?php echo $act['ventas'] ? 'avg. ' . $plata($act['ticket']) . ' per sale' : 'from website bookings'; ?></small></div>
+    <?php if ($conVentas): ?><div class="st-kpi"><span class="l">Went to pay</span><b><?php echo $num($act['reservar']); ?></b><?php echo $cambio($act['reservar'], $ant['reservar']); ?><small>visits that opened Rezdy</small></div><?php endif; ?>
+    <?php if ($conVentas): ?><div class="st-kpi st-kpi-v"><span class="l">Sales (Rezdy)</span><b><?php echo $num($act['ventas']); ?></b><?php echo $cambio($act['ventas'], $ant['ventas']); ?><small><?php echo $act['conversion']; ?>% of visits</small></div><?php endif; ?>
+    <?php if ($conVentas): ?><div class="st-kpi st-kpi-v"><span class="l">Revenue</span><b><?php echo $plata($act['ingresos']); ?></b><?php echo $cambio($act['ingresos'], $ant['ingresos']); ?><small><?php echo $act['ventas'] ? 'avg. ' . $plata($act['ticket']) . ' per sale' : 'from website bookings'; ?></small></div><?php endif; ?>
   </div>
-  <p style="margin:-8px 0 16px;font-size:12.5px;color:#6b7a87">Arrows compare with the previous <?php echo $dias; ?> day<?php echo $dias > 1 ? 's' : ''; ?> (<?php echo $e(date('M j', strtotime($antDesde)) . ' - ' . date('M j', strtotime($antHasta))); ?>). "Contacts" = visits that clicked WhatsApp, Instagram, phone or email, or sent a form. "Sales" = bookings paid on Rezdy that came from the website.</p>
+  <p style="margin:-8px 0 16px;font-size:12.5px;color:#6b7a87">Arrows compare with the previous <?php echo $dias; ?> day<?php echo $dias > 1 ? 's' : ''; ?> (<?php echo $e(date('M j', strtotime($antDesde)) . ' - ' . date('M j', strtotime($antHasta))); ?>). "Contacts" = visits that clicked WhatsApp, Instagram, phone or email, or sent a form.<?php echo $conVentas ? ' "Sales" = bookings paid on Rezdy that came from the website.' : ''; ?></p>
 
   <section class="st-card">
     <h2>Visits <?php echo $desde === $hasta ? 'by hour' : 'by day'; ?></h2>
@@ -476,6 +493,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 
 
   <!-- ================= VENTAS ================= -->
+  <?php if ($conVentas): ?>
   <section class="st-card" id="sales">
     <h2>Sales from Rezdy</h2>
     <p class="st-help">Each booking paid on Rezdy after coming from the website, with the visit that brought it. Bookings made by agents,
@@ -501,6 +519,8 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
       <textarea class="st-code" readonly onclick="this.select()"><?php echo $e($codigoRezdy); ?></textarea>
     </details>
   </section>
+
+  <?php endif; ?>
 
   <!-- ================= CONTACTOS ================= -->
   <section class="st-card" id="contacts">
@@ -550,7 +570,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
     <section class="st-card">
       <h2>Browser language</h2>
       <?php echo $tabla($idiomas, ['Language' => fn($r) => $e($r['nombre']), 'Visits' => fn($r) => $num($r['visitas']), '%' => fn($r) => $r['pct'] . '%', 'Contacts' => fn($r) => $r['contactos']]); ?>
-      <h2 style="margin-top:18px">Time of day <small style="font-weight:400;color:#6b7a87">(Panama time)</small></h2>
+      <h2 style="margin-top:18px">Time of day <small style="font-weight:400;color:#6b7a87">(<?php echo $e(str_replace('_', ' ', date_default_timezone_get())); ?>)</small></h2>
       <?php echo $tabla($horas, ['Hour' => fn($r) => $e($r['nombre'] . ':00'), 'Visits' => fn($r) => $num($r['visitas']) . $barra($r['pct'] * 3), 'Contacts' => fn($r) => $r['contactos']]); ?>
     </section>
   </div>

@@ -31,14 +31,19 @@ function cms_modulo_robots_instalar(): string
     $f = cms_site_dir() . '/.htaccess';
     $txt = is_file($f) ? (string) file_get_contents($f) : '';
     if (str_contains($txt, CMS_ROBOTS_MARCA_INI)) return '';
-    copy($f, cms_data('backups') . '/htaccess-' . date('Ymd-His'));
+    if (is_file($f)) copy($f, cms_data('backups') . '/htaccess-' . date('Ymd-His'));
     file_put_contents($f, rtrim($txt) . "\n\n" . cms_robots_bloque(), LOCK_EX);
+    /* robots.txt, sitemap y llms.txt: se prenden solos si el sitio no los arma de otra forma */
+    require_once __DIR__ . '/archivos.php';
+    if (!preg_match('/robots\\?\.txt|sitemap|llms/i', $txt)) cms_robots_archivos_cambiar(true);
     return '';
 }
 
 function cms_modulo_robots_desinstalar(): string
 {
     if (cms_sitio_desde_repo()) return '';
+    require_once __DIR__ . '/archivos.php';
+    cms_robots_archivos_cambiar(false);
     $f = cms_site_dir() . '/.htaccess';
     if (!is_file($f)) return '';
     $txt = (string) file_get_contents($f);

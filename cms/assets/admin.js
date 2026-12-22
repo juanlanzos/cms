@@ -2476,6 +2476,44 @@
     }
     sel.addEventListener('change', cargar);
     cargar();
+    if (esRob && S.user && S.user.role === 'super') side.insertBefore(archivosRobots(), side.lastChild);
+  }
+
+  /* Robots → robots.txt, sitemap.xml, llms.txt e IndexNow, armados solos con las páginas del sitio */
+  function archivosRobots() {
+    var box = h('div', { class: 'card' }, [h('h3', { text: 'Archivos para buscadores e IA' }), h('p', { class: 'muted', text: 'Cargando…' })]);
+    function area(valor, filas, ph) { var t = h('textarea', { rows: String(filas), placeholder: ph || '', style: 'width:100%' }); t.value = valor || ''; return t; }
+    function pintar(r) {
+      var a = r.ajustes, e = r.estado;
+      box.innerHTML = '';
+      box.appendChild(h('h3', { text: 'Archivos para buscadores e IA' }));
+      box.appendChild(h('p', { class: 'muted', text: 'robots.txt, sitemap.xml, llms.txt y llms-full.txt se arman solos con las ' + r.paginas + ' páginas del sitio. Si el sitio ya tiene uno propio, se usa el suyo. Al publicar una página se avisa a Bing (IndexNow).' }));
+      box.appendChild(h('table', { style: 'width:100%;font-size:13px;margin:6px 0' }, Object.keys(e).map(function (n) {
+        var txt = e[n] === 'cms' ? 'lo arma el CMS' : e[n] === 'propio' ? 'archivo propio del sitio' : 'apagado';
+        return h('tr', {}, [h('td', {}, [e[n] === 'nadie' ? h('span', { text: n }) : h('a', { href: '/' + n, target: '_blank', text: n })]), h('td', { text: txt, style: 'text-align:right' })]);
+      })));
+      var prender = h('button', { class: 'btn', on: { click: function () { mandar({ prender: !a.archivos }); } } }, [a.archivos ? 'Apagar' : 'Prender']);
+      box.appendChild(h('p', {}, [prender]));
+      var nombre = h('input', { type: 'text', placeholder: 'Nombre del sitio (si no, el título de la portada)', style: 'width:100%' }); nombre.value = a.nombre || '';
+      var pres = area(a.presentacion, 2, 'Qué es el sitio, en una o dos líneas');
+      var datos = area(a.datos, 5, 'Datos clave, uno por renglón. Ej: Precio: USD {{precio}}');
+      var bloq = area((a.bloquear || []).join('\n'), 2, 'Carpetas que los robots no leen, una por renglón (ej. /privado/)');
+      var excl = area((a.excluir || []).join('\n'), 2, 'Páginas que no van al sitemap, una por renglón (ej. /gracias.html)');
+      var ia = h('input', { type: 'checkbox' }); ia.checked = !!a.entrenar_ia;
+      var inx = h('input', { type: 'checkbox' }); inx.checked = !!a.indexnow;
+      [h('label', { text: 'Nombre' }), nombre, h('label', { text: 'Presentación (llms.txt)' }), pres, h('label', { text: 'Datos clave (llms.txt, acepta {{variables}})' }), datos,
+       h('label', { text: 'No leer' }), bloq, h('label', { text: 'Fuera del sitemap' }), excl,
+       h('label', {}, [ia, ' Dejar que las IA aprendan del sitio (ai-train)']), h('label', {}, [inx, ' Avisar a Bing al publicar (IndexNow)']),
+       h('p', {}, [h('button', { class: 'btn primary', on: { click: function () {
+         mandar({ ajustes: { nombre: nombre.value, presentacion: pres.value, datos: datos.value, bloquear: bloq.value, excluir: excl.value, entrenar_ia: ia.checked, indexnow: inx.checked } });
+       } } }, ['Guardar'])])].forEach(function (x) { box.appendChild(x); });
+      if (r.aviso) box.appendChild(h('p', { class: 'muted', text: r.aviso }));
+    }
+    function mandar(datos) {
+      api('robots_archivos', datos || {}).then(pintar).catch(function (err) { box.appendChild(h('p', { class: 'error', text: err.message })); });
+    }
+    mandar();
+    return box;
   }
 
   /* ===== Usuarios ===== */

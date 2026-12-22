@@ -42,6 +42,16 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
   una IA o un buscador a `registro.php`, que entrega la misma página y anota. Desinstalar saca el bloque (con copia).
 - Sitios en PHP: `@include $_SERVER['DOCUMENT_ROOT'] . '/cms/modulos/robots/anotar.php';` al principio del encabezado.
 - Resumen en el panel (🤖 Robots) y en Site Control (`estado` trae `resumenes` de los últimos 7 días).
+- Desde 1.1 (traído del seo/ de San Blas): arma **robots.txt, sitemap.xml, llms.txt y llms-full.txt** con las páginas del
+  sitio (.html y carpetas con index.php; las que dicen noindex no van). Los módulos suman direcciones con
+  `cms_modulo_<id>_urls()` (el Blog sus notas). Ajustes en 🤖 Robots → "Archivos para buscadores e IA": nombre,
+  presentación y datos clave del llms.txt (aceptan {{variables}}), carpetas que no se leen, páginas fuera del sitemap y
+  si las IA pueden aprender del sitio. Un archivo propio del sitio siempre gana (el `.htaccess` solo manda a
+  `sirve.php` si no existe). Al instalar se prende solo si el `.htaccess` no menciona ya robots/sitemap/llms; en sitios
+  que ya lo tenían instalado queda apagado hasta tocar "Prender". Sitios desde GitHub: el bloque
+  (`cms_robots_bloque_archivos()`) va en el `.htaccess` del repo.
+- **IndexNow**: al publicar una página avisa a Bing y compañía (clave propia en `cms/data/robots/indexnow.key`, se sirve
+  como `/<clave>.txt`). Solo con https y con los archivos prendidos; si falla, la publicación sigue igual.
 
 ### Formularios
 - El formulario del sitio manda POST a `/cms/modulos/formularios/enviar.php` con `name`, `email`, `message`

@@ -421,6 +421,17 @@ switch ($action) {
         try { out(true, cms_modulo_cambiar((string) ($in['id'] ?? ''), !empty($in['instalar']), $who)); }
         catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
 
+    /* módulo robots: robots.txt, sitemap, llms.txt e IndexNow (solo admin principal) */
+    case 'robots_archivos':
+        solo_super($isSuper);
+        if (!cms_modulo_instalado('robots')) out(false, 'El módulo Robots no está instalado', 404);
+        require_once __DIR__ . '/modulos/robots/archivos.php';
+        $aviso = '';
+        if (isset($in['ajustes'])) cms_robots_ajustes_guardar((array) $in['ajustes']);
+        if (isset($in['prender'])) $aviso = cms_robots_archivos_cambiar(!empty($in['prender']));
+        out(true, ['ajustes' => cms_robots_ajustes(), 'estado' => cms_robots_archivos_estado(), 'aviso' => $aviso,
+            'paginas' => count(cms_robots_paginas(isset($in['ajustes'])))]);
+
     /* módulo variables: {{nombre}} en los textos. Cualquier usuario las puede cambiar (son contenido). */
     case 'variables_get':
         if (!cms_modulo_instalado('variables')) out(false, 'El módulo Variables no está instalado', 404);

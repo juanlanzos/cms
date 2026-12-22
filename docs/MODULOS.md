@@ -53,6 +53,17 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 - **IndexNow**: al publicar una página avisa a Bing y compañía (clave propia en `cms/data/robots/indexnow.key`, se sirve
   como `/<clave>.txt`). Solo con https y con los archivos prendidos; si falla, la publicación sigue igual.
 
+### Blog
+- Notas sin base de datos (un JSON por nota + `index.json`, mismo formato que el blog de San Blas). Se escriben en
+  📝 Blog (título, texto con negrita/subtítulos/listas/enlaces/fotos, resumen, foto, fecha, borrador, etiquetas,
+  dirección y título para Google). Guardar hace copia de la versión anterior; borrar deja la nota en
+  `cms/data/backups/blog`.
+- Sitios en HTML: al instalar suma al `.htaccess` un bloque que manda `/blog/` y `/blog/<nota>/` a `vista.php`, que usa
+  una página del sitio como molde (encabezado, menú y pie; `config.php` → `blog.plantilla`). Si el sitio ya tiene una
+  carpeta `blog/`, sus páginas siguen mandando y pueden usar las funciones de `blog.php` (así San Blas mantiene su diseño).
+- `config.php` → `'blog' => ['datos' => 'blog/data', 'ruta' => '/blog/']` para usar notas que ya existen en el sitio.
+- Las notas publicadas van solas al sitemap y al llms.txt (módulo Robots) y se avisan por IndexNow.
+
 ### Formularios
 - El formulario del sitio manda POST a `/cms/modulos/formularios/enviar.php` con `name`, `email`, `message`
   (obligatorios), `phone`, `brand`, `page`, `ts` (milisegundos desde que se cargó la página) y `website`

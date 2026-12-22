@@ -421,6 +421,38 @@ switch ($action) {
         try { out(true, cms_modulo_cambiar((string) ($in['id'] ?? ''), !empty($in['instalar']), $who)); }
         catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
 
+    /* módulo blog: notas (cualquier usuario: es contenido) */
+    case 'blog_lista':
+    case 'blog_nota':
+    case 'blog_guardar':
+    case 'blog_borrar':
+        if (!cms_modulo_instalado('blog')) out(false, 'El módulo Blog no está instalado', 404);
+        require_once __DIR__ . '/modulos/blog/blog.php';
+        if ($action === 'blog_lista') out(true, ['notas' => cms_blog_indice()['posts'], 'ruta' => cms_blog_url()]);
+        if ($action === 'blog_nota') {
+            $n = cms_blog_nota((string) ($in['slug'] ?? ''));
+            if (!$n) out(false, 'No encontré esa nota', 404);
+            out(true, $n);
+        }
+        if ($action === 'blog_borrar') {
+            if (!cms_blog_borrar_nota((string) ($in['slug'] ?? ''))) out(false, 'No encontré esa nota', 404);
+            $GLOBALS['cms_what'] = 'blog: borró ' . (string) $in['slug'];
+            out(true, null);
+        }
+        $orig = cms_blog_slug((string) ($in['orig_slug'] ?? ''));
+        $antes = $orig !== '' ? cms_blog_nota($orig) : null;
+        try { $nota = cms_blog_desde_panel($in, $antes); }
+        catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
+        if ($nota['slug'] !== $orig && cms_blog_nota($nota['slug'])) out(false, 'Ya hay una nota con la dirección "' . $nota['slug'] . '"', 422);
+        cms_blog_guardar_nota($nota);
+        if ($orig !== '' && $orig !== $nota['slug']) cms_blog_borrar_nota($orig);
+        $GLOBALS['cms_what'] = 'blog: ' . $nota['title'];
+        if ($nota['status'] === 'publish' && cms_modulo_instalado('robots')) {
+            require_once __DIR__ . '/modulos/robots/archivos.php';
+            cms_robots_indexnow([cms_blog_url($nota['slug']), cms_blog_url()]);
+        }
+        out(true, ['slug' => $nota['slug'], 'url' => cms_blog_url($nota['slug'])]);
+
     /* módulo robots: robots.txt, sitemap, llms.txt e IndexNow (solo admin principal) */
     case 'robots_archivos':
         solo_super($isSuper);

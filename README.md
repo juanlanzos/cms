@@ -64,6 +64,7 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 - Estadísticas 1.1: recorridos, tiempo, clics de contacto, fuentes (utm/gclid) y ventas unidas a la visita, con informe
   completo (`cms/modulos/estadisticas/panel.php`). Los datos y el contador viejo siguen sirviendo.
 - Robots 1.1: robots.txt, sitemap.xml, llms.txt y llms-full.txt armados solos, e IndexNow al publicar.
+- Módulo **Blog** (traído de San Blas): notas desde el panel, /blog/ con el diseño del sitio, sitemap e IndexNow.
 
 ## Novedades v0.9: Variables
 - Módulo **Variables** (mismo nombre que en las tiendas): escribís `{{precio}}` o `{{telefono}}` en cualquier texto y

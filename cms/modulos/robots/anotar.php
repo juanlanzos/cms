@@ -45,4 +45,5 @@ if (!function_exists('cms_robots_anotar')) {
         }
     }
 }
-if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') !== 'registro.php' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) cms_robots_anotar(http_response_code() ?: 200);
+/* CMS_ROBOTS_MANUAL: el sitio llama cms_robots_anotar() él mismo (ej. Tasador, desde su propio registro de robots) */
+if (!defined('CMS_ROBOTS_MANUAL') && basename($_SERVER['SCRIPT_FILENAME'] ?? '') !== 'registro.php' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) cms_robots_anotar(http_response_code() ?: 200);

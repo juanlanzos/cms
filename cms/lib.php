@@ -181,6 +181,13 @@ function cms_scan(): array
         }
         $pages[$rel]['count'] = cms_count_parts($rel);
     }
+    /* páginas PHP (config 'paginas_php'): el molde es lo que arma PHP */
+    if (!empty(cms_config()['paginas_php'])) {
+        require_once __DIR__ . '/capa.php';
+        $report['errores'] = [];
+        cms_capa_escanear($pages, $report);
+        foreach ($pages as $rel => $p) if (!empty($p['php'])) { $found[] = $rel; $pages[$rel]['count'] = cms_count_parts($rel); }
+    }
     foreach (array_keys($pages) as $rel) {
         /* una pagina en borrador no tiene archivo publicado: no se da por borrada */
         if (!in_array($rel, $found, true) && empty($pages[$rel]['draft'])) { unset($pages[$rel]); $report['borradas'][] = $rel; }
@@ -427,9 +434,15 @@ function cms_blind(): array
  */
 function cms_load(string $page): ?array
 {
-    $f = cms_original_file($page);
-    if (!is_file($f)) return null;
-    $html = (string) file_get_contents($f);
+    /* página PHP en plena visita: el molde es lo que acaba de armar PHP (cms/capa.php) */
+    if (isset($GLOBALS['cms_capa_html'][$page])) {
+        $html = (string) $GLOBALS['cms_capa_html'][$page];
+    } else {
+        $f = cms_original_file($page);
+        if (!is_file($f)) return null;
+        $html = (string) file_get_contents($f);
+    }
+    $crudo = $html;
 
     $svgs = [];
     /* los comentarios se saltean enteros: un <svg> dentro de un comentario queda como esta
@@ -451,7 +464,7 @@ function cms_load(string $page): ?array
     $body = $doc->getElementsByTagName('body')->item(0);
     if (!$body) return null;
     $head = $doc->getElementsByTagName('head')->item(0);
-    $doctype = preg_match('/^\s*<!doctype[^>]*>/i', (string) file_get_contents($f), $m) ? $m[0] : '<!DOCTYPE html>';
+    $doctype = preg_match('/^\s*<!doctype[^>]*>/i', $crudo, $m) ? $m[0] : '<!DOCTYPE html>';
     return ['doc' => $doc, 'body' => $body, 'head' => $head, 'svgs' => $svgs, 'doctype' => $doctype];
 }
 
@@ -781,6 +794,7 @@ function cms_delete_page(string $page): void
     $pages = cms_pages();
     if (!isset($pages[$page])) throw new RuntimeException('Página desconocida');
     if (cms_is_home($page) || preg_match('#^404\.html?$#i', $page)) throw new RuntimeException('La página de inicio y la de error no se pueden borrar');
+    if (!empty($pages[$page]['php'])) throw new RuntimeException('Las páginas PHP se sacan de la lista en config.php (paginas_php); el CMS no borra archivos PHP');
     $live = cms_site_dir() . '/' . $page;
     $bdir = cms_data('backups/' . cms_fname($page));
     if (is_file($live)) { copy($live, $bdir . '/' . gmdate('Ymd-His') . '-borrada.html'); unlink($live); cms_touch_abs($live); }
@@ -1329,6 +1343,8 @@ function cms_publish(string $page, string $who): void
 {
     /* en borrador se guarda todo pero no se escribe el archivo publico */
     if (!empty(cms_pages()[$page]['draft'])) return;
+    /* página PHP: no hay archivo que escribir, los cambios se ponen en cada visita (cms/capa.php) */
+    if (!empty(cms_pages()[$page]['php'])) return;
     $html = cms_render($page, 'live');
     if ($html === '') return;
     $html = cms_inject_code($html);
@@ -1381,6 +1397,7 @@ function cms_set_draft(string $page, bool $draft, string $who): void
     if ($draft && (cms_is_home($page) || preg_match('#^404\.html?$#i', $page))) {
         throw new RuntimeException('La página de inicio y la de error no pueden pasar a borrador');
     }
+    if (!empty($pages[$page]['php'])) throw new RuntimeException('Las páginas PHP no pasan a borrador desde el CMS');
     $live = cms_site_dir() . '/' . $page;
     if ($draft) {
         if (is_file($live)) {

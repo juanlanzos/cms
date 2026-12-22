@@ -10,7 +10,7 @@ function cms_estadisticas_paginas(): array
     $o = [];
     $base = cms_site_dir();
     /* Si el CMS ya conoce las páginas del sitio, solo esas (así no toca firmas de mail, verificaciones de Google, etc.). */
-    foreach (array_keys(cms_pages()) as $p) if (is_file($base . '/' . $p)) $o[] = $base . '/' . $p;
+    foreach (cms_pages() as $p => $info) if (empty($info['php']) && preg_match('/\.html?$/i', (string) $p) && is_file($base . '/' . $p)) $o[] = $base . '/' . $p;
     if ($o) return $o;
     $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
         new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS),

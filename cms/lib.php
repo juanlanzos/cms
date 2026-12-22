@@ -120,6 +120,8 @@ function cms_find_html(): array
 {
     $base = cms_site_dir();
     $out  = [];
+    /* 'editor' => false: el sitio se arma con un programa y cada publicación pisaría lo editado; el panel queda para módulos */
+    if ((cms_config()['editor'] ?? true) === false) return [];
     /* carpetas que no son páginas del sitio (config 'fuera', ej. ['_original_dc', 'tools']) */
     $fuera = array_merge(['node_modules', 'vendor'], array_map(fn($d) => trim((string) $d, '/'), (array) (cms_config()['fuera'] ?? [])));
     $it = new RecursiveIteratorIterator(

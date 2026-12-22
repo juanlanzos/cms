@@ -56,6 +56,16 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.10: páginas PHP
+- El CMS ahora edita también páginas que arma PHP, sin tocar el código: los cambios se ponen en cada visita y, ante
+  cualquier error, la página sale como siempre. Ver `docs/PAGINAS-PHP.md`.
+- Variables 1.1: HTML simple (enlaces, negrita), nota, copia de cada guardado, `{{precio_numero}}` automático y uso en
+  sitios PHP (`cms_variables_empezar()`).
+- Estadísticas 1.1: recorridos, tiempo, clics de contacto, fuentes (utm/gclid) y ventas unidas a la visita, con informe
+  completo (`cms/modulos/estadisticas/panel.php`). Los datos y el contador viejo siguen sirviendo.
+- Robots 1.1: robots.txt, sitemap.xml, llms.txt y llms-full.txt armados solos, e IndexNow al publicar.
+- Módulo **Blog** (traído de San Blas): notas desde el panel, /blog/ con el diseño del sitio, sitemap e IndexNow.
+
 ## Novedades v0.9: Variables
 - Módulo **Variables** (mismo nombre que en las tiendas): escribís `{{precio}}` o `{{telefono}}` en cualquier texto y
   al publicar se cambia por su valor. En el editor se sigue viendo `{{…}}`. Al guardar una variable se vuelven a

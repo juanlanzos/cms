@@ -120,13 +120,18 @@ function cms_find_html(): array
 {
     $base = cms_site_dir();
     $out  = [];
+    /* 'editor' => false: el sitio se arma con un programa y cada publicación pisaría lo editado; el panel queda para módulos */
+    if ((cms_config()['editor'] ?? true) === false) return [];
+    /* carpetas que no son páginas del sitio (config 'fuera', ej. ['_original_dc', 'tools']) */
+    $fuera = array_merge(['node_modules', 'vendor'], array_map(fn($d) => trim((string) $d, '/'), (array) (cms_config()['fuera'] ?? [])));
     $it = new RecursiveIteratorIterator(
         new RecursiveCallbackFilterIterator(
             new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS),
-            function ($f) use ($base) {
+            function ($f) use ($base, $fuera) {
                 $rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($base))), '/');
                 if ($f->getFilename()[0] === '.') return false;
                 if ($rel === 'cms' || str_starts_with($rel, 'cms/')) return false;
+                foreach ($fuera as $d) if ($d !== '' && ($rel === $d || str_starts_with($rel, $d . '/'))) return false;
                 return true;
             }
         )
@@ -134,6 +139,7 @@ function cms_find_html(): array
     $it->setMaxDepth(5);
     foreach ($it as $f) {
         if (!preg_match('/\.html?$/i', $f->getFilename())) continue;
+        if (preg_match('/^google[0-9a-f]{8,}\.html$/i', $f->getFilename())) continue;   // archivo de verificación de Google
         $out[] = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($base))), '/');
     }
     sort($out);
@@ -180,6 +186,13 @@ function cms_scan(): array
             $report['sin_cambios'][] = $rel;
         }
         $pages[$rel]['count'] = cms_count_parts($rel);
+    }
+    /* páginas PHP (config 'paginas_php'): el molde es lo que arma PHP */
+    if (!empty(cms_config()['paginas_php'])) {
+        require_once __DIR__ . '/capa.php';
+        $report['errores'] = [];
+        cms_capa_escanear($pages, $report);
+        foreach ($pages as $rel => $p) if (!empty($p['php'])) { $found[] = $rel; $pages[$rel]['count'] = cms_count_parts($rel); }
     }
     foreach (array_keys($pages) as $rel) {
         /* una pagina en borrador no tiene archivo publicado: no se da por borrada */
@@ -427,9 +440,15 @@ function cms_blind(): array
  */
 function cms_load(string $page): ?array
 {
-    $f = cms_original_file($page);
-    if (!is_file($f)) return null;
-    $html = (string) file_get_contents($f);
+    /* página PHP en plena visita: el molde es lo que acaba de armar PHP (cms/capa.php) */
+    if (isset($GLOBALS['cms_capa_html'][$page])) {
+        $html = (string) $GLOBALS['cms_capa_html'][$page];
+    } else {
+        $f = cms_original_file($page);
+        if (!is_file($f)) return null;
+        $html = (string) file_get_contents($f);
+    }
+    $crudo = $html;
 
     $svgs = [];
     /* los comentarios se saltean enteros: un <svg> dentro de un comentario queda como esta
@@ -451,7 +470,7 @@ function cms_load(string $page): ?array
     $body = $doc->getElementsByTagName('body')->item(0);
     if (!$body) return null;
     $head = $doc->getElementsByTagName('head')->item(0);
-    $doctype = preg_match('/^\s*<!doctype[^>]*>/i', (string) file_get_contents($f), $m) ? $m[0] : '<!DOCTYPE html>';
+    $doctype = preg_match('/^\s*<!doctype[^>]*>/i', $crudo, $m) ? $m[0] : '<!DOCTYPE html>';
     return ['doc' => $doc, 'body' => $body, 'head' => $head, 'svgs' => $svgs, 'doctype' => $doctype];
 }
 
@@ -761,6 +780,11 @@ function cms_create_page(string $from, string $title, string $slug, string $who)
     cms_touch_abs(cms_original_file($dest));
     file_put_contents($live, $html, LOCK_EX);
     cms_touch_abs($live);
+    /* módulo Robots: avisa a Bing y compañía (IndexNow) que la página cambió */
+    if (function_exists('cms_modulo_instalado') && cms_modulo_instalado('robots')) {
+        require_once __DIR__ . '/modulos/robots/archivos.php';
+        cms_robots_indexnow([cms_robots_ruta($page)]);
+    }
     cms_write_json(cms_data('schema') . '/' . cms_fname($dest) . '.json', cms_schema($from));
     cms_write_json(cms_data('content') . '/' . cms_fname($dest) . '.json', cms_content($from));
 
@@ -781,6 +805,7 @@ function cms_delete_page(string $page): void
     $pages = cms_pages();
     if (!isset($pages[$page])) throw new RuntimeException('Página desconocida');
     if (cms_is_home($page) || preg_match('#^404\.html?$#i', $page)) throw new RuntimeException('La página de inicio y la de error no se pueden borrar');
+    if (!empty($pages[$page]['php'])) throw new RuntimeException('Las páginas PHP se sacan de la lista en config.php (paginas_php); el CMS no borra archivos PHP');
     $live = cms_site_dir() . '/' . $page;
     $bdir = cms_data('backups/' . cms_fname($page));
     if (is_file($live)) { copy($live, $bdir . '/' . gmdate('Ymd-His') . '-borrada.html'); unlink($live); cms_touch_abs($live); }
@@ -1329,6 +1354,8 @@ function cms_publish(string $page, string $who): void
 {
     /* en borrador se guarda todo pero no se escribe el archivo publico */
     if (!empty(cms_pages()[$page]['draft'])) return;
+    /* página PHP: no hay archivo que escribir, los cambios se ponen en cada visita (cms/capa.php) */
+    if (!empty(cms_pages()[$page]['php'])) return;
     $html = cms_render($page, 'live');
     if ($html === '') return;
     $html = cms_inject_code($html);
@@ -1381,6 +1408,7 @@ function cms_set_draft(string $page, bool $draft, string $who): void
     if ($draft && (cms_is_home($page) || preg_match('#^404\.html?$#i', $page))) {
         throw new RuntimeException('La página de inicio y la de error no pueden pasar a borrador');
     }
+    if (!empty($pages[$page]['php'])) throw new RuntimeException('Las páginas PHP no pasan a borrador desde el CMS');
     $live = cms_site_dir() . '/' . $page;
     if ($draft) {
         if (is_file($live)) {

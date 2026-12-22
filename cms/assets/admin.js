@@ -284,7 +284,7 @@
   function boot() {
     api('state').then(function (d) {
       S.user = d.user; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
-      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || [];
+      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || []; S.propios = d.propios || [];
       /* el admin principal vuelve al modo en el que estaba */
       var guardado = '';
       try { guardado = localStorage.getItem('cmsMode') || ''; } catch (e) { /* sin almacenamiento */ }
@@ -722,9 +722,13 @@
     var vista = S.view + '|' + (S.focus || '') + '|' + (S.sel ? 1 : 0);
     if (vista !== S.lastView) { side.scrollTop = 0; S.lastView = vista; }
     markTop();
+    var capa = document.getElementById('propioFrame');
+    if (capa && S.view !== 'propio') capa.parentNode.removeChild(capa);
+    if (S.view === 'propio') return renderPropio();
     if (S.view === 'users') return renderUsers();
     if (S.view === 'form') return renderForm();
     if (S.view === 'variables') return renderVariables();
+    if (S.view === 'blog') return renderBlog();
     if (S.view === 'modulos') return renderModulos();
     if (S.view === 'estadisticas' || S.view === 'robots') return renderResumen(S.view);
     if (S.view === 'newpage') return renderNewPage();
@@ -2250,6 +2254,11 @@
           h('button', { class: 'btn', title: 'Formularios, y los que vengan: se instalan y desinstalan acá', on: { click: function () { S.view = 'modulos'; render(); } } }, ['🧩 Módulos']),
           (S.modulos || []).indexOf('formularios') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'form'; render(); } } }, ['✉ Formulario de contacto']) : null,
           (S.modulos || []).indexOf('variables') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'variables'; render(); } } }, ['🔤 Variables']) : null,
+          (S.propios || []).length ? h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px', text: 'Propios de este sitio' }) : null,
+          h('div', { class: 'stack' }, (S.propios || []).map(function (m) {
+            return h('button', { class: 'btn', title: m.descripcion, on: { click: function () { S.view = 'propio'; S.propio = m.id; render(); } } }, [m.icono + ' ' + m.nombre]);
+          })),
+          (S.modulos || []).indexOf('blog') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'blog'; render(); } } }, ['📝 Blog']) : null,
           (S.modulos || []).indexOf('estadisticas') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'estadisticas'; render(); } } }, ['📊 Estadísticas']) : null,
           (S.modulos || []).indexOf('robots') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'robots'; render(); } } }, ['🤖 Robots']) : null,
           bScan, bUpd
@@ -2264,7 +2273,7 @@
   function renderVariables() {
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: 'Variables' }),
-      h('p', { class: 'muted', text: 'Escribí {{nombre}} en cualquier texto del sitio (ej. {{precio_clase}} o {{telefono}}). En el editor se ve así; en el sitio publicado aparece el valor. Al guardar se vuelven a publicar todas las páginas.' })
+      h('p', { class: 'muted', text: 'Escribí {{nombre}} en cualquier texto del sitio (ej. {{precio_clase}} o {{telefono}}). En el editor se ve así; en el sitio publicado aparece el valor. {{precio_numero}} sale solo: los números de {{precio}}. Al guardar se vuelven a publicar todas las páginas.' })
     ]));
     var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
     side.appendChild(box);
@@ -2277,12 +2286,14 @@
       var lista = h('div', { class: 'stack' });
       function fila(v) {
         var n = h('input', { type: 'text', value: v.nombre || '', placeholder: 'nombre (ej. precio_clase)' });
-        var val = h('input', { type: 'text', value: v.valor || '', placeholder: 'valor (ej. $ 15.000)' });
+        var val = h('input', { type: 'text', value: v.valor || '', placeholder: 'valor (ej. $ 15.000). Podés usar un enlace <a href="/ofertas/">…</a>' });
+        var nota = h('input', { type: 'text', value: v.nota || '', placeholder: 'para qué es (opcional)' });
         var donde = usos[v.nombre] ? 'Se usa en: ' + usos[v.nombre].join(', ') : (v.nombre ? 'Todavía no se usa en ninguna página' : '');
-        var f = { n: n, val: val };
+        var f = { n: n, val: val, nota: nota };
         var el = h('div', { class: 'card' }, [
           h('label', { class: 'field' }, [h('span', { text: 'Nombre' }), n]),
           h('label', { class: 'field' }, [h('span', { text: 'Valor' }), val, donde ? h('small', { class: 'muted', text: donde }) : null]),
+          h('label', { class: 'field' }, [h('span', { text: 'Nota' }), nota]),
           h('button', { class: 'btn', title: 'Quitar esta variable', on: { click: function () { filas.splice(filas.indexOf(f), 1); lista.removeChild(el); } } }, ['✕ Quitar'])
         ]);
         filas.push(f); lista.appendChild(el);
@@ -2293,7 +2304,7 @@
       box.appendChild(h('button', { class: 'btn', on: { click: function () { fila({}); } } }, ['+ Agregar variable']));
       var bSave = h('button', { class: 'btn primary', on: { click: function () {
         bSave.disabled = true;
-        api('variables_save', { variables: filas.map(function (f) { return { nombre: f.n.value, valor: f.val.value }; }) })
+        api('variables_save', { variables: filas.map(function (f) { return { nombre: f.n.value, valor: f.val.value, nota: f.nota.value }; }) })
           .then(function (r) { toast('Guardado ✔ (' + r.republicadas + ' páginas publicadas de nuevo)'); dibujar(r); })
           .catch(function (e) { toast(e.message, true); }).then(function () { bSave.disabled = false; });
       } } }, ['Guardar y publicar']);
@@ -2465,7 +2476,8 @@
           [['De dónde', r.familias], ['Quiénes', r.quien], ['Páginas más leídas', r.paginas], ['Errores que encontraron', r.errores]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
           if ((r.ultimas || []).length) box.appendChild(lista('Últimas visitas', r.ultimas.reduce(function (o, u) { o[u[0] + ' · ' + u[1] + ' · ' + u[2]] = u[3]; return o; }, {})));
         } else {
-          box.appendChild(h('p', { html: '<b>' + r.personas + '</b> personas · ' + r.vistas + ' páginas vistas · hoy ' + r.hoy.personas }));
+          box.appendChild(h('p', { html: '<b>' + r.personas + '</b> personas · ' + r.vistas + ' páginas vistas · hoy ' + r.hoy.personas + (r.ahora ? ' · <b>' + r.ahora + '</b> en el sitio ahora' : '') + (r.contactos ? ' · ' + r.contactos + ' contactos' : '') }));
+          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/estadisticas/panel.php', target: '_blank', text: '📈 Informe completo (recorridos, fuentes, contactos, ventas)' })]));
           box.appendChild(barras(r.por_dia, 'personas'));
           [['Páginas más vistas', r.paginas], ['De dónde vienen', r.origenes], ['Celular o compu', r.dispositivos]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
         }
@@ -2473,6 +2485,151 @@
     }
     sel.addEventListener('change', cargar);
     cargar();
+    if (esRob && S.user && S.user.role === 'super') side.insertBefore(archivosRobots(), side.lastChild);
+  }
+
+  /* Robots → robots.txt, sitemap.xml, llms.txt e IndexNow, armados solos con las páginas del sitio */
+  function archivosRobots() {
+    var box = h('div', { class: 'card' }, [h('h3', { text: 'Archivos para buscadores e IA' }), h('p', { class: 'muted', text: 'Cargando…' })]);
+    function area(valor, filas, ph) { var t = h('textarea', { rows: String(filas), placeholder: ph || '', style: 'width:100%' }); t.value = valor || ''; return t; }
+    function pintar(r) {
+      var a = r.ajustes, e = r.estado;
+      box.innerHTML = '';
+      box.appendChild(h('h3', { text: 'Archivos para buscadores e IA' }));
+      box.appendChild(h('p', { class: 'muted', text: 'robots.txt, sitemap.xml, llms.txt y llms-full.txt se arman solos con las ' + r.paginas + ' páginas del sitio. Si el sitio ya tiene uno propio, se usa el suyo. Al publicar una página se avisa a Bing (IndexNow).' }));
+      box.appendChild(h('table', { style: 'width:100%;font-size:13px;margin:6px 0' }, Object.keys(e).map(function (n) {
+        var txt = e[n] === 'cms' ? 'lo arma el CMS' : e[n] === 'propio' ? 'archivo propio del sitio' : 'apagado';
+        return h('tr', {}, [h('td', {}, [e[n] === 'nadie' ? h('span', { text: n }) : h('a', { href: '/' + n, target: '_blank', text: n })]), h('td', { text: txt, style: 'text-align:right' })]);
+      })));
+      var prender = h('button', { class: 'btn', on: { click: function () { mandar({ prender: !a.archivos }); } } }, [a.archivos ? 'Apagar' : 'Prender']);
+      box.appendChild(h('p', {}, [prender]));
+      var nombre = h('input', { type: 'text', placeholder: 'Nombre del sitio (si no, el título de la portada)', style: 'width:100%' }); nombre.value = a.nombre || '';
+      var pres = area(a.presentacion, 2, 'Qué es el sitio, en una o dos líneas');
+      var datos = area(a.datos, 5, 'Datos clave, uno por renglón. Ej: Precio: USD {{precio}}');
+      var bloq = area((a.bloquear || []).join('\n'), 2, 'Carpetas que los robots no leen, una por renglón (ej. /privado/)');
+      var excl = area((a.excluir || []).join('\n'), 2, 'Páginas que no van al sitemap, una por renglón (ej. /gracias.html)');
+      var ia = h('input', { type: 'checkbox' }); ia.checked = !!a.entrenar_ia;
+      var inx = h('input', { type: 'checkbox' }); inx.checked = !!a.indexnow;
+      [h('label', { text: 'Nombre' }), nombre, h('label', { text: 'Presentación (llms.txt)' }), pres, h('label', { text: 'Datos clave (llms.txt, acepta {{variables}})' }), datos,
+       h('label', { text: 'No leer' }), bloq, h('label', { text: 'Fuera del sitemap' }), excl,
+       h('label', {}, [ia, ' Dejar que las IA aprendan del sitio (ai-train)']), h('label', {}, [inx, ' Avisar a Bing al publicar (IndexNow)']),
+       h('p', {}, [h('button', { class: 'btn primary', on: { click: function () {
+         mandar({ ajustes: { nombre: nombre.value, presentacion: pres.value, datos: datos.value, bloquear: bloq.value, excluir: excl.value, entrenar_ia: ia.checked, indexnow: inx.checked } });
+       } } }, ['Guardar'])])].forEach(function (x) { box.appendChild(x); });
+      if (r.aviso) box.appendChild(h('p', { class: 'muted', text: r.aviso }));
+    }
+    function mandar(datos) {
+      api('robots_archivos', datos || {}).then(pintar).catch(function (err) { box.appendChild(h('p', { class: 'error', text: err.message })); });
+    }
+    mandar();
+    return box;
+  }
+
+  /* ===== Módulos propios del sitio (cms-propio/<id>): su pantalla se abre dentro del panel ===== */
+
+  function renderPropio() {
+    var m = (S.propios || []).filter(function (x) { return x.id === S.propio; })[0];
+    if (!m) { S.view = 'settings'; return render(); }
+    side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: m.icono + ' ' + m.nombre }), h('p', { class: 'muted', text: m.descripcion || 'Módulo propio de este sitio.' })]));
+    side.appendChild(h('div', { class: 'card' }, [h('a', { class: 'btn', href: m.pantalla, target: '_blank', text: 'Abrir en otra pestaña ↗' })]));
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    var capa = document.getElementById('propioFrame');
+    if (!capa) {
+      capa = h('iframe', { id: 'propioFrame', title: m.nombre, style: 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:5' });
+      var st = frame.parentNode;
+      if (getComputedStyle(st).position === 'static') st.style.position = 'relative';
+      st.appendChild(capa);
+    }
+    if (capa.getAttribute('src') !== m.pantalla) capa.setAttribute('src', m.pantalla);
+  }
+
+  /* ===== Blog: notas (módulo blog) ===== */
+
+  function renderBlog() {
+    side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: 'Blog' }),
+      h('p', { class: 'muted', text: 'Notas del blog. Lo que se guarda como "Publicada" se ve enseguida en el sitio.' })]));
+    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
+    side.appendChild(box);
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+    function lista() {
+      api('blog_lista').then(function (r) {
+        box.innerHTML = '';
+        box.appendChild(h('p', {}, [h('button', { class: 'btn primary', on: { click: function () { editar(null, r.ruta); } } }, ['+ Nueva nota']), ' ',
+          h('a', { href: r.ruta, target: '_blank', text: 'Ver el blog ↗' })]));
+        var filtro = h('input', { type: 'search', placeholder: 'Buscar nota…', style: 'width:100%' });
+        var ul = h('div', {});
+        function pintar() {
+          var q = filtro.value.toLowerCase();
+          ul.innerHTML = '';
+          r.notas.filter(function (n) { return !q || (n.title || '').toLowerCase().indexOf(q) >= 0; }).forEach(function (n) {
+            ul.appendChild(h('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee' }, [
+              h('div', { style: 'flex:1;min-width:0' }, [h('b', { text: n.title }), h('div', { class: 'muted', style: 'font-size:12px', text: (n.date || '').slice(0, 10) + (n.status === 'draft' ? ' · borrador' : '') })]),
+              h('button', { class: 'btn small', on: { click: function () { api('blog_nota', { slug: n.slug }).then(function (x) { editar(x, r.ruta); }); } } }, ['Editar'])
+            ]));
+          });
+          if (!r.notas.length) ul.appendChild(h('p', { class: 'muted', text: 'Todavía no hay notas.' }));
+        }
+        filtro.addEventListener('input', pintar);
+        box.appendChild(filtro); box.appendChild(ul); pintar();
+      }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
+    }
+    function campo(etq, el) { return h('div', { style: 'margin:8px 0' }, [h('label', { text: etq, style: 'display:block;font-weight:600;font-size:13px' }), el]); }
+    function inp(v, ph) { var i = h('input', { type: 'text', placeholder: ph || '', style: 'width:100%' }); i.value = v || ''; return i; }
+    function editar(n, ruta) {
+      n = n || { status: 'publish' };
+      box.innerHTML = '';
+      var titulo = inp(n.title, 'Título de la nota');
+      var slug = inp(n.slug, 'se arma sola con el título');
+      var fecha = h('input', { type: 'date' }); fecha.value = (n.date || new Date().toISOString()).slice(0, 10);
+      var estado = h('select', {}, [h('option', { value: 'publish', text: 'Publicada' }), h('option', { value: 'draft', text: 'Borrador (no se ve)' })]); estado.value = n.status || 'publish';
+      var resumen = h('textarea', { rows: '3', style: 'width:100%', placeholder: 'Dos líneas que aparecen en el listado y en Google' }); resumen.value = n.excerpt || '';
+      var etiquetas = inp((n.tags || []).map(function (t) { return t.name; }).join(', '), 'separadas por coma');
+      var seo = inp(n.seo_title, 'opcional: título para Google');
+      var img = n.image ? n.image.file : '';
+      var foto = h('div', {});
+      var alt = inp(n.image ? n.image.alt : '', 'qué se ve en la foto');
+      function pintarFoto() {
+        foto.innerHTML = '';
+        if (img) foto.appendChild(h('img', { src: /^(https?:)?\/\/|^\//.test(img) ? img : '/' + img, style: 'max-width:100%;border-radius:6px;display:block;margin-bottom:6px' }));
+        var f = h('input', { type: 'file', accept: 'image/*' });
+        f.addEventListener('change', function () { if (!f.files[0]) return; toast('Subiendo foto…'); upload(f.files[0]).then(function (u) { img = u; pintarFoto(); }).catch(function (e) { toast(e.message, true); }); });
+        foto.appendChild(f);
+        if (img) foto.appendChild(h('button', { class: 'btn small', on: { click: function () { img = ''; pintarFoto(); } } }, ['Sacar foto']));
+      }
+      pintarFoto();
+      var texto = h('div', { contenteditable: 'true', style: 'min-height:260px;border:1px solid #ccd;border-radius:6px;padding:10px;background:#fff;line-height:1.6;overflow:auto;max-height:60vh' });
+      texto.innerHTML = n.content || '<p></p>';
+      function cmd(c, v) { texto.focus(); document.execCommand(c, false, v || null); }
+      var barra = h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px' }, [
+        h('button', { class: 'btn small', title: 'Negrita', on: { click: function () { cmd('bold'); } } }, ['B']),
+        h('button', { class: 'btn small', title: 'Cursiva', on: { click: function () { cmd('italic'); } } }, ['I']),
+        h('button', { class: 'btn small', title: 'Subtítulo', on: { click: function () { cmd('formatBlock', 'h2'); } } }, ['Subtítulo']),
+        h('button', { class: 'btn small', title: 'Párrafo', on: { click: function () { cmd('formatBlock', 'p'); } } }, ['Párrafo']),
+        h('button', { class: 'btn small', title: 'Lista', on: { click: function () { cmd('insertUnorderedList'); } } }, ['• Lista']),
+        h('button', { class: 'btn small', title: 'Enlace', on: { click: function () { var u = prompt('Dirección del enlace (https://…)'); if (u) cmd('createLink', u); } } }, ['🔗']),
+        h('button', { class: 'btn small', title: 'Foto dentro del texto', on: { click: function () {
+          var f = h('input', { type: 'file', accept: 'image/*' });
+          f.addEventListener('change', function () { if (f.files[0]) upload(f.files[0]).then(function (u) { cmd('insertImage', u); }).catch(function (e) { toast(e.message, true); }); });
+          f.click(); } } }, ['🖼'])
+      ]);
+      var guardar = h('button', { class: 'btn primary', on: { click: function () {
+        guardar.disabled = true;
+        api('blog_guardar', { orig_slug: n.slug || '', title: titulo.value, slug: slug.value, date: fecha.value, status: estado.value, excerpt: resumen.value,
+          tags: etiquetas.value, seo_title: seo.value, image_file: img, image_alt: alt.value, content: texto.innerHTML })
+          .then(function (r) { toast('Nota guardada'); n.slug = r.slug; slug.value = r.slug; guardar.disabled = false; })
+          .catch(function (e) { toast(e.message, true); guardar.disabled = false; });
+      } } }, ['Guardar']);
+      [h('p', {}, [h('button', { class: 'btn small', on: { click: lista } }, ['← Todas las notas'])]),
+        campo('Título', titulo), campo('Texto', h('div', {}, [barra, texto])), campo('Resumen', resumen), campo('Foto principal', h('div', {}, [foto, alt])),
+        campo('Fecha', fecha), campo('Estado', estado), campo('Etiquetas', etiquetas), campo('Dirección (' + ruta + '…/)', slug), campo('Título para Google', seo),
+        h('p', {}, [guardar, ' ', n.slug ? h('a', { href: ruta + n.slug + '/', target: '_blank', text: 'Ver ↗' }) : null, ' ',
+          n.slug ? h('button', { class: 'btn small', style: 'float:right', on: { click: function () {
+            if (!confirm('¿Borrar esta nota? Queda una copia guardada.')) return;
+            api('blog_borrar', { slug: n.slug }).then(function () { toast('Nota borrada'); lista(); }).catch(function (e) { toast(e.message, true); });
+          } } }, ['Borrar']) : null])
+      ].forEach(function (x) { box.appendChild(x); });
+    }
+    lista();
   }
 
   /* ===== Usuarios ===== */

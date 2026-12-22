@@ -1,0 +1,7 @@
+{
+  "id": "blog",
+  "nombre": "Blog",
+  "descripcion": "Notas con foto, fecha y etiquetas que se escriben desde el panel. Listado en /blog/ y cada nota en su propia dirección, con el encabezado y el pie del sitio. Van solas al sitemap y al llms.txt (módulo Robots).",
+  "version": "1.0.0",
+  "datos": ["blog"]
+}

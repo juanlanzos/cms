@@ -24,13 +24,51 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 ### Estadísticas
 - Al instalar pone `<script src="/cms/modulos/estadisticas/contar.js" defer>` antes de `</body>` en las páginas `.html`
   (y el CMS lo suma al publicar). Desinstalar lo saca. Sitios en PHP o publicados desde GitHub: la etiqueta va en su repo.
-- Una persona se reconoce en el día por un hash de IP + navegador con sal propia del sitio; no se guarda la IP.
+- Desde 1.1 (CMS 0.10, traído de San Blas): cada página vista, el tiempo mirando, los clics de contacto (WhatsApp,
+  Instagram, teléfono, mail, formulario, reservar) y de dónde vino (utm, gclid, buscador, red social) se anotan en
+  `cms/data/estadisticas/AAAA-MM-DD.jsonl` (`motor.php`). La persona se reconoce con un número al azar en su navegador
+  (localStorage, sin cookies); no se guarda la IP.
+- Informe completo: `cms/modulos/estadisticas/panel.php` (botón "Informe completo" en 📊 Estadísticas): visitas,
+  fuentes, páginas, recorridos, contactos, ventas, audiencia y visita por visita. Pide estar logueado en el CMS.
+- Ventas (opcional): el sistema de cobro o reservas llama a `venta.php?o=<orden>&t=<total>&d=<pagado>&p=<personas>`
+  como imagen; el informe muestra el código para pegar (Rezdy) y une cada venta con la visita que la trajo.
+- Lo viejo sigue: los días con el contador anterior (`.json`) se suman igual en el resumen, y si llega un aviso del
+  `contar.js` viejo (página en caché) se cuenta como antes (`viejo.php`).
+- San Blas: `config.php` → `'estadisticas_traer' => 'stats/data'` hace que al instalar se copien una vez sus datos (mismo formato) y el navegador pasa sus
+  `sba_v/sba_s` a `cms_v/cms_s`, así nadie cuenta como persona nueva.
+
+### Módulos propios de un sitio
+- Pantallas que solo tiene ese sitio (ej. Reservas de San Blas) van en `<sitio>/cms-propio/<id>/modulo.json` con
+  `id`, `nombre`, `icono`, `pantalla` (dirección de su pantalla, ej. `/admin/calendar/`) y `descripcion`. El panel las
+  muestra en "Propios de este sitio" y las abre dentro del panel. El CMS nunca toca esa carpeta al actualizarse.
+  La pantalla tiene que aceptar la sesión del CMS (cookie `cmshtml`, usuario en `cms_users()`).
 
 ### Robots
 - Sitios en HTML: al instalar suma al `.htaccess` un bloque marcado que manda solo a robots y a quienes llegan desde
   una IA o un buscador a `registro.php`, que entrega la misma página y anota. Desinstalar saca el bloque (con copia).
 - Sitios en PHP: `@include $_SERVER['DOCUMENT_ROOT'] . '/cms/modulos/robots/anotar.php';` al principio del encabezado.
 - Resumen en el panel (🤖 Robots) y en Site Control (`estado` trae `resumenes` de los últimos 7 días).
+- Desde 1.1 (traído del seo/ de San Blas): arma **robots.txt, sitemap.xml, llms.txt y llms-full.txt** con las páginas del
+  sitio (.html y carpetas con index.php; las que dicen noindex no van). Los módulos suman direcciones con
+  `cms_modulo_<id>_urls()` (el Blog sus notas). Ajustes en 🤖 Robots → "Archivos para buscadores e IA": nombre,
+  presentación y datos clave del llms.txt (aceptan {{variables}}), carpetas que no se leen, páginas fuera del sitemap y
+  si las IA pueden aprender del sitio. Un archivo propio del sitio siempre gana (el `.htaccess` solo manda a
+  `sirve.php` si no existe). Al instalar se prende solo si el `.htaccess` no menciona ya robots/sitemap/llms; en sitios
+  que ya lo tenían instalado queda apagado hasta tocar "Prender". Sitios desde GitHub: el bloque
+  (`cms_robots_bloque_archivos()`) va en el `.htaccess` del repo.
+- **IndexNow**: al publicar una página avisa a Bing y compañía (clave propia en `cms/data/robots/indexnow.key`, se sirve
+  como `/<clave>.txt`). Solo con https y con los archivos prendidos; si falla, la publicación sigue igual.
+
+### Blog
+- Notas sin base de datos (un JSON por nota + `index.json`, mismo formato que el blog de San Blas). Se escriben en
+  📝 Blog (título, texto con negrita/subtítulos/listas/enlaces/fotos, resumen, foto, fecha, borrador, etiquetas,
+  dirección y título para Google). Guardar hace copia de la versión anterior; borrar deja la nota en
+  `cms/data/backups/blog`.
+- Sitios en HTML: al instalar suma al `.htaccess` un bloque que manda `/blog/` y `/blog/<nota>/` a `vista.php`, que usa
+  una página del sitio como molde (encabezado, menú y pie; `config.php` → `blog.plantilla`). Si el sitio ya tiene una
+  carpeta `blog/`, sus páginas siguen mandando y pueden usar las funciones de `blog.php` (así San Blas mantiene su diseño).
+- `config.php` → `'blog' => ['datos' => 'blog/data', 'ruta' => '/blog/']` para usar notas que ya existen en el sitio.
+- Las notas publicadas van solas al sitemap y al llms.txt (módulo Robots) y se avisan por IndexNow.
 
 ### Formularios
 - El formulario del sitio manda POST a `/cms/modulos/formularios/enviar.php` con `name`, `email`, `message`

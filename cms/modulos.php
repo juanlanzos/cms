@@ -54,6 +54,27 @@ function cms_modulo_instalado(string $id): bool
     return in_array($id, cms_modulos_instalados(), true);
 }
 
+/**
+ * Módulos propios del sitio (como la carpeta tienda/ de la base): viven en <sitio>/cms-propio/<id>/modulo.json, fuera de
+ * cms/, así las actualizaciones del CMS nunca los tocan. Son pantallas del sitio que se abren dentro del panel común:
+ *   { "id": "reservas", "nombre": "Reservas", "icono": "📅", "pantalla": "/admin/calendar/", "descripcion": "…" }
+ * La pantalla tiene que aceptar la sesión del CMS (cms_user()); se muestra dentro del panel.
+ */
+function cms_modulos_propios(): array
+{
+    $o = [];
+    foreach (glob(cms_site_dir() . '/cms-propio/*/modulo.json') ?: [] as $f) {
+        $m = cms_read_json($f, []);
+        $id = (string) ($m['id'] ?? '');
+        $pant = (string) ($m['pantalla'] ?? '');
+        if (!preg_match('/^[a-zA-Z0-9]{2,40}$/', $id) || basename(dirname($f)) !== $id || !preg_match('#^/[^\s"\'<>]*$#', $pant)) continue;
+        $o[] = ['id' => $id, 'nombre' => (string) ($m['nombre'] ?? $id), 'icono' => mb_substr((string) ($m['icono'] ?? '🧩'), 0, 2),
+            'descripcion' => (string) ($m['descripcion'] ?? ''), 'version' => (string) ($m['version'] ?? ''), 'pantalla' => $pant, 'propio' => true];
+    }
+    usort($o, fn($a, $b) => strcmp($a['nombre'], $b['nombre']));
+    return $o;
+}
+
 /** Lo que ven el panel y Site Control: cada módulo con si está instalado. */
 function cms_modulos_estado(): array
 {

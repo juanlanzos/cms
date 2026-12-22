@@ -4,7 +4,7 @@
   --top:#1f2124;--top2:#2c2f33;--topline:#3a3d42;--topink:#e7e9ec;
   --bg:#e9ebee;--panel:#fff;--panel2:#f6f7f8;--line:#e4e6e9;
   --ink:#2b2d30;--muted:#6f7883;--soft:#9aa3ad;
-  --accent:#c2185b;--accent2:#fce4ef;
+  --accent:#0077C0;--accent2:#EAF4FB;
   --blue:#3a86d6;--green:#3aa757;--red:#d63638;
   --r:3px
 }
@@ -18,7 +18,7 @@ h2,h3,h4{font-weight:600}
 .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 12px;border-radius:var(--r);cursor:pointer;font:inherit;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .15s,border-color .15s}
 .btn:hover{border-color:#c4c9cf;background:#fafbfb}.btn:disabled{opacity:.45;cursor:default}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.btn.primary:hover{background:#a3134c}
+.btn.primary:hover{background:#005E99}
 .btn.small{padding:5px 9px;font-size:12px}.btn.ghost{background:transparent}
 .btn.danger{color:var(--red)}
 .btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -345,3 +345,81 @@ details.mods>.in{padding:0 16px 12px;display:flex;flex-direction:column;gap:8px}
 .inicio .tarjeta .muted{font-size:13px}
 /* sitios que se arman con un programa: sin las herramientas del editor */
 .sin-editor .pagepicker,.sin-editor #btnPages,.sin-editor #btnModules,.sin-editor #btnAdd,.sin-editor #btnSections,.sin-editor #btnNav,.sin-editor #modeSeg,.sin-editor #devSeg,.sin-editor #btnClean,.sin-editor #btnView,.sin-editor #btnUndo,.sin-editor #btnRedo,.sin-editor #btnPublish{display:none}
+
+
+/* ═════ Panel con la estética del Panel de Exxit (habi-core: components/Panel/Marco y Sidebar) ═════
+   Fondo crema, tarjetas blancas redondeadas, cabecera con borde ámbar, menú a la izquierda por grupos,
+   íconos de trazo de un color. El editor visual es una sección más del menú. */
+:root{--p-fondo:#FAF1DE;--p-ink:#0E1726;--p-muted:#5A6475;--p-line:#E3E7EE;--p-paper:#F4F6F9;--p-azul:#0077C0;--p-azul-osc:#005E99;--p-azul-suave:#EAF4FB;--p-ambar:#F59E0B;--p-sombra:0 1px 2px rgba(14,23,38,.04),0 2px 8px -2px rgba(14,23,38,.06)}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--p-ink)}
+#app.panel{height:100vh;display:flex;flex-direction:column;gap:16px;background:var(--p-fondo);padding:16px 24px;overflow:hidden}
+.pcab{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--p-line);border-top:4px solid var(--p-ambar);border-radius:16px;box-shadow:var(--p-sombra);padding:12px 20px;flex:none}
+.pcab-titulo{display:flex;align-items:center;gap:12px;min-width:0}
+.pcab-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:#FEF3C7;color:#B45309;flex:none}
+.pcab-ic svg,.pic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pcab h1{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcab p{margin:0;font-size:12px;color:var(--p-muted)}
+.pbadge{display:inline-block;margin-left:8px;vertical-align:middle;border-radius:99px;background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px}
+.pcab-acciones{display:flex;align-items:center;gap:8px;flex:none}
+.pcab-acciones form{margin:0}
+.pbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:12px;border:1px solid var(--p-line);background:#fff;color:var(--p-ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s}
+.pbtn:hover{border-color:var(--p-azul);color:var(--p-azul)}
+.pbtn.salir:hover{border-color:#DC2626;color:#DC2626}
+.pcuerpo{flex:1;min-height:0;display:flex;gap:24px}
+.pmenu{width:260px;flex:none;background:#fff;border:1px solid var(--p-line);border-radius:16px;box-shadow:var(--p-sombra);padding:8px;overflow:auto}
+.pgrupo{margin:10px 0 2px;padding:0 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--p-muted)}
+.pgrupo:first-child{margin-top:4px}
+.pmenu ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.pnav-it{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--p-muted);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s,color .15s}
+.pnav-it:hover{background:var(--p-paper);color:var(--p-ink)}
+.pnav-it.on{background:var(--p-azul-suave);color:var(--p-azul-osc);font-weight:600}
+.psec{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid var(--p-line);border-radius:16px;box-shadow:var(--p-sombra);overflow:hidden}
+
+/* sección común (todo menos el editor): sin barra del editor ni página; la sección ocupa todo */
+.modo-seccion .top,.modo-seccion .stage{display:none}
+.modo-seccion .side{order:0;width:auto;flex:1;background:#fff;border:0;padding:24px;gap:16px;font-size:14px}
+.modo-seccion .side .intro{background:transparent;border:0;padding:0 0 4px}
+.modo-seccion .side .intro h2{text-align:left;font-size:20px;font-weight:800}
+.modo-seccion .side .intro p{font-size:14px}
+.modo-seccion .side .card{border:1px solid var(--p-line);border-radius:16px;box-shadow:var(--p-sombra);padding:18px 20px;max-width:980px}
+.modo-seccion .side .btn{border-radius:12px;padding:8px 14px;font-size:13px;font-weight:600}
+.modo-seccion .side input,.modo-seccion .side select,.modo-seccion .side textarea{border-radius:12px}
+.penc{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.penc h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.penc p{margin:4px 0 0;font-size:14px}
+.penc-acc{display:flex;gap:8px}
+.pframe{flex:1;width:100%;min-height:calc(100vh - 230px);border:1px solid var(--p-line);border-radius:16px;background:#fff}
+.side .tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.side .tarjeta{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:#fff;border:1px solid var(--p-line);border-radius:16px;box-shadow:var(--p-sombra);padding:18px;cursor:pointer;font:inherit;color:inherit;transition:transform .2s,border-color .2s,box-shadow .2s}
+.side .tarjeta:hover{transform:translateY(-2px);border-color:rgba(0,119,192,.3);box-shadow:0 8px 24px -8px rgba(14,23,38,.16)}
+.side .tarjeta .tic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--p-azul-suave);color:var(--p-azul-osc)}
+.side .tarjeta b{font-size:15px}
+.side .tarjeta .muted{font-size:13px;color:var(--p-muted)}
+
+/* editor visual (una sección más): barra clara arriba, controles a la izquierda y la página */
+.modo-editor .top{background:#fff;color:var(--p-ink);border-bottom:1px solid var(--p-line);height:52px}
+.modo-editor .top .btn{color:var(--p-ink);border-radius:10px}
+.modo-editor .top .btn:hover,.modo-editor .top .btn.on{background:var(--p-paper);border-color:var(--p-line);color:var(--p-ink)}
+.modo-editor .top select{background:#fff;color:var(--p-ink);border-color:var(--p-line);border-radius:10px}
+.modo-editor .seg{background:#fff;border-color:var(--p-line);border-radius:10px}
+.modo-editor .seg button{color:var(--p-ink)}
+.modo-editor .seg button:hover{background:var(--p-paper)}
+.modo-editor .seg button.on,.modo-editor #devSeg button.on{background:var(--p-azul);color:#fff}
+.modo-editor .brand{border-right-color:var(--p-line);font-weight:800}
+.modo-editor .brand::before{background:var(--p-azul);box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 9px var(--p-azul)}
+.modo-editor .pagepicker{color:var(--p-muted)}
+.modo-editor .btn.publish{background:var(--p-azul);border-color:var(--p-azul);color:#fff;font-weight:700}
+.modo-editor .stage{background:var(--p-paper)}
+
+/* celular: menú arriba en una fila que se desliza */
+@media (max-width:900px){
+  #app.panel{padding:8px;gap:8px;height:auto;min-height:100vh;overflow:visible}
+  .pcab{padding:10px 12px}.pcab h1{font-size:15px}.pbadge{display:none}
+  .pcuerpo{flex-direction:column;gap:8px}
+  .pmenu{width:auto;display:flex;gap:4px;overflow-x:auto;padding:6px}
+  .pmenu .pgrupo{display:none}
+  .pmenu ul{flex-direction:row}
+  .pnav-it{white-space:nowrap}
+  .modo-editor .psec{height:80vh}
+  .modo-seccion .side{padding:14px}
+}

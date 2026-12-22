@@ -1,13 +1,12 @@
-@font-face { font-family: "Figtree"; src: url("/assets/fonts/figtree.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
-  --verde: #378A41; --verde-claro: #8DC63F; --texto: #414042; --suave: #6f6e72;
+  --verde: #0077C0; --verde-claro: #2E9BDD; --texto: #414042; --suave: #6f6e72;
   --fondo: #f4f5ef; --blanco: #fff; --borde: #e3e4dc; --rojo: #c2410c; --amarillo: #b7791f;
   --radio: 14px; --sombra: 0 1px 2px rgba(0,0,0,.04), 0 4px 18px rgba(0,0,0,.04);
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Figtree, system-ui, sans-serif; color: var(--texto); background: var(--fondo); font-size: 14px; line-height: 1.45; }
-h1, h2, h3 { font-family: Figtree, system-ui, sans-serif; font-weight: 600; margin: 0 0 .5em; letter-spacing: -.01em; }
+body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: var(--texto); background: var(--fondo); font-size: 14px; line-height: 1.45; }
+h1, h2, h3 { font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-weight: 600; margin: 0 0 .5em; letter-spacing: -.01em; }
 h2 { font-size: 22px; } h3 { font-size: 17px; }
 a { color: var(--verde); }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -72,7 +71,7 @@ label.check { display: flex; flex-direction: row; align-items: center; gap: 6px;
 @media (max-width: 900px) { .kpis.cuatro { grid-template-columns: repeat(2, 1fr); } }
 tr.oculta { display: none; }
 .kpi { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 14px 16px; }
-.kpi .n { font-family: Figtree, system-ui, sans-serif; font-size: 26px; font-weight: 600; }
+.kpi .n { font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 26px; font-weight: 600; }
 .kpi .t { color: var(--suave); font-size: 12.5px; }
 .kpi .c { font-size: 12.5px; font-weight: 600; }
 .sube { color: var(--verde); } .baja { color: var(--rojo); } .igual { color: var(--suave); }
@@ -106,7 +105,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .grafico .grilla-l { stroke: #eeeee8; }
 .grafico .marca-bit { stroke-dasharray: 4 3; stroke-width: 1.5; cursor: pointer; }
 .grafico .bandera { cursor: pointer; }
-.grafico .seleccion { fill: rgba(55,138,65,.12); stroke: var(--verde); }
+.grafico .seleccion { fill: rgba(0,119,192,.12); stroke: var(--verde); }
 .globo { position: fixed; z-index: 50; background: #2c2b2e; color: #fff; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; pointer-events: none; max-width: 340px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 .globo b { display: block; margin-bottom: 4px; }
 .globo .fila { display: flex; gap: 8px; align-items: center; justify-content: space-between; }

@@ -5,7 +5,7 @@ require __DIR__ . '/lib/sesion.php';
 if (!esta_adentro()) { header('Location: ../../../'); exit; }
 header('X-Robots-Tag: noindex');
 iniciar_sesion();
-$v = '5';
+$v = '6';
 $nombre = (string) (cms_config()['site_name'] ?? sitio_dominio());
 /* "Visitas" (personas que cuenta el propio sitio) solo donde ya había datos de antes (Habi); el resto usa Estadísticas */
 $conPersonas = false;
@@ -20,6 +20,7 @@ try {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Robots · <?= esc($nombre) ?></title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="panel.css?v=<?= $v ?>">
 </head>
 <body class="app">

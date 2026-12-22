@@ -95,7 +95,8 @@ try {
     switch ($p['a']) {
         case 'estado':
             $nueva = null;
-            try { $nueva = cms_update_check(); } catch (Throwable $e) { $nueva = ['error' => $e->getMessage()]; }
+            if ((string) ($conf['update_repo'] ?? '') === '') $nueva = ['available' => false, 'modo' => 'repo'];  // se actualiza desde el repo del sitio
+            else try { $nueva = cms_update_check(); } catch (Throwable $e) { $nueva = ['error' => $e->getMessage()]; }
             central_out(200, ['ok' => true, 'sitio' => $miSitio, 'nombre' => (string) ($conf['site_name'] ?? ''), 'version' => cms_version_base(),
                 'commit' => cms_version(), 'actualizacion' => $nueva, 'modulos' => cms_modulos_estado()]);
         case 'actualizar':

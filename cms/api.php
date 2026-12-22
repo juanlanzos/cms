@@ -411,6 +411,11 @@ switch ($action) {
         solo_super($isSuper);
         out(true, cms_modulos_estado());
 
+    case 'modulo_resumen':
+        $r = cms_modulo_resumen((string) ($in['id'] ?? ''), (int) ($in['dias'] ?? 30));
+        if ($r === null) out(false, 'Ese módulo no está instalado', 404);
+        out(true, $r);
+
     case 'modulo_cambiar':
         solo_super($isSuper);
         try { out(true, cms_modulo_cambiar((string) ($in['id'] ?? ''), !empty($in['instalar']), $who)); }

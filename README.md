@@ -1,4 +1,4 @@
-# CMS para HTML plano (versión 0.7)
+# CMS para HTML plano (versión 0.8)
 
 Un panel tipo "Elementor simple" para cualquier sitio hecho en HTML, **sin WordPress y sin base de datos**.
 
@@ -55,6 +55,12 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 ## Carpeta de ejemplo
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
+
+## Novedades v0.8: Estadísticas y Robots
+- Módulo **Estadísticas**: personas, páginas, de dónde vienen y dispositivo, sin cookies ni Google.
+- Módulo **Robots**: qué robots de buscadores e IA leen el sitio y quién llega desde una IA.
+- Los módulos pueden traer `instalar.php` (qué hacer al instalar y desinstalar) y un resumen para el panel y Site Control.
+- `config.local.php` (solo en el servidor) pisa a `config.php`; `herramientas/instalar-en-repo.sh` pone el CMS en otro sitio.
 
 ## Novedades v0.7: módulos y Site Control
 - **Módulos**, igual que en las tiendas (habi-core): mismo nombre, versión para sitios simples. Vienen con el CMS

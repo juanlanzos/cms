@@ -42,7 +42,7 @@ function cms_modulos_instalados(): array
         /* Primera vez (sitio que venía de antes de los módulos, ej. Brandgger con su formulario): se dan por
            instalados los módulos que ya tienen datos guardados, así nada deja de andar al actualizar. */
         $ya = [];
-        foreach ($disp as $id => $m) foreach ($m['datos'] as $f) if (is_file(cms_data() . '/' . $f)) { $ya[] = $id; break; }
+        foreach ($disp as $id => $m) foreach ($m['datos'] as $f) if (file_exists(cms_data() . '/' . $f)) { $ya[] = $id; break; }
         cms_write_json(cms_modulos_archivo(), ['instalados' => $ya, 'historial' => $ya ? [['fecha' => date('c'), 'quien' => 'automático', 'accion' => 'ya tenía datos: ' . implode(', ', $ya)]] : []]);
     }
     $d = cms_read_json(cms_modulos_archivo(), ['instalados' => []]);
@@ -74,23 +74,54 @@ function cms_modulo_cambiar(string $id, bool $instalar, string $quien): array
     $inst = cms_modulos_instalados();
     $ya = in_array($id, $inst, true);
     $copia = '';
-    if ($instalar && !$ya) $inst[] = $id;
+    $aviso = '';
+    if ($instalar && !$ya) {
+        $inst[] = $id;
+        $aviso = cms_modulo_gancho($id, 'instalar');
+    }
     if (!$instalar && $ya) {
         $inst = array_values(array_diff($inst, [$id]));
+        $aviso = cms_modulo_gancho($id, 'desinstalar');
         $bk = cms_data('backups') . '/modulo-' . $id . '-' . date('Ymd-His');
         foreach ($disp[$id]['datos'] as $archivo) {
             $f = cms_data() . '/' . $archivo;
-            if (!is_file($f)) continue;
+            if (!file_exists($f)) continue;
             if (!is_dir($bk)) mkdir($bk, 0755, true);
-            copy($f, $bk . '/' . $archivo);
-            @unlink($f);
+            rename($f, $bk . '/' . $archivo);   // archivo o carpeta: queda en la copia y deja de estar en data/
         }
         if (is_dir($bk)) $copia = basename($bk);
     }
     $hist = cms_read_json(cms_modulos_archivo(), [])['historial'] ?? [];
     $hist[] = ['fecha' => date('c'), 'quien' => $quien, 'modulo' => $id, 'accion' => $instalar ? 'instalar' : 'desinstalar'] + ($copia ? ['copia' => $copia] : []);
     cms_write_json(cms_modulos_archivo(), ['instalados' => array_values(array_unique($inst)), 'historial' => array_slice($hist, -50)]);
-    return ['modulos' => cms_modulos_estado(), 'copia' => $copia];
+    return ['modulos' => cms_modulos_estado(), 'copia' => $copia] + ($aviso !== '' ? ['aviso' => $aviso] : []);
+}
+
+/** Sitio que se publica desde GitHub (update_repo vacío): el CMS no toca sus archivos; lo que haga falta va en el repo. */
+function cms_sitio_desde_repo(): bool
+{
+    return (string) (cms_config()['update_repo'] ?? '') === '';
+}
+
+/** Corre cms_modulo_<id>_<que>() de modulos/<id>/instalar.php si existe. Devuelve un aviso para la persona ('' = nada). */
+function cms_modulo_gancho(string $id, string $que): string
+{
+    $f = __DIR__ . '/modulos/' . $id . '/instalar.php';
+    if (!is_file($f)) return '';
+    require_once $f;
+    $fn = 'cms_modulo_' . $id . '_' . $que;
+    return function_exists($fn) ? (string) $fn() : '';
+}
+
+/** Resumen de un módulo instalado (Estadísticas, Robots…) para el panel y Site Control; null si no tiene. */
+function cms_modulo_resumen(string $id, int $dias = 30): ?array
+{
+    if (!cms_modulo_instalado($id)) return null;
+    $f = __DIR__ . '/modulos/' . $id . '/instalar.php';
+    if (!is_file($f)) return null;
+    require_once $f;
+    $fn = 'cms_modulo_' . $id . '_resumen';
+    return function_exists($fn) ? $fn(max(1, min(400, $dias))) : null;
 }
 
 /** Versión del CMS (archivo VERSION que viene con el código). */

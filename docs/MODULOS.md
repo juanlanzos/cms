@@ -17,6 +17,20 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 |---|---|---|
 | `formularios` | Formulario de contacto con anti-spam sin captcha (trampa oculta, tiempo mínimo, links, frases, origen, topes por hora y día). A quién llega (para, CC, CCO), remitente, SMTP o `mail()` del hosting, mail de prueba y últimos mensajes. Cada mensaje queda guardado aunque el mail falle. | `form.json`, `leads.jsonl` |
 
+| `estadisticas` | Personas que visitan, páginas vistas, de dónde vienen, celular o compu. Sin cookies y sin Google; los robots no cuentan. | carpeta `estadisticas/` (un archivo por día) |
+| `robots` | Robots de Google, Bing y las IA que leen el sitio, qué páginas y qué errores; y personas que llegan desde una IA o un buscador. | carpeta `robots/` (un archivo por día) |
+
+### Estadísticas
+- Al instalar pone `<script src="/cms/modulos/estadisticas/contar.js" defer>` antes de `</body>` en las páginas `.html`
+  (y el CMS lo suma al publicar). Desinstalar lo saca. Sitios en PHP o publicados desde GitHub: la etiqueta va en su repo.
+- Una persona se reconoce en el día por un hash de IP + navegador con sal propia del sitio; no se guarda la IP.
+
+### Robots
+- Sitios en HTML: al instalar suma al `.htaccess` un bloque marcado que manda solo a robots y a quienes llegan desde
+  una IA o un buscador a `registro.php`, que entrega la misma página y anota. Desinstalar saca el bloque (con copia).
+- Sitios en PHP: `@include $_SERVER['DOCUMENT_ROOT'] . '/cms/modulos/robots/anotar.php';` al principio del encabezado.
+- Resumen en el panel (🤖 Robots) y en Site Control (`estado` trae `resumenes` de los últimos 7 días).
+
 ### Formularios
 - El formulario del sitio manda POST a `/cms/modulos/formularios/enviar.php` con `name`, `email`, `message`
   (obligatorios), `phone`, `brand`, `page`, `ts` (milisegundos desde que se cargó la página) y `website`

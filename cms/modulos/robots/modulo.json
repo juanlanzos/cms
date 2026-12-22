@@ -1,0 +1,7 @@
+{
+  "id": "robots",
+  "nombre": "Robots",
+  "descripcion": "Qué robots de Google, Bing y las IA (ChatGPT, Claude, Perplexity…) visitan el sitio, qué páginas leen y si encuentran errores. También cuenta a las personas que llegan desde una IA o un buscador. La página que reciben es la misma de siempre.",
+  "version": "1.0.0",
+  "datos": ["robots"]
+}

@@ -725,6 +725,7 @@
     if (S.view === 'users') return renderUsers();
     if (S.view === 'form') return renderForm();
     if (S.view === 'modulos') return renderModulos();
+    if (S.view === 'estadisticas' || S.view === 'robots') return renderResumen(S.view);
     if (S.view === 'newpage') return renderNewPage();
     if (S.view === 'pages') return renderPages();
     if (S.view === 'modules') return renderModules();
@@ -2247,6 +2248,8 @@
           h('button', { class: 'btn', on: { click: function () { S.view = 'users'; render(); } } }, ['👥 Usuarios']),
           h('button', { class: 'btn', title: 'Formularios, y los que vengan: se instalan y desinstalan acá', on: { click: function () { S.view = 'modulos'; render(); } } }, ['🧩 Módulos']),
           (S.modulos || []).indexOf('formularios') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'form'; render(); } } }, ['✉ Formulario de contacto']) : null,
+          (S.modulos || []).indexOf('estadisticas') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'estadisticas'; render(); } } }, ['📊 Estadísticas']) : null,
+          (S.modulos || []).indexOf('robots') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'robots'; render(); } } }, ['🤖 Robots']) : null,
           bScan, bUpd
         ])
       ]));
@@ -2362,6 +2365,7 @@
           b.disabled = true;
           api('modulo_cambiar', { id: m.id, instalar: !m.instalado }).then(function (r) {
             toast(m.instalado ? m.nombre + ' desinstalado' + (r.copia ? ' (copia en data/backups/' + r.copia + ')' : '') : m.nombre + ' instalado');
+            if (r.aviso) toast(r.aviso);
             pintar(r.modulos);
           }).catch(function (e) { b.disabled = false; toast(e.message, true); });
         } } }, [m.instalado ? 'Desinstalar' : 'Instalar']);
@@ -2373,6 +2377,57 @@
       });
     }
     api('modulos_lista').then(pintar).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
+  }
+
+
+  /* ===== Estadísticas y Robots: resumen de los últimos días ===== */
+
+  function renderResumen(id) {
+    var esRob = id === 'robots';
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: esRob ? 'Robots' : 'Estadísticas' }),
+      h('p', { class: 'muted', text: esRob ? 'Robots de buscadores e IA que leen el sitio, y personas que llegan desde una IA o un buscador.' : 'Personas que visitaron el sitio (sin cookies; los robots no cuentan).' })
+    ]));
+    var sel = h('select', {}, [7, 30, 90].map(function (n) { return h('option', { value: String(n), text: 'Últimos ' + n + ' días' }); }));
+    sel.value = '30';
+    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
+    side.appendChild(h('div', { class: 'card' }, [sel]));
+    side.appendChild(box);
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+
+    function lista(titulo, obj) {
+      var ks = Object.keys(obj || {});
+      if (!ks.length) return null;
+      return h('div', {}, [h('h4', { text: titulo }), h('table', { style: 'width:100%;font-size:13px' }, ks.map(function (k) {
+        return h('tr', {}, [h('td', { text: k, style: 'word-break:break-all;padding:2px 6px 2px 0' }), h('td', { text: String(obj[k]), style: 'text-align:right' })]);
+      }))]);
+    }
+    function barras(porDia, campo) {
+      var dias = Object.keys(porDia || {});
+      var vals = dias.map(function (d) { var v = porDia[d]; return typeof v === 'number' ? v : (v[campo] || 0); });
+      var max = Math.max.apply(null, vals.concat([1]));
+      return h('div', { style: 'display:flex;align-items:flex-end;gap:1px;height:60px;margin:8px 0' }, vals.map(function (v, i) {
+        return h('div', { title: dias[i] + ': ' + v, style: 'flex:1;background:#4f7cff;min-height:1px;height:' + Math.round(v / max * 100) + '%' });
+      }));
+    }
+    function cargar() {
+      api('modulo_resumen', { id: id, dias: +sel.value }).then(function (r) {
+        box.innerHTML = '';
+        if (esRob) {
+          box.appendChild(h('p', { html: '<b>' + r.total + '</b> visitas anotadas' }));
+          box.appendChild(barras(r.por_dia));
+          if (r.sitio_php) box.appendChild(h('p', { class: 'muted', text: 'Sitio en PHP: se anota desde el encabezado común (anotar.php).' }));
+          [['De dónde', r.familias], ['Quiénes', r.quien], ['Páginas más leídas', r.paginas], ['Errores que encontraron', r.errores]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
+          if ((r.ultimas || []).length) box.appendChild(lista('Últimas visitas', r.ultimas.reduce(function (o, u) { o[u[0] + ' · ' + u[1] + ' · ' + u[2]] = u[3]; return o; }, {})));
+        } else {
+          box.appendChild(h('p', { html: '<b>' + r.personas + '</b> personas · ' + r.vistas + ' páginas vistas · hoy ' + r.hoy.personas }));
+          box.appendChild(barras(r.por_dia, 'personas'));
+          [['Páginas más vistas', r.paginas], ['De dónde vienen', r.origenes], ['Celular o compu', r.dispositivos]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
+        }
+      }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
+    }
+    sel.addEventListener('change', cargar);
+    cargar();
   }
 
   /* ===== Usuarios ===== */

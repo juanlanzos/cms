@@ -730,7 +730,7 @@
     markTop();
     if (S.view === 'main' && (!S.editor || !Object.keys(S.pages || {}).length)) S.view = 'inicio';
     /* sobre la página: el Inicio (tarjetas) o la pantalla de un módulo; sin editor, el Inicio queda siempre de fondo */
-    var conFrame = S.view === 'propio' || (!S.editor && S.view === 'estadisticas');
+    var conFrame = S.view === 'propio' || (!S.editor && (S.view === 'estadisticas' || S.view === 'robots'));
     var conInicio = !conFrame && (S.view === 'inicio' || !S.editor);
     var capa = document.getElementById('propioFrame');
     if (capa && !conFrame) capa.parentNode.removeChild(capa);
@@ -2455,7 +2455,7 @@
 
   function renderResumen(id) {
     var esRob = id === 'robots';
-    if (!S.editor && !esRob) ponerFrame('modulos/estadisticas/panel.php', 'Estadísticas');
+    if (!S.editor) ponerFrame(esRob ? 'modulos/robots/informe/' : 'modulos/estadisticas/panel.php', esRob ? 'Robots' : 'Estadísticas');
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: esRob ? 'Robots' : 'Estadísticas' }),
       h('p', { class: 'muted', text: esRob ? 'Robots de buscadores e IA que leen el sitio, y personas que llegan desde una IA o un buscador.' : 'Personas que visitaron el sitio (sin cookies; los robots no cuentan).' })
@@ -2487,13 +2487,14 @@
         box.innerHTML = '';
         if (esRob) {
           box.appendChild(h('p', { html: '<b>' + r.total + '</b> visitas anotadas' }));
+          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/robots/informe/', target: '_blank', text: '📈 Informe completo (robots uno por uno, Search Console, Bing, bitácora)' })]));
           box.appendChild(barras(r.por_dia));
           if (r.sitio_php) box.appendChild(h('p', { class: 'muted', text: 'Sitio en PHP: se anota desde el encabezado común (anotar.php).' }));
           [['De dónde', r.familias], ['Quiénes', r.quien], ['Páginas más leídas', r.paginas], ['Errores que encontraron', r.errores]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
           if ((r.ultimas || []).length) box.appendChild(lista('Últimas visitas', r.ultimas.reduce(function (o, u) { o[u[0] + ' · ' + u[1] + ' · ' + u[2]] = u[3]; return o; }, {})));
         } else {
           box.appendChild(h('p', { html: '<b>' + r.personas + '</b> personas · ' + r.vistas + ' páginas vistas · hoy ' + r.hoy.personas + (r.ahora ? ' · <b>' + r.ahora + '</b> en el sitio ahora' : '') + (r.contactos ? ' · ' + r.contactos + ' contactos' : '') }));
-          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/estadisticas/panel.php', target: '_blank', text: '📈 Informe completo (recorridos, fuentes, contactos, ventas)' })]));
+          box.appendChild(h('p', {}, [h('a', { class: 'btn', href: 'modulos/estadisticas/panel.php', target: '_blank', text: '📈 Informe completo (recorridos, fuentes, contactos)' })]));
           box.appendChild(barras(r.por_dia, 'personas'));
           [['Páginas más vistas', r.paginas], ['De dónde vienen', r.origenes], ['Celular o compu', r.dispositivos]].forEach(function (x) { var e = lista(x[0], x[1]); if (e) box.appendChild(e); });
         }

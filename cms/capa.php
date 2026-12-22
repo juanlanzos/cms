@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * PÁGINAS PHP ("capa"). El CMS edita páginas que arma PHP (no solo archivos .html):
- *  - En config.php del sitio: 'paginas_php' => ['/' => 'Inicio', '/faq/' => 'Preguntas'] (dirección => nombre).
+ *  - En config.php del sitio: 'paginas_php' => ['/' => 'Inicio', '/faq/' => 'Preguntas', '/nosotros' => 'Nosotros'] (dirección => nombre; sin barra final = archivo nosotros.php).
  *  - El sitio llama una vez, arriba de todo de cada página (en su cabecera común):
  *        require $_SERVER['DOCUMENT_ROOT'] . '/cms/capa.php'; cms_capa_empezar();
  *  - El molde de la página es lo que PHP manda (el CMS lo pide al propio sitio con un permiso firmado).
@@ -17,18 +17,22 @@ function cms_capa_config(): array
 {
     $o = [];
     foreach ((array) (cms_config()['paginas_php'] ?? []) as $url => $nombre) {
-        $u = '/' . trim((string) $url, '/');
-        $u = $u === '/' ? '/' : $u . '/';
+        $url = (string) $url;
+        $u = '/' . trim($url, '/');
+        /* "/faq/" = carpeta con index.php; "/nosotros" (sin barra al final) = archivo nosotros.php */
+        if ($u !== '/' && (str_ends_with($url, '/') || str_ends_with($u, '/index.php'))) $u = preg_replace('#/index\.php$#', '', $u) . '/';
+        $u = preg_replace('#\.php$#', '', $u);
         $o[$u] = (string) $nombre;
     }
     return $o;
 }
 
-/** Id de página en el CMS para una dirección: "/" → "index.php", "/faq/" → "faq/index.php". */
+/** Id de página en el CMS para una dirección: "/" → "index.php", "/faq/" → "faq/index.php", "/nosotros" → "nosotros.php". */
 function cms_capa_id(string $url): string
 {
     $u = trim($url, '/');
-    return $u === '' ? 'index.php' : $u . '/index.php';
+    if ($u === '') return 'index.php';
+    return str_ends_with($url, '/') ? $u . '/index.php' : $u . '.php';
 }
 
 function cms_es_php(string $page): bool { return !empty(cms_pages()[$page]['php']); }
@@ -113,11 +117,15 @@ function cms_capa_pagina_actual(): string
 {
     $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
     $path = (string) preg_replace('#/index\.php$#', '/', $path);
-    $u = '/' . trim($path, '/');
-    $u = $u === '/' ? '/' : $u . '/';
-    $id = cms_capa_id($u);
-    $p = cms_pages()[$id] ?? null;
-    return ($p && !empty($p['php']) && empty($p['draft'])) ? $id : '';
+    $t = trim($path, '/');
+    /* "/faq/" o "/faq" → faq/index.php; "/nosotros" o "/nosotros.php" → nosotros.php */
+    $ids = $t === '' ? ['index.php'] : [$t . '/index.php', preg_replace('#\.php$#', '', $t) . '.php'];
+    $pages = cms_pages();
+    foreach ($ids as $id) {
+        $p = $pages[$id] ?? null;
+        if ($p && !empty($p['php']) && empty($p['draft'])) return $id;
+    }
+    return '';
 }
 
 /** Arranca la capa: los cambios guardados se ponen sobre lo que arme PHP. Nunca rompe la página. */

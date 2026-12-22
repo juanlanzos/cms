@@ -153,7 +153,7 @@ function cms_robots_txt(): string
     $aj = cms_robots_ajustes();
     $senal = 'Content-Signal: search=yes, ai-input=yes, ai-train=' . ($aj['entrenar_ia'] ? 'yes' : 'no') . "\n";
     $reglas = "Allow: /\nDisallow: /cms/\nDisallow: /*?cms_edit=\n";
-    foreach ($aj['bloquear'] as $b) $reglas .= 'Disallow: ' . $b . "\n";
+    foreach (array_unique(array_merge((array) (cms_config()['robots_bloquear'] ?? []), $aj['bloquear'])) as $b) $reglas .= 'Disallow: ' . $b . "\n";
     /* los robots de IA nombrados tienen su propio grupo (un grupo propio no lee el de "*"): mismas reglas */
     $o = "User-agent: *\n" . $senal . $reglas . "\n";
     foreach (CMS_ROBOTS_IA as $bot) $o .= 'User-agent: ' . $bot . "\n";

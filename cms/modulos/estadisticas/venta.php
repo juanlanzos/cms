@@ -9,7 +9,7 @@
  * Responde siempre una imagen de 1x1 (se llama como <img>, asi no hay problemas de CORS).
  */
 declare(strict_types=1);
-require __DIR__ . '/motor.php';
+require_once __DIR__ . '/motor.php';
 
 require_once dirname(__DIR__, 2) . '/lib.php';
 $instalado = cms_modulo_instalado('estadisticas');

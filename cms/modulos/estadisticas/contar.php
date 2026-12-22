@@ -20,7 +20,7 @@ try {
     }
     require_once dirname(__DIR__, 2) . '/lib.php';
     if (!cms_modulo_instalado('estadisticas')) exit;
-    require __DIR__ . '/motor.php';
+    require_once __DIR__ . '/motor.php';
     $in = json_decode($raw, true);
     $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
     if (!is_array($in) || cms_est_es_robot($ua)) exit;

@@ -120,13 +120,16 @@ function cms_find_html(): array
 {
     $base = cms_site_dir();
     $out  = [];
+    /* carpetas que no son páginas del sitio (config 'fuera', ej. ['_original_dc', 'tools']) */
+    $fuera = array_merge(['node_modules', 'vendor'], array_map(fn($d) => trim((string) $d, '/'), (array) (cms_config()['fuera'] ?? [])));
     $it = new RecursiveIteratorIterator(
         new RecursiveCallbackFilterIterator(
             new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS),
-            function ($f) use ($base) {
+            function ($f) use ($base, $fuera) {
                 $rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($base))), '/');
                 if ($f->getFilename()[0] === '.') return false;
                 if ($rel === 'cms' || str_starts_with($rel, 'cms/')) return false;
+                foreach ($fuera as $d) if ($d !== '' && ($rel === $d || str_starts_with($rel, $d . '/'))) return false;
                 return true;
             }
         )
@@ -134,6 +137,7 @@ function cms_find_html(): array
     $it->setMaxDepth(5);
     foreach ($it as $f) {
         if (!preg_match('/\.html?$/i', $f->getFilename())) continue;
+        if (preg_match('/^google[0-9a-f]{8,}\.html$/i', $f->getFilename())) continue;   // archivo de verificación de Google
         $out[] = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($base))), '/');
     }
     sort($out);

@@ -1,4 +1,4 @@
-# CMS para HTML plano (versión 0.1)
+# CMS para HTML plano (versión 0.7)
 
 Un panel tipo "Elementor simple" para cualquier sitio hecho en HTML, **sin WordPress y sin base de datos**.
 
@@ -55,6 +55,15 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 ## Carpeta de ejemplo
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
+
+## Novedades v0.7: módulos y Site Control
+- **Módulos**, igual que en las tiendas (habi-core): mismo nombre, versión para sitios simples. Vienen con el CMS
+  y se actualizan con él; cada sitio elige cuáles tiene (Configuración → 🧩 Módulos, solo admin principal).
+  Desinstalar guarda una copia de sus datos en `cms/data/backups/` y los borra. Detalle: `docs/MODULOS.md`.
+- Primer módulo: **Formularios** (el formulario de contacto anti-spam de Brandgger, ahora para cualquier sitio).
+- **Site Control** puede ver la versión, actualizar e instalar módulos sin entrar al panel (`cms/central.php`).
+  Se prende poniendo `central_id` y `central_secreto` en `cms/config.php` del servidor (nunca en el repo).
+- El número de versión está en `cms/VERSION`.
 
 ## Novedades v0.6
 

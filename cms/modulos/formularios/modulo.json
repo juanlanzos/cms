@@ -1,0 +1,7 @@
+{
+  "id": "formularios",
+  "nombre": "Formularios",
+  "descripcion": "Formulario de contacto con filtro anti-spam sin captcha: a quién llega (para, copia, copia oculta), desde qué casilla sale (SMTP o el correo del hosting) y los últimos mensajes, que quedan guardados aunque falle el mail.",
+  "version": "1.0.0",
+  "datos": ["form.json", "leads.jsonl"]
+}

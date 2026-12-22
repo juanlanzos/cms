@@ -284,7 +284,7 @@
   function boot() {
     api('state').then(function (d) {
       S.user = d.user; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
-      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git;
+      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || [];
       /* el admin principal vuelve al modo en el que estaba */
       var guardado = '';
       try { guardado = localStorage.getItem('cmsMode') || ''; } catch (e) { /* sin almacenamiento */ }
@@ -723,6 +723,8 @@
     if (vista !== S.lastView) { side.scrollTop = 0; S.lastView = vista; }
     markTop();
     if (S.view === 'users') return renderUsers();
+    if (S.view === 'form') return renderForm();
+    if (S.view === 'modulos') return renderModulos();
     if (S.view === 'newpage') return renderNewPage();
     if (S.view === 'pages') return renderPages();
     if (S.view === 'modules') return renderModules();
@@ -2243,11 +2245,134 @@
         h('h4', { text: '5. Usuarios y mantenimiento' }),
         h('div', { class: 'stack' }, [
           h('button', { class: 'btn', on: { click: function () { S.view = 'users'; render(); } } }, ['👥 Usuarios']),
+          h('button', { class: 'btn', title: 'Formularios, y los que vengan: se instalan y desinstalan acá', on: { click: function () { S.view = 'modulos'; render(); } } }, ['🧩 Módulos']),
+          (S.modulos || []).indexOf('formularios') >= 0 ? h('button', { class: 'btn', on: { click: function () { S.view = 'form'; render(); } } }, ['✉ Formulario de contacto']) : null,
           bScan, bUpd
         ])
       ]));
     }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
     side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'main'; render(); } } }, ['← Volver al editor'])]));
+  }
+
+  /* ===== Formulario de contacto: a quién se manda, remitente y SMTP ===== */
+
+  function renderForm() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: 'Formulario de contacto' }),
+      h('p', { class: 'muted', text: 'A quién llegan los mensajes del sitio y desde qué casilla salen. Cada mensaje queda guardado acá abajo aunque el mail falle.' })
+    ]));
+    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
+    side.appendChild(box);
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+
+    function inp(type, val, ph) { return h('input', { type: type, value: val == null ? '' : String(val), placeholder: ph || '' }); }
+    function fld(label, el, help) {
+      return h('label', { class: 'field' }, [h('span', { text: label }), el, help ? h('small', { class: 'muted', text: help }) : null]);
+    }
+
+    api('form_get').then(function (c) {
+      box.innerHTML = '';
+      var to = inp('text', (c.to || []).join(', '), 'nombre@tudominio.com');
+      var cc = inp('text', (c.cc || []).join(', '), 'opcional');
+      var bcc = inp('text', (c.bcc || []).join(', '), 'opcional');
+      var fromE = inp('email', c.from_email, 'contacto@tudominio.com');
+      var fromN = inp('text', c.from_name, 'Nombre del sitio');
+      var subj = inp('text', c.subject, 'Nuevo mensaje de {name}');
+      var thanks = inp('text', c.thanks, '');
+      var smtpOn = h('input', { type: 'checkbox', checked: !!c.smtp_on });
+      var host = inp('text', c.smtp_host, 'smtp.hostinger.com');
+      var port = inp('number', c.smtp_port, '465');
+      var sec = h('select', {}, [
+        h('option', { value: 'ssl', text: 'SSL (puerto 465)' }),
+        h('option', { value: 'tls', text: 'STARTTLS (puerto 587)' }),
+        h('option', { value: 'none', text: 'Sin cifrar (no recomendado)' })
+      ]);
+      sec.value = c.smtp_secure || 'ssl';
+      sec.addEventListener('change', function () { if (sec.value === 'ssl') port.value = 465; else if (sec.value === 'tls') port.value = 587; });
+      var user = inp('text', c.smtp_user, 'contacto@tudominio.com');
+      var pass = inp('password', '', c.smtp_pass_set ? '•••••••• (guardada; escribí otra para cambiarla)' : 'contraseña de la casilla');
+      pass.setAttribute('autocomplete', 'new-password');
+      var smtpBox = h('div', { class: 'stack' }, [
+        fld('Servidor', host), fld('Seguridad', sec), fld('Puerto', port),
+        fld('Usuario', user, 'Normalmente la misma casilla del remitente.'), fld('Contraseña', pass)
+      ]);
+      function syncSmtp() { smtpBox.style.display = smtpOn.checked ? '' : 'none'; }
+      smtpOn.addEventListener('change', syncSmtp); syncSmtp();
+
+      box.appendChild(h('h4', { text: '¿A quién le llega?' }));
+      box.appendChild(fld('Para', to, 'Uno o varios, separados por coma.'));
+      box.appendChild(fld('Copia (CC)', cc));
+      box.appendChild(fld('Copia oculta (CCO)', bcc));
+      box.appendChild(h('h4', { text: '¿Desde dónde sale?' }));
+      box.appendChild(fld('Email del remitente', fromE, 'Tiene que ser una casilla de tu dominio. "Responder" le contesta directo a quien escribió.'));
+      box.appendChild(fld('Nombre del remitente', fromN));
+      box.appendChild(fld('Asunto', subj, 'Podés usar {name}, {brand} y {email}.'));
+      box.appendChild(fld('Mensaje que ve el visitante al enviar', thanks));
+      box.appendChild(h('h4', { text: 'Servidor de envío' }));
+      box.appendChild(h('label', { class: 'chk' }, [smtpOn, h('span', { text: 'Enviar por SMTP (recomendado: llega mejor y no cae en spam)' })]));
+      box.appendChild(h('p', { class: 'muted', text: 'Si está apagado, se envía con el correo del hosting, como lo hacía WordPress.' }));
+      box.appendChild(smtpBox);
+
+      var bSave = h('button', { class: 'btn primary', on: { click: function () {
+        bSave.disabled = true;
+        api('form_save', { form: {
+          to: to.value, cc: cc.value, bcc: bcc.value, from_email: fromE.value, from_name: fromN.value,
+          subject: subj.value, thanks: thanks.value, smtp_on: smtpOn.checked, smtp_host: host.value,
+          smtp_port: port.value, smtp_secure: sec.value, smtp_user: user.value, smtp_pass: pass.value
+        } }).then(function () { toast('Guardado ✔'); render(); })
+          .catch(function (e) { toast(e.message, true); }).then(function () { bSave.disabled = false; });
+      } } }, ['Guardar']);
+      var bTest = h('button', { class: 'btn', title: 'Manda un mail de prueba con lo guardado', on: { click: function () {
+        bTest.disabled = true; toast('Enviando prueba…');
+        api('form_test').then(function (r) { toast('Prueba enviada a ' + r.to.join(', ') + ' ✔'); })
+          .catch(function (e) { toast(e.message, true); }).then(function () { bTest.disabled = false; });
+      } } }, ['✉ Enviar prueba']);
+      box.appendChild(h('div', { class: 'row' }, [bSave, bTest]));
+      box.appendChild(h('p', { class: 'muted', text: 'La prueba usa lo guardado: guardá primero si cambiaste algo.' }));
+
+      var leads = h('div', { class: 'card' }, [h('h4', { text: 'Últimos mensajes recibidos' })]);
+      if (!(c.leads || []).length) leads.appendChild(h('p', { class: 'muted', text: 'Todavía ninguno.' }));
+      (c.leads || []).forEach(function (l) {
+        leads.appendChild(h('div', { class: 'urow' }, [
+          h('span', {}, [h('b', { text: l.name }), h('br'), h('small', { class: 'muted', text: l.email + ' · ' + l.date })]),
+          h('span', { class: l.sent ? 'muted' : 'error', title: l.error || '', text: l.sent ? '✔ enviado' : '⚠ no salió el mail' })
+        ]));
+      });
+      side.insertBefore(leads, box.nextSibling);
+    }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
+  }
+  /* ===== Módulos: instalar y desinstalar (los mismos de la base, versión para sitios simples) ===== */
+
+  function renderModulos() {
+    side.appendChild(h('div', { class: 'intro' }, [
+      h('h2', { text: 'Módulos' }),
+      h('p', { class: 'muted', text: 'Funciones que este sitio puede tener o no. Vienen con el CMS y se actualizan con él. Desinstalar guarda una copia de sus datos y los borra.' })
+    ]));
+    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
+    side.appendChild(box);
+    side.appendChild(h('div', { class: 'card' }, [h('button', { class: 'btn', on: { click: function () { S.view = 'settings'; render(); } } }, ['← Volver a Configuración'])]));
+
+    function pintar(lista) {
+      box.innerHTML = '';
+      if (!lista.length) { box.appendChild(h('p', { class: 'muted', text: 'Esta versión del CMS todavía no trae módulos.' })); return; }
+      S.modulos = lista.filter(function (m) { return m.instalado; }).map(function (m) { return m.id; });
+      lista.forEach(function (m) {
+        var b = h('button', { class: 'btn' + (m.instalado ? '' : ' primary'), on: { click: function () {
+          if (m.instalado && !confirm('¿Desinstalar ' + m.nombre + '? Se guarda una copia de sus datos y se borran.')) return;
+          b.disabled = true;
+          api('modulo_cambiar', { id: m.id, instalar: !m.instalado }).then(function (r) {
+            toast(m.instalado ? m.nombre + ' desinstalado' + (r.copia ? ' (copia en data/backups/' + r.copia + ')' : '') : m.nombre + ' instalado');
+            pintar(r.modulos);
+          }).catch(function (e) { b.disabled = false; toast(e.message, true); });
+        } } }, [m.instalado ? 'Desinstalar' : 'Instalar']);
+        box.appendChild(h('div', { class: 'stack' }, [
+          h('h4', { text: m.nombre + (m.instalado ? ' ✓' : '') }),
+          h('p', { class: 'muted', text: m.descripcion }),
+          b
+        ]));
+      });
+    }
+    api('modulos_lista').then(pintar).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
   }
 
   /* ===== Usuarios ===== */

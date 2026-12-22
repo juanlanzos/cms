@@ -108,6 +108,8 @@ switch ($action) {
             'name'    => cms_config()['site_name'],
             'git'     => cms_git_conf() ? ['repo' => cms_git_conf()['repo'], 'branch' => cms_git_conf()['branch']] : null,
             'version' => cms_read_json(cms_data() . '/version.json', ['sha' => '', 'date' => '', 'message' => '']),
+            'base'    => cms_version_base(),
+            'modulos' => cms_modulos_instalados(),
         ]);
 
     case 'scan':
@@ -403,6 +405,47 @@ switch ($action) {
         @set_time_limit(180);
         try { out(true, cms_update_apply(isset($in['sha']) ? (string) $in['sha'] : null)); }
         catch (Throwable $e) { out(false, $e->getMessage(), 502); }
+
+    /* módulos del CMS (formularios, …): ver, instalar y desinstalar (solo admin principal) */
+    case 'modulos_lista':
+        solo_super($isSuper);
+        out(true, cms_modulos_estado());
+
+    case 'modulo_cambiar':
+        solo_super($isSuper);
+        try { out(true, cms_modulo_cambiar((string) ($in['id'] ?? ''), !empty($in['instalar']), $who)); }
+        catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
+
+    /* módulo formularios: a quién se manda, remitente y SMTP (solo admin principal).
+       No pasa por GitHub: form.json tiene la contraseña del SMTP. */
+    case 'form_get':
+        solo_super($isSuper);
+        if (!cms_modulo_instalado('formularios')) out(false, 'El módulo Formularios no está instalado', 404);
+        require_once __DIR__ . '/modulos/formularios/form.php';
+        out(true, cms_form_public());
+
+    case 'form_save':
+        solo_super($isSuper);
+        if (!cms_modulo_instalado('formularios')) out(false, 'El módulo Formularios no está instalado', 404);
+        require_once __DIR__ . '/modulos/formularios/form.php';
+        try { cms_form_save((array) ($in['form'] ?? [])); }
+        catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
+        out(true, cms_form_public());
+
+    case 'form_test':
+        solo_super($isSuper);
+        if (!cms_modulo_instalado('formularios')) out(false, 'El módulo Formularios no está instalado', 404);
+        require_once __DIR__ . '/modulos/formularios/form.php';
+        @set_time_limit(60);
+        $c = cms_form_conf();
+        $err = cms_form_mail($c, [
+            'subject' => 'Prueba del formulario de contacto',
+            'body'    => "Este es un mail de prueba enviado desde el CMS por {$who} el " . date('Y-m-d H:i') . ".\n\n"
+                       . 'Envío: ' . (!empty($c['smtp_on']) ? 'SMTP ' . $c['smtp_host'] . ':' . $c['smtp_port'] : 'mail() del hosting') . "\n"
+                       . 'Remitente: ' . $c['from_email'] . "\nDestinatarios: " . implode(', ', array_merge($c['to'], $c['cc'], $c['bcc'])) . "\n",
+        ]);
+        if ($err !== '') out(false, 'No se pudo enviar: ' . $err, 502);
+        out(true, ['to' => array_merge($c['to'], $c['cc'], $c['bcc'])]);
 
     case 'delete_user':
         solo_super($isSuper);

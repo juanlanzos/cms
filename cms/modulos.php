@@ -1,0 +1,101 @@
+<?php
+declare(strict_types=1);
+/**
+ * Módulos del CMS liviano (sitios simples). Son la versión para sitios en HTML de los módulos de la base (habi-core):
+ * mismo nombre y misma idea. El código de todos viene con el CMS (cms/modulos/<id>/) y se actualiza con él; cada
+ * sitio elige cuáles tiene instalados (cms/data/modulos.json, que la actualización nunca toca).
+ *
+ *  - Instalar: queda prendido (aparece en el panel y su receptor responde).
+ *  - Desinstalar: copia de sus datos en data/backups/modulo-<id>-<fecha>/ y se borran (como en la base).
+ *  - Se hace desde el panel (Módulos, admin principal) o desde Site Control (central.php).
+ */
+
+if (!function_exists('cms_config')) require __DIR__ . '/lib.php';
+
+function cms_modulos_archivo(): string { return cms_data() . '/modulos.json'; }
+
+/** Todos los módulos que trae esta versión del CMS: id => modulo.json. */
+function cms_modulos_disponibles(): array
+{
+    $o = [];
+    foreach (glob(__DIR__ . '/modulos/*/modulo.json') ?: [] as $f) {
+        $m = cms_read_json($f, []);
+        $id = (string) ($m['id'] ?? '');
+        if (!preg_match('/^[a-zA-Z0-9]{2,40}$/', $id) || basename(dirname($f)) !== $id) continue;
+        $o[$id] = [
+            'id' => $id,
+            'nombre' => (string) ($m['nombre'] ?? $id),
+            'descripcion' => (string) ($m['descripcion'] ?? ''),
+            'version' => (string) ($m['version'] ?? ''),
+            'datos' => array_values(array_filter(array_map('strval', (array) ($m['datos'] ?? [])), fn($x) => preg_match('/^[a-zA-Z0-9_.\-]+$/', $x))),
+        ];
+    }
+    ksort($o);
+    return $o;
+}
+
+/** ids instalados en este sitio. */
+function cms_modulos_instalados(): array
+{
+    $disp = cms_modulos_disponibles();
+    if (!is_file(cms_modulos_archivo())) {
+        /* Primera vez (sitio que venía de antes de los módulos, ej. Brandgger con su formulario): se dan por
+           instalados los módulos que ya tienen datos guardados, así nada deja de andar al actualizar. */
+        $ya = [];
+        foreach ($disp as $id => $m) foreach ($m['datos'] as $f) if (is_file(cms_data() . '/' . $f)) { $ya[] = $id; break; }
+        cms_write_json(cms_modulos_archivo(), ['instalados' => $ya, 'historial' => $ya ? [['fecha' => date('c'), 'quien' => 'automático', 'accion' => 'ya tenía datos: ' . implode(', ', $ya)]] : []]);
+    }
+    $d = cms_read_json(cms_modulos_archivo(), ['instalados' => []]);
+    return array_values(array_filter(array_map('strval', (array) ($d['instalados'] ?? [])), fn($id) => isset($disp[$id])));
+}
+
+function cms_modulo_instalado(string $id): bool
+{
+    return in_array($id, cms_modulos_instalados(), true);
+}
+
+/** Lo que ven el panel y Site Control: cada módulo con si está instalado. */
+function cms_modulos_estado(): array
+{
+    $inst = cms_modulos_instalados();
+    $o = [];
+    foreach (cms_modulos_disponibles() as $id => $m) {
+        unset($m['datos']);
+        $o[] = $m + ['instalado' => in_array($id, $inst, true)];
+    }
+    return $o;
+}
+
+/** Instala o desinstala. Devuelve el estado nuevo. Desinstalar guarda una copia de sus datos y los borra. */
+function cms_modulo_cambiar(string $id, bool $instalar, string $quien): array
+{
+    $disp = cms_modulos_disponibles();
+    if (!isset($disp[$id])) throw new InvalidArgumentException('Ese módulo no existe en esta versión del CMS');
+    $inst = cms_modulos_instalados();
+    $ya = in_array($id, $inst, true);
+    $copia = '';
+    if ($instalar && !$ya) $inst[] = $id;
+    if (!$instalar && $ya) {
+        $inst = array_values(array_diff($inst, [$id]));
+        $bk = cms_data('backups') . '/modulo-' . $id . '-' . date('Ymd-His');
+        foreach ($disp[$id]['datos'] as $archivo) {
+            $f = cms_data() . '/' . $archivo;
+            if (!is_file($f)) continue;
+            if (!is_dir($bk)) mkdir($bk, 0755, true);
+            copy($f, $bk . '/' . $archivo);
+            @unlink($f);
+        }
+        if (is_dir($bk)) $copia = basename($bk);
+    }
+    $hist = cms_read_json(cms_modulos_archivo(), [])['historial'] ?? [];
+    $hist[] = ['fecha' => date('c'), 'quien' => $quien, 'modulo' => $id, 'accion' => $instalar ? 'instalar' : 'desinstalar'] + ($copia ? ['copia' => $copia] : []);
+    cms_write_json(cms_modulos_archivo(), ['instalados' => array_values(array_unique($inst)), 'historial' => array_slice($hist, -50)]);
+    return ['modulos' => cms_modulos_estado(), 'copia' => $copia];
+}
+
+/** Versión del CMS (archivo VERSION que viene con el código). */
+function cms_version_base(): string
+{
+    $f = __DIR__ . '/VERSION';
+    return is_file($f) ? trim((string) file_get_contents($f)) : '';
+}

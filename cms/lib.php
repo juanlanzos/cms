@@ -36,6 +36,10 @@ function cms_config(): array
     if ($c === null) {
         $f = __DIR__ . '/config.php';
         $c = is_file($f) ? (array) require $f : [];
+        /* config.local.php (solo en el servidor, nunca en el repo): pisa a config.php. Sirve para los sitios
+           que se publican desde GitHub: config.php va en el repo sin claves y las claves van acá. */
+        $l = __DIR__ . '/config.local.php';
+        if (is_file($l)) $c = array_replace($c, (array) require $l);
         $c += ['setup_code' => '', 'site_name' => 'Mi sitio',
             'update_repo' => 'juanlanzos/cms', 'update_branch' => 'main', 'update_token' => '',
             'git_repo' => '', 'git_branch' => 'contenido', 'git_path' => '', 'git_token' => ''];
@@ -1359,6 +1363,7 @@ function cms_touch_abs(string $abs): void
 }
 
 require_once __DIR__ . '/git.php';
+require_once __DIR__ . '/modulos.php';
 
 /* ───────────────────────── borrador / activa ───────────────────────── */
 

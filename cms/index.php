@@ -101,6 +101,9 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
         </div>
       </div>
       <div class="pcab-acciones">
+<?php if (!empty($_SESSION['desde_central']) || !empty(cms_users()[$_SESSION['user'] ?? '']['central'])): ?>
+        <a class="pbtn" href="<?= $e(rtrim((string) (cms_config()['central_url'] ?? 'https://sites-control.habi.ar'), '/')) ?>/" title="Volver al centro de control de todos los sitios">← Site Control</a>
+<?php endif; ?>
         <a class="pbtn" href="../" target="_blank" rel="noopener" title="Ver el sitio en otra pestaña">Ver sitio</a>
         <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><button class="pbtn salir" name="action" value="logout">Cerrar sesión</button></form>
       </div>

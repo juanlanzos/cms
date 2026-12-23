@@ -26,6 +26,9 @@
  *   central_secreto : el MISMO secreto que tiene Site Control (CENTRAL_SECRETO), 32 caracteres o más.
  *                     Se escribe acá en el servidor, nunca por chat ni en el repositorio. Vacío = apagado.
  *
+ * Copias (Site Control las baja todos los días y van a Drive): entra siempre cms/data y cms/uploads.
+ *   copia_extra : otras carpetas con datos cargados que no están en GitHub (ej. ['../habi_panel_datos']).
+ *
  * Formularios (módulo): site_domains = dominios propios además del que está en la barra
  *   (ej. ['misitio.com', 'misitio.com.ar']); lo que llega desde otro sitio se toma como spam.
  */
@@ -41,5 +44,6 @@ return [
     'git_token'     => '',
     'central_id'      => '',
     'central_secreto' => '',
+    'copia_extra'     => [],
     'site_domains'    => [],
 ];

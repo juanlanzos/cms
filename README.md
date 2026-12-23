@@ -87,6 +87,7 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
   Desinstalar guarda una copia de sus datos en `cms/data/backups/` y los borra. Detalle: `docs/MODULOS.md`.
 - Primer módulo: **Formularios** (el formulario de contacto anti-spam de Brandgger, ahora para cualquier sitio).
 - **Site Control** puede ver la versión, actualizar e instalar módulos sin entrar al panel (`cms/central.php`).
+  También baja una copia diaria de lo cargado (`cms/data`, `cms/uploads` y las carpetas de `copia_extra`).
   Se prende poniendo `central_id` y `central_secreto` en `cms/config.php` del servidor (nunca en el repo).
 - El número de versión está en `cms/VERSION`.
 

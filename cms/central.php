@@ -115,6 +115,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['pase'])) {
     cms_session();
     session_regenerate_id(true);
     $_SESSION['user'] = $mail;
+    $_SESSION['desde_central'] = true; /* el Panel muestra "Volver a Site Control" */
     central_log("entró $mail desde Site Control (IP $ip)");
     header('Cache-Control: no-store');
     header('Location: ./');

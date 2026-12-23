@@ -163,3 +163,9 @@ Si falta la regla, el sitio se ve como siempre (sin los cambios del panel): nunc
 Si el programa vuelve a armar la página y en el lugar de un cambio ahora hay otra etiqueta (ej. un título pasó
 a ser un párrafo), ese cambio no se pone: sale la página como vino (0.13.1).
 Los robots que pasan por Robots (registro.php) también ven la página con los cambios (0.13.2).
+
+## Volver a Site Control (0.13.3)
+
+Quien entra al Panel desde Site Control ("Entrar al Panel") ve arriba el botón **← Site Control**, que lo lleva de vuelta
+a sites-control.habi.ar. Quien entra con usuario y clave propios del sitio (empleados, clientes) no lo ve. Otra dirección:
+config `'central_url'`.

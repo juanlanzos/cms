@@ -12,6 +12,7 @@ declare(strict_types=1);
  *   estado     → versión del CMS (VERSION y commit), si hay una nueva en GitHub y los módulos.
  *   actualizar → baja la última versión del CMS (igual que el botón ⟳ Actualizar del panel).
  *   modulo     → instala o desinstala un módulo.
+ *   copia      → devuelve un zip con lo cargado en el sitio (cms/data, cms/uploads y config copia_extra). Ver copia.php.
  *   entrar     → (GET ?pase=…, desde el navegador) abre el panel del CMS sin clave. El pase lleva e (mail) y p
  *                ("dueno" = Admin principal, si no Admin de contenidos). Si la persona no está en users.json se la
  *                suma (sin clave propia: solo entra desde Site Control). Redirige a /cms/.
@@ -49,7 +50,7 @@ function central_verificar(string $valor, string $secreto, string $miSitio, int 
     if (!hash_equals(central_firmar($contenido, $secreto), $firma)) return [false, 'firma inválida'];
     $p = json_decode(central_b64url_decode($contenido), true);
     if (!is_array($p) || !is_string($p['n'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{16,40}$/', $p['n'])) return [false, 'pase mal formado'];
-    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar'], true)) return [false, 'acción desconocida'];
+    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar', 'copia'], true)) return [false, 'acción desconocida'];
     if (($p['d'] ?? '') !== $miSitio) return [false, 'el pase es para otro sitio'];
     $x = $p['x'] ?? null;
     if (!is_int($x) || $x < $ahora || $x > $ahora + 90) return [false, 'pase vencido'];
@@ -148,6 +149,21 @@ try {
             $res = cms_update_apply(null);
             central_log('actualizado a ' . ($res['version']['sha'] ?? '?') . " desde Site Control (IP $ip)");
             central_out(200, ['ok' => true, 'resultado' => $res, 'version' => cms_version_base()]);
+        case 'copia':
+            @set_time_limit(180);
+            require_once __DIR__ . '/copia.php';
+            $tmp = (string) tempnam(sys_get_temp_dir(), 'cmscopia');
+            register_shutdown_function(static function () use ($tmp): void { @unlink($tmp); });
+            $res = cms_copia_armar($tmp, $conf);
+            clearstatcache();
+            central_log("copia de {$res['archivos']} archivos para Site Control (IP $ip)");
+            while (ob_get_level() > 0) ob_end_clean();
+            header('Content-Type: application/zip');
+            header('Content-Length: ' . filesize($tmp));
+            header('X-Copia-Archivos: ' . $res['archivos']);
+            header('X-Copia-Sha256: ' . hash_file('sha256', $tmp));
+            readfile($tmp);
+            exit;
         case 'modulo':
             $id = (string) ($p['m'] ?? '');
             $res = cms_modulo_cambiar($id, ($p['i'] ?? false) === true, 'Site Control');

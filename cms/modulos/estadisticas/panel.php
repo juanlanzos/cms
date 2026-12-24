@@ -18,6 +18,9 @@ if (!cms_modulo_instalado('estadisticas')) {
     exit('El módulo Estadísticas no está instalado.');
 }
 header('X-Robots-Tag: noindex');
+/* Panel único: sale con el mismo encabezado y menú que el resto del panel (va antes de la traducción) */
+require_once dirname(__DIR__, 2) . '/marco.php';
+cms_marco_envolver('Estadísticas', 'estadisticas', ['ocultar' => '.sba-topbar']);
 
 /* Ventas de Rezdy: solo en los sitios que las usan (config 'ventas_rezdy' => true, o si ya llegó alguna). */
 $conVentas = !empty(cms_config()['ventas_rezdy']) || (is_file(CMS_EST_VENTAS) && filesize(CMS_EST_VENTAS) > 0);

@@ -39,8 +39,9 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 
 ### Módulos propios de un sitio
 - Pantallas que solo tiene ese sitio (ej. Reservas de San Blas) van en `<sitio>/cms-propio/<id>/modulo.json` con
-  `id`, `nombre`, `icono`, `pantalla` (dirección de su pantalla, ej. `/admin/calendar/`) y `descripcion`. El panel las
-  muestra en "Propios de este sitio" y las abre dentro del panel. El CMS nunca toca esa carpeta al actualizarse.
+  `id`, `nombre`, `icono`, `pantalla` (dirección de su pantalla, ej. `/admin/calendar/`) y `descripcion`. Opcionales:
+  `grupo` (en qué grupo del menú va; si no, "Propios de este sitio") e `icono_trazo` (ícono de trazo, un `d` de SVG).
+  Son una sección más del panel único (ver "Panel único", 0.15.0). El CMS nunca toca esa carpeta al actualizarse.
   La pantalla tiene que aceptar la sesión del CMS (cookie `cmshtml`, usuario en `cms_users()`).
 
 ### Robots
@@ -169,3 +170,20 @@ Los robots que pasan por Robots (registro.php) también ven la página con los c
 Quien entra al Panel desde Site Control ("Entrar al Panel") ve arriba el botón **← Site Control**, que lo lleva de vuelta
 a sites-control.habi.ar. Quien entra con usuario y clave propios del sitio (empleados, clientes) no lo ve. Otra dirección:
 config `'central_url'`.
+
+## Panel único (0.15.0)
+
+Pedido de Juan: "un panel único con una lógica modular". Ya no hay pantallas metidas en un cuadro (iframe):
+Estadísticas, Robots y las pantallas propias de cada sitio (ej. Tasaciones de Tasador IA) salen con **el mismo
+encabezado y el mismo menú** que el resto del panel, como una sección más.
+
+- `cms/marco.php` arma ese marco desde el servidor. Una pantalla lo usa con una línea, después de comprobar la sesión:
+  `require_once '<ruta>/cms/marco.php'; cms_marco_envolver('Título', 'id-de-la-sección');`
+  (opcional `['ocultar' => '.su-barra-vieja']` para esconder lo que repetía el encabezado).
+- La pantalla no cambia nada más: el marco toma lo que imprime, pone sus estilos solo adentro de la sección (así no
+  pisa el resto del panel) y le pone el encabezado y el menú alrededor. Si algo falla, sale la pantalla como siempre.
+- Si la persona no entró al panel común (ej. usa la clave vieja de una pantalla propia), la pantalla se ve igual que antes.
+- El menú, las tarjetas del Inicio y el marco salen de **una sola lista**: `cms_panel_secciones()` en `cms/marco.php`
+  (el panel la recibe por `api.php`). Sumar una sección = sumarla ahí, o un módulo propio con su `modulo.json`.
+- Módulos propios con `grupo` van en ese grupo del menú (ej. Tasador: Tasaciones y Contactos en "Clientes").
+

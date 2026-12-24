@@ -5,6 +5,9 @@ require __DIR__ . '/lib/sesion.php';
 if (!esta_adentro()) { header('Location: ../../../'); exit; }
 header('X-Robots-Tag: noindex');
 iniciar_sesion();
+/* Panel único: sale con el mismo encabezado y menú que el resto del panel */
+require_once dirname(__DIR__, 3) . '/marco.php';
+cms_marco_envolver('Robots y posicionamiento', 'robots', ['ocultar' => '.barra .marca']);
 $v = '6';
 $nombre = (string) (cms_config()['site_name'] ?? sitio_dominio());
 /* "Visitas" (personas que cuenta el propio sitio) solo donde ya había datos de antes (Habi); el resto usa Estadísticas */

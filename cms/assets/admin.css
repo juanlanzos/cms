@@ -423,3 +423,13 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-ser
   .modo-editor .psec{height:80vh}
   .modo-seccion .side{padding:14px}
 }
+
+/* Panel único: pantallas de módulos y propias del sitio con el mismo encabezado y menú (cms/marco.php) */
+a.pnav-it{text-decoration:none}
+#app.panel.pmarco{height:auto;min-height:100vh;overflow:visible}
+.pmarco .pcuerpo{align-items:flex-start}
+.pmarco .pmenu{position:sticky;top:16px;max-height:calc(100vh - 32px)}
+.pmarco .psec{overflow:visible;min-height:calc(100vh - 120px)}
+.pmarco-cont{flex:1;min-width:0;border-radius:16px;overflow:hidden}
+@media (max-width:900px){.pmarco .pmenu{position:static;max-height:none}}
+

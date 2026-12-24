@@ -2,6 +2,7 @@
 declare(strict_types=1);
 /** Entrada al panel: crear el primer admin, iniciar sesion y el editor. */
 require __DIR__ . '/lib.php';
+require __DIR__ . '/marco.php';
 
 cms_session();
 $error  = '';
@@ -55,7 +56,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="assets/admin.css?v=22">
+<link rel="stylesheet" href="assets/admin.css?v=23">
 </head>
 <body>
 <?php if (!$user): ?>
@@ -92,22 +93,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
   </div>
 <?php else: ?>
   <div id="app" class="panel" data-csrf="<?= $e($csrf) ?>">
-    <header class="pcab">
-      <div class="pcab-titulo">
-        <span class="pcab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></span>
-        <div>
-          <h1>Panel de administración <span class="pbadge">Admin</span></h1>
-          <p><?= $e(cms_config()['site_name']) ?> · <?= $e($user['username']) ?><?= $user['role'] === 'super' ? ' (dueño)' : '' ?></p>
-        </div>
-      </div>
-      <div class="pcab-acciones">
-<?php if (!empty($_SESSION['desde_central']) || !empty(cms_users()[$_SESSION['user'] ?? '']['central'])): ?>
-        <a class="pbtn" href="<?= $e(rtrim((string) (cms_config()['central_url'] ?? 'https://sites-control.habi.ar'), '/')) ?>/" title="Volver al centro de control de todos los sitios">← Site Control</a>
-<?php endif; ?>
-        <a class="pbtn" href="../" target="_blank" rel="noopener" title="Ver el sitio en otra pestaña">Ver sitio</a>
-        <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><button class="pbtn salir" name="action" value="logout">Cerrar sesión</button></form>
-      </div>
-    </header>
+    <?= cms_marco_cabecera($user, $csrf) ?>
     <div class="pcuerpo">
       <nav class="pmenu" id="pmenu" aria-label="Secciones del panel"></nav>
       <section class="psec" id="psec">

@@ -284,7 +284,7 @@
   function boot() {
     api('state').then(function (d) {
       S.user = d.user; S.name = d.name; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
-      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || []; S.propios = d.propios || [];
+      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || []; S.propios = d.propios || []; S.secciones = d.secciones || null;
       /* el admin principal vuelve al modo en el que estaba */
       var guardado = '';
       try { guardado = localStorage.getItem('cmsMode') || ''; } catch (e) { /* sin almacenamiento */ }
@@ -2456,7 +2456,8 @@
 
   function renderResumen(id) {
     var esRob = id === 'robots';
-    return ponerFrame(esRob ? 'modulos/robots/informe/' : 'modulos/estadisticas/panel.php', esRob ? 'Robots y posicionamiento' : 'Estadísticas');
+    location.href = esRob ? 'modulos/robots/informe/' : 'modulos/estadisticas/panel.php'; /* sección con el mismo menú */
+    return;
     side.appendChild(h('div', { class: 'intro' }, [
       h('h2', { text: esRob ? 'Robots' : 'Estadísticas' }),
       h('p', { class: 'muted', text: esRob ? 'Robots de buscadores e IA que leen el sitio, y personas que llegan desde una IA o un buscador.' : 'Personas que visitaron el sitio (sin cookies; los robots no cuentan).' })
@@ -2548,13 +2549,7 @@
   function renderPropio() {
     var m = (S.propios || []).filter(function (x) { return x.id === S.propio; })[0];
     if (!m) { S.view = 'settings'; return render(); }
-    ponerFrame(m.pantalla, m.nombre, m.descripcion);
-  }
-
-  /** Muestra la pantalla de un módulo (estadísticas, robots, propios) ocupando toda la sección. */
-  function ponerFrame(url, titulo, bajada) {
-    side.appendChild(encabezado(titulo, bajada || '', [h('a', { class: 'pbtn', href: url, target: '_blank', rel: 'noopener', text: 'Abrir en otra pestaña' })]));
-    side.appendChild(h('iframe', { class: 'pframe', src: url, title: titulo }));
+    location.href = m.pantalla; /* se abre con el mismo menú (cms/marco.php), no dentro de esta página */
   }
 
   /** Encabezado de sección, como el del Panel de Exxit: título, bajada y acciones. */
@@ -2589,7 +2584,7 @@
   function icono(id) {
     var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'pic');
-    p.setAttribute('d', ICONOS[id] || ICONOS.propio); svg.appendChild(p);
+    p.setAttribute('d', String(id).indexOf('trazo:') === 0 ? String(id).slice(6) : (ICONOS[id] || ICONOS.propio)); svg.appendChild(p);
     return svg;
   }
 
@@ -2604,22 +2599,14 @@
 
   /** Todas las secciones del panel, por grupo (como el menú de Exxit). Mismo orden en el menú y en el Inicio. */
   function secciones() {
-    var t = [], mods = S.modulos || [], hay = Object.keys(S.pages || {}).length, sup = S.user && S.user.role === 'super';
-    function ir(v, extra) { return function () { S.volverA = 'inicio'; if (extra) extra(); S.view = v; render(); }; }
-    function sum(grupo, id, ic, titulo, desc, fn) { t.push({ grupo: grupo, id: id, ic: ic, titulo: titulo, desc: desc, ir: fn }); }
-    sum('General', 'inicio', 'inicio', 'Inicio', 'Todo lo que tiene este sitio.', ir('inicio'));
-    if (mods.indexOf('estadisticas') >= 0) sum('General', 'estadisticas', 'estadisticas', 'Estadísticas', 'Quién visita el sitio, qué mira y de dónde viene.', ir('estadisticas'));
-    if (S.editor && hay) sum('Sitio', 'editor', 'editor', 'Editor visual', 'Cambiá textos, fotos y links de las ' + hay + ' páginas, viendo la página.', ir('main'));
-    if (S.editor && hay) sum('Sitio', 'paginas', 'paginas', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ir('pages'));
-    if (mods.indexOf('variables') >= 0 && S.editor) sum('Sitio', 'variables', 'variables', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ir('variables'));
-    if (mods.indexOf('blog') >= 0) sum('Sitio', 'blog', 'blog', 'Blog', 'Escribir y publicar notas.', ir('blog'));
-    if (mods.indexOf('formularios') >= 0 && sup) sum('Clientes', 'form', 'form', 'Formulario de contacto', 'A quién llegan los mensajes y los últimos recibidos.', ir('form'));
-    if (mods.indexOf('robots') >= 0) sum('Buscadores', 'robots', 'robots', 'Robots y posicionamiento', 'Google, Bing y las IA que leen el sitio.', ir('robots'));
-    (S.propios || []).forEach(function (m) { sum('Propios de este sitio', 'propio-' + m.id, 'propio', m.nombre, m.descripcion || 'Propio de este sitio.', ir('propio', function () { S.propio = m.id; })); });
-    if (sup) sum('Sistema', 'modulos', 'modulos', 'Módulos', 'Instalar o desinstalar funciones.', ir('modulos'));
-    if (sup) sum('Sistema', 'users', 'users', 'Usuarios', 'Quién entra al panel.', ir('users'));
-    if (sup) sum('Sistema', 'settings', 'settings', 'Configuración', 'Qué se edita, copias y mantenimiento.', ir('settings'));
-    return t;
+    /* La lista sale del servidor (cms_panel_secciones en marco.php): la misma en este menú, en el Inicio y en las
+       pantallas de módulos y propias, que se abren como una sección más (con el mismo menú), nunca dentro de otra. */
+    return (S.secciones || []).map(function (x) {
+      var fn = x.vista
+        ? function () { S.volverA = 'inicio'; S.view = x.vista; render(); }
+        : function () { location.href = x.link; };
+      return { grupo: x.grupo, id: x.id, ic: x.ic, titulo: x.titulo, desc: x.desc, ir: fn };
+    });
   }
 
   /** En las secciones, los títulos van sin emojis (regla del Panel de Exxit: solo íconos de trazo). */

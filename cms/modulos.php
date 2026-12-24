@@ -56,9 +56,10 @@ function cms_modulo_instalado(string $id): bool
 
 /**
  * Módulos propios del sitio (como la carpeta tienda/ de la base): viven en <sitio>/cms-propio/<id>/modulo.json, fuera de
- * cms/, así las actualizaciones del CMS nunca los tocan. Son pantallas del sitio que se abren dentro del panel común:
- *   { "id": "reservas", "nombre": "Reservas", "icono": "📅", "pantalla": "/admin/calendar/", "descripcion": "…" }
- * La pantalla tiene que aceptar la sesión del CMS (cms_user()); se muestra dentro del panel.
+ * cms/, así las actualizaciones del CMS nunca los tocan. Son pantallas del sitio que son una sección más del panel único:
+ *   { "id": "reservas", "nombre": "Reservas", "icono": "📅", "pantalla": "/admin/calendar/", "descripcion": "…",
+ *     "grupo": "Clientes", "icono_trazo": "M4 6h16v12H4z" }   (grupo e icono_trazo opcionales)
+ * La pantalla acepta la sesión del CMS y llama a cms_marco_envolver() (cms/marco.php): sale con el mismo encabezado y menú.
  */
 function cms_modulos_propios(): array
 {
@@ -69,7 +70,9 @@ function cms_modulos_propios(): array
         $pant = (string) ($m['pantalla'] ?? '');
         if (!preg_match('/^[a-zA-Z0-9]{2,40}$/', $id) || basename(dirname($f)) !== $id || !preg_match('#^/[^\s"\'<>]*$#', $pant)) continue;
         $o[] = ['id' => $id, 'nombre' => (string) ($m['nombre'] ?? $id), 'icono' => mb_substr((string) ($m['icono'] ?? '🧩'), 0, 2),
-            'descripcion' => (string) ($m['descripcion'] ?? ''), 'version' => (string) ($m['version'] ?? ''), 'pantalla' => $pant, 'propio' => true];
+            'descripcion' => (string) ($m['descripcion'] ?? ''), 'version' => (string) ($m['version'] ?? ''), 'pantalla' => $pant, 'propio' => true,
+            'grupo' => mb_substr(trim((string) ($m['grupo'] ?? '')), 0, 40),
+            'icono_trazo' => preg_match('/^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]{1,400}$/', (string) ($m['icono_trazo'] ?? '')) ? (string) $m['icono_trazo'] : ''];
     }
     usort($o, fn($a, $b) => strcmp($a['nombre'], $b['nombre']));
     return $o;

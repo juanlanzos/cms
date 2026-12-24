@@ -5,6 +5,7 @@ declare(strict_types=1);
  * y siempre con el token CSRF de la sesion.
  */
 require __DIR__ . '/lib.php';
+require_once __DIR__ . '/marco.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -111,6 +112,7 @@ switch ($action) {
             'base'    => cms_version_base(),
             'modulos' => cms_modulos_instalados(),
             'propios' => cms_modulos_propios(),
+            'secciones' => array_map(fn($x) => $x + ['link' => cms_marco_link($x)], cms_panel_secciones($user)),
             'editor'  => (cms_config()['editor'] ?? true) !== false,
         ]);
 

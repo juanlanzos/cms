@@ -1,0 +1,239 @@
+<?php
+declare(strict_types=1);
+/**
+ * Panel único: el marco común (encabezado + menú de la izquierda) para TODA pantalla del panel que no es del editor:
+ * informes de los módulos (Estadísticas, Robots) y pantallas propias de cada sitio (cms-propio/<id>).
+ * Así nada se abre "una página dentro de otra": cada pantalla es una sección más, con el mismo menú.
+ *
+ * Uso en una pantalla PHP que ya armó su HTML completo (con su <head>, estilos y scripts):
+ *     require '<carpeta del sitio>/cms/marco.php';
+ *     cms_marco_envolver('Título', 'id-del-menu');   // antes de imprimir nada
+ * El marco toma lo que la pantalla imprime, deja sus estilos encerrados en su sección (no tocan el menú ni al revés)
+ * y lo pone dentro del Panel. Si la persona no entró al panel, no hace nada: la pantalla se ve como siempre.
+ *
+ * El menú sale de cms_panel_secciones(), la MISMA lista que usa el panel (api.php la manda a admin.js).
+ */
+
+require_once __DIR__ . '/lib.php';
+require_once __DIR__ . '/modulos.php';
+
+/** Dirección web de la carpeta cms/ (ej. "/cms"), para los links del menú y la hoja de estilos. */
+function cms_marco_url(): string
+{
+    $raiz = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $aca = realpath(__DIR__);
+    if ($raiz && $aca && str_starts_with($aca, $raiz)) return rtrim(str_replace(DIRECTORY_SEPARATOR, '/', substr($aca, strlen($raiz))), '/') ?: '';
+    return '/cms';
+}
+
+/**
+ * Todas las secciones del panel, por grupo y en orden. Una sección tiene 'vista' (la arma el panel, admin.js) o
+ * 'href' (una pantalla PHP aparte que se muestra con este marco). Misma lista en el menú, en el Inicio y en el marco.
+ */
+function cms_panel_secciones(?array $user = null): array
+{
+    $user = $user ?? cms_user();
+    $sup = ($user['role'] ?? '') === 'super';
+    $mods = cms_modulos_instalados();
+    $editor = (cms_config()['editor'] ?? true) !== false;
+    $hay = count(cms_pages());
+    $t = [];
+    $sum = static function (string $grupo, string $id, string $ic, string $titulo, string $desc, array $a) use (&$t): void {
+        $t[] = ['grupo' => $grupo, 'id' => $id, 'ic' => $ic, 'titulo' => $titulo, 'desc' => $desc] + $a;
+    };
+    $sum('General', 'inicio', 'inicio', 'Inicio', 'Todo lo que tiene este sitio.', ['vista' => 'inicio']);
+    if (in_array('estadisticas', $mods, true)) $sum('General', 'estadisticas', 'estadisticas', 'Estadísticas', 'Quién visita el sitio, qué mira y de dónde viene.', ['href' => 'modulos/estadisticas/panel.php']);
+    if ($editor && $hay) $sum('Sitio', 'editor', 'editor', 'Editor visual', "Cambiá textos, fotos y links de las $hay páginas, viendo la página.", ['vista' => 'main']);
+    if ($editor && $hay) $sum('Sitio', 'paginas', 'paginas', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ['vista' => 'pages']);
+    if (in_array('variables', $mods, true) && $editor) $sum('Sitio', 'variables', 'variables', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ['vista' => 'variables']);
+    if (in_array('blog', $mods, true)) $sum('Sitio', 'blog', 'blog', 'Blog', 'Escribir y publicar notas.', ['vista' => 'blog']);
+    if (in_array('formularios', $mods, true) && $sup) $sum('Clientes', 'form', 'form', 'Formulario de contacto', 'A quién llegan los mensajes y los últimos recibidos.', ['vista' => 'form']);
+    if (in_array('robots', $mods, true)) $sum('Buscadores', 'robots', 'robots', 'Robots y posicionamiento', 'Google, Bing y las IA que leen el sitio.', ['href' => 'modulos/robots/informe/']);
+    /* Propias de cada sitio: cada una en el grupo que pide su modulo.json ('grupo'), o en "Propias de este sitio". */
+    foreach (cms_modulos_propios() as $m) {
+        $sum((string) ($m['grupo'] ?? '') ?: 'Propias de este sitio', 'propio-' . $m['id'], (string) ($m['icono_trazo'] ?? '') !== '' ? 'trazo:' . $m['icono_trazo'] : 'propio',
+            (string) $m['nombre'], (string) ($m['descripcion'] ?: 'Propia de este sitio.'), ['href' => (string) $m['pantalla'], 'propio' => true]);
+    }
+    if ($sup) $sum('Sistema', 'modulos', 'modulos', 'Módulos', 'Instalar o desinstalar funciones.', ['vista' => 'modulos']);
+    if ($sup) $sum('Sistema', 'users', 'users', 'Usuarios', 'Quién entra al panel.', ['vista' => 'users']);
+    if ($sup) $sum('Sistema', 'settings', 'settings', 'Configuración', 'Qué se edita, copias y mantenimiento.', ['vista' => 'settings']);
+    /* Los grupos quedan juntos aunque una propia pida un grupo de más arriba (ej. "Clientes"). */
+    $orden = [];
+    foreach ($t as $x) $orden[$x['grupo']] ??= count($orden);
+    usort($t, static fn($a, $b) => $orden[$a['grupo']] <=> $orden[$b['grupo']]);
+    return $t;
+}
+
+/** Link de una sección, visto desde cualquier página del sitio. */
+function cms_marco_link(array $s): string
+{
+    $cms = cms_marco_url();
+    if (!empty($s['vista'])) return $cms . '/#' . $s['id'];
+    $h = (string) $s['href'];
+    return preg_match('#^(/|https?:)#', $h) ? $h : $cms . '/' . $h;
+}
+
+/** Íconos de trazo de un color (los mismos de admin.js). */
+function cms_marco_icono(string $id): string
+{
+    static $i = [
+        'inicio' => 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6',
+        'editor' => 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+        'paginas' => 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+        'estadisticas' => 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+        'robots' => 'M12 4v3M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 12h.01M15 12h.01M9 16h6',
+        'blog' => 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4',
+        'form' => 'M4 6h16v12H4zM4 7l8 6 8-6',
+        'variables' => 'M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 2 1 0 2 1 2 2v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1 1 2 2 2-1 0-2 1-2 2v2c0 2-1 3-3 3',
+        'propio' => 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
+        'modulos' => 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
+        'users' => 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8',
+        'settings' => 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+    ];
+    $d = str_starts_with($id, 'trazo:') ? substr($id, 6) : ($i[$id] ?? $i['propio']);
+    return '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="' . htmlspecialchars($d, ENT_QUOTES, 'UTF-8') . '"/></svg>';
+}
+
+/** Encabezado del panel (el mismo arriba del editor y de toda pantalla). */
+function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool $central = null): string
+{
+    $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $central ??= !empty($_SESSION['desde_central']) || !empty(cms_users()[$_SESSION['user'] ?? '']['central']);
+    $h = '<header class="pcab"><div class="pcab-titulo"><span class="pcab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></span><div>'
+        . '<h1>Panel de administración <span class="pbadge">Admin</span></h1><p>' . $e(cms_config()['site_name']) . ' · ' . $e($user['username'] ?? '')
+        . (($user['role'] ?? '') === 'super' ? ' (dueño)' : '') . '</p></div></div><div class="pcab-acciones">';
+    if ($central) $h .= '<a class="pbtn" href="' . $e(rtrim((string) (cms_config()['central_url'] ?? 'https://sites-control.habi.ar'), '/')) . '/" title="Volver al centro de control de todos los sitios">← Site Control</a>';
+    $h .= '<a class="pbtn" href="/" target="_blank" rel="noopener" title="Ver el sitio en otra pestaña">Ver sitio</a>'
+        . '<form method="post" action="' . $e($cms) . '/"><input type="hidden" name="csrf" value="' . $e($csrf) . '"><button class="pbtn salir" name="action" value="logout">Cerrar sesión</button></form>'
+        . '</div></header>';
+    return $h;
+}
+
+/** Menú de la izquierda, ya armado (para las pantallas con marco; el panel lo arma igual en admin.js). */
+function cms_marco_menu(array $user, string $activo): string
+{
+    $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $h = '<nav class="pmenu" aria-label="Secciones del panel">';
+    $grupo = null;
+    foreach (cms_panel_secciones($user) as $s) {
+        if ($s['grupo'] !== $grupo) { if ($grupo !== null) $h .= '</ul>'; $grupo = $s['grupo']; $h .= '<p class="pgrupo">' . $e($grupo) . '</p><ul>'; }
+        $on = $s['id'] === $activo;
+        $h .= '<li><a class="pnav-it' . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . $e(cms_marco_link($s)) . '" title="' . $e($s['desc']) . '">'
+            . cms_marco_icono($s['ic']) . '<span>' . $e($s['titulo']) . '</span></a></li>';
+    }
+    return $h . ($grupo !== null ? '</ul>' : '') . '</nav>';
+}
+
+/**
+ * Encierra el CSS de una pantalla en su sección: cada regla vale solo adentro de ".pmarco-cont", y lo que la pantalla
+ * le ponía a html/body/:root pasa a la sección. Usa CSS anidado (todos los navegadores de 2023 en adelante).
+ */
+function cms_marco_css_encerrado(string $css): string
+{
+    $css = (string) preg_replace('#/\*.*?\*/#s', '', $css);
+    /* @import y @charset no pueden ir adentro de otra regla */
+    $afuera = '';
+    $css = (string) preg_replace_callback('#@(import|charset)[^;]+;#i', static function ($m) use (&$afuera) { $afuera .= $m[0] . "\n"; return ''; }, $css);
+    /* @keyframes y @font-face tampoco valen anidados: quedan afuera, iguales */
+    $css = (string) preg_replace_callback('/@(?:-webkit-)?keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}|@font-face\s*\{[^{}]*\}/i', static function ($m) use (&$afuera) { $afuera .= $m[0] . "\n"; return ''; }, $css);
+    /* html, body y :root (solos o con clase) pasan a ser la sección misma */
+    $nuevo = preg_replace('/(^|[\s,{}>+~(])(?::root|html|body)(?=[\s,{.:\[#>+~)]|$)/', '$1&', $css);
+    if (is_string($nuevo)) $css = $nuevo;
+    return $afuera . '.pmarco-cont{' . $css . '}';
+}
+
+/** Arma la página con el marco alrededor de lo que imprimió la pantalla. */
+function cms_marco_armar(string $html, string $titulo, string $activo, array $user, array $o = []): string
+{
+    $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    if (!preg_match('#<body\b([^>]*)>(.*)</body>#is', $html, $b)) return $html; /* no es una página completa: se deja igual */
+    $head = preg_match('#<head\b[^>]*>(.*?)</head>#is', $html, $m) ? $m[1] : '';
+    $clase = preg_match('#\bclass\s*=\s*"([^"]*)"#i', $b[1], $c) ? ' ' . $c[1] : '';
+    $estilos = '';
+    $scripts = '';
+    $dir = dirname((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    /* Estilos de la pantalla: los <style> y las hojas propias (mismo sitio) se encierran; las de afuera (fuentes) quedan. */
+    preg_match_all('#<style\b[^>]*>(.*?)</style>|<link\b[^>]*rel=["\']?stylesheet[^>]*>#is', $head, $ss, PREG_SET_ORDER);
+    foreach ($ss as $s) {
+        if (isset($s[1]) && $s[1] !== '') { $estilos .= cms_marco_css_encerrado($s[1]) . "\n"; continue; }
+        if (!preg_match('#href=["\']([^"\']+)#i', $s[0], $hr)) continue;
+        $url = html_entity_decode($hr[1]);
+        if (preg_match('#^(https?:)?//#i', $url)) { $estilos .= '</style>' . $s[0] . '<style>'; continue; }
+        $arch = $dir . '/' . preg_replace('#[?\#].*$#', '', $url);
+        if ($url[0] !== '/' && is_file($arch) && str_ends_with($arch, '.css')) $estilos .= cms_marco_css_encerrado((string) file_get_contents($arch)) . "\n";
+        else $estilos .= '</style>' . $s[0] . '<style>';
+    }
+    /* Scripts del <head> (los del cuerpo ya vienen en su lugar) */
+    preg_match_all('#<script\b.*?</script>#is', $head, $sc);
+    $scripts = implode("\n", $sc[0] ?? []);
+    $cms = cms_marco_url();
+    $ocultar = $o['ocultar'] ?? '';
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta name="robots" content="noindex, nofollow"><title>' . $e($titulo) . ' · ' . $e(cms_config()['site_name']) . '</title>'
+        . '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">'
+        . '<link rel="stylesheet" href="' . $e($cms) . '/assets/admin.css?v=23">'
+        . '<style>' . $estilos . ($ocultar !== '' ? '.pmarco-cont :is(' . $ocultar . '){display:none!important}' : '') . '</style>' . $scripts . '</head>'
+        . '<body><div id="app" class="panel pmarco">' . cms_marco_cabecera($user, (string) ($o['csrf'] ?? ''), $cms, !empty($o['central']))
+        . '<div class="pcuerpo">' . cms_marco_menu($user, $activo)
+        . '<section class="psec" aria-label="' . $e($titulo) . '"><div class="pmarco-cont' . $e($clase) . '">' . $b[2] . '</div></section></div></div></body></html>';
+}
+
+/**
+ * Quién entró al panel (usuario, csrf y si vino desde Site Control). Si la pantalla ya abrió su propia sesión
+ * (ej. el panel propio de Tasador), lee la del panel sin tocar la suya.
+ */
+function cms_marco_quien(): ?array
+{
+    $leer = static function (): ?array {
+        $n = (string) ($_SESSION['user'] ?? '');
+        $u = $n !== '' ? (cms_users()[$n] ?? null) : null;
+        if (!$u) return null;
+        return ['user' => ['username' => $n, 'role' => $u['role']], 'csrf' => (string) ($_SESSION['csrf'] ?? ''),
+            'central' => !empty($_SESSION['desde_central']) || !empty($u['central'])];
+    };
+    if (session_status() !== PHP_SESSION_ACTIVE || session_name() === 'cmshtml') { cms_session(); return $leer(); }
+    $cid = (string) ($_COOKIE['cmshtml'] ?? '');
+    if (!preg_match('/^[A-Za-z0-9,-]{16,128}$/', $cid)) return null;
+    $nombre = session_name();
+    $id = session_id();
+    $guardada = $_SESSION;
+    $r = null;
+    try {
+        session_write_close();
+        session_name('cmshtml');
+        session_id($cid);
+        session_start(['read_and_close' => true]);
+        $r = $leer();
+    } catch (Throwable $e) {
+        $r = null;
+    } finally {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        session_name($nombre);
+        session_id($id);
+        session_start();
+        if ($_SESSION === []) $_SESSION = $guardada;
+    }
+    return $r;
+}
+
+/**
+ * Llamar al principio de la pantalla, antes de imprimir nada. Si la persona entró al panel, lo que se imprima sale
+ * adentro del marco común; si no (o si la pantalla manda un archivo o un JSON), sale como siempre.
+ * $o['ocultar']: selectores CSS de lo que sobra adentro del marco (ej. el encabezado propio de la pantalla).
+ */
+function cms_marco_envolver(string $titulo, string $activo, array $o = []): void
+{
+    if (PHP_SAPI === 'cli' || !empty($GLOBALS['cms_marco_activo'])) return;
+    $q = cms_marco_quien();
+    if (!$q) return;
+    $user = $q['user'];
+    $o += ['csrf' => $q['csrf'], 'central' => $q['central']];
+    $GLOBALS['cms_marco_activo'] = true;
+    ob_start(static function (string $html) use ($titulo, $activo, $user, $o): string {
+        foreach (headers_list() as $hd) {
+            if (stripos($hd, 'content-type:') === 0 && stripos($hd, 'text/html') === false) return $html; /* JSON, CSV, imagen… */
+            if (stripos($hd, 'location:') === 0) return $html;
+        }
+        try { return cms_marco_armar($html, $titulo, $activo, $user, $o); } catch (Throwable $e) { return $html; }
+    });
+}

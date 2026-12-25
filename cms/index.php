@@ -131,6 +131,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     </div>
     <div class="toast" id="toast"></div>
   </div>
+  <script src="assets/tablero.js?v=<?= @filemtime(__DIR__ . '/assets/tablero.js') ?>"></script>
   <script src="assets/admin.js?v=<?= @filemtime(__DIR__ . '/assets/admin.js') ?>"></script>
 <?php endif; ?>
 </body>

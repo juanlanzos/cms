@@ -410,6 +410,17 @@ switch ($action) {
         try { out(true, cms_update_apply(isset($in['sha']) ? (string) $in['sha'] : null)); }
         catch (Throwable $e) { out(false, $e->getMessage(), 502); }
 
+    /* tablero del Inicio: cada usuario arma el suyo (cms/tablero.php) */
+    case 'tablero_ver':
+        require_once __DIR__ . '/tablero.php';
+        out(true, cms_tablero_todo(cms_tablero_leer($user), $user));
+
+    case 'tablero_guardar':
+        require_once __DIR__ . '/tablero.php';
+        try { out(true, cms_tablero_todo(cms_tablero_guardar($in['tarjetas'] ?? null, (string) ($in['version'] ?? ''), $user), $user)); }
+        catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
+        catch (RuntimeException | JsonException $e) { out(false, 'No se pudo guardar el tablero.', 500); }
+
     /* módulos del CMS (formularios, …): ver, instalar y desinstalar (solo admin principal) */
     case 'modulos_lista':
         solo_super($isSuper);

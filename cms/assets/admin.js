@@ -2621,6 +2621,13 @@
     if (!nav) return;
     var act = seccionDeVista(S.view), grupo = '', ul = null;
     nav.innerHTML = '';
+    var actual = secciones().filter(function (x) { return x.id === act; })[0];
+    /* en el celular el menú es un botón que lo despliega (en la compu el botón no se ve) */
+    var boton = h('button', { type: 'button', class: 'pmenu-boton', 'aria-expanded': 'false', on: { click: function () {
+      nav.classList.toggle('abierto'); boton.setAttribute('aria-expanded', String(nav.classList.contains('abierto')));
+    } } }, [icono('trazo:M4 6h16M4 12h16M4 18h16'), h('span', { text: 'Menú' }), h('span', { class: 'pmb-act', text: actual ? actual.titulo : '' }), (function () { var f = icono('trazo:M6 9l6 6 6-6'); f.setAttribute('class', 'pic pmb-fle'); return f; })()]);
+    nav.classList.remove('abierto');
+    nav.appendChild(boton);
     secciones().forEach(function (x) {
       if (x.grupo !== grupo) { grupo = x.grupo; nav.appendChild(h('p', { class: 'pgrupo', text: grupo })); ul = h('ul'); nav.appendChild(ul); }
       var b = h('button', { type: 'button', class: 'pnav-it' + (x.id === act ? ' on' : ''), title: x.desc, on: { click: x.ir } }, [icono(x.ic), h('span', { text: x.titulo })]);
@@ -2640,7 +2647,7 @@
 
   function renderInicio() {
     S.volverA = 'inicio';
-    side.appendChild(encabezado(S.name || 'Inicio', S.editor ? 'Elegí qué querés hacer. Todo está también en el menú de la izquierda.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.'));
+    side.appendChild(encabezado(S.name || 'Inicio', S.editor ? 'Elegí qué querés hacer. Todo está también en el menú.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.'));
     side.appendChild(h('div', { class: 'tarjetas' }, secciones().filter(function (x) { return x.id !== 'inicio'; }).map(function (x) {
       return h('button', { type: 'button', class: 'tarjeta', on: { click: x.ir } }, [h('span', { class: 'tic' }, [icono(x.ic)]), h('b', { text: x.titulo }), h('span', { class: 'muted', text: x.desc })]);
     })));

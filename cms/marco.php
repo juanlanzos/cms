@@ -94,6 +94,85 @@ function cms_marco_icono(string $id): string
     return '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="' . htmlspecialchars($d, ENT_QUOTES, 'UTF-8') . '"/></svg>';
 }
 
+/** Dirección de Site Control (config 'central_url'), sin barra final. */
+function cms_central_url(): string
+{
+    $u = trim((string) (cms_config()['central_url'] ?? ''));
+    return preg_match('#^https://[^\s"\'<>]+$#', $u) ? rtrim($u, '/') : 'https://sites-control.habi.ar';
+}
+
+/**
+ * Lista de los otros paneles para el selector (Site Control /api/paneles, doc docs/MODULOS.md "Selector de paneles").
+ * Se pide de servidor a servidor con un pase firmado con la clave del sitio sobre "paneles." + contenido, y se guarda
+ * 6 horas en cms/data/central-paneles.json. Si Site Control no contesta, se usa la última lista (o ninguna) y no se
+ * vuelve a probar por 10 minutos. Nunca frena el panel más de 3 segundos.
+ */
+function cms_central_paneles(): array
+{
+    $conf = cms_config();
+    $secreto = (string) ($conf['central_secreto'] ?? '');
+    $miSitio = (string) ($conf['central_id'] ?? '');
+    if (strlen($secreto) < 32 || $miSitio === '') return [];
+    $f = cms_data() . '/central-paneles.json';
+    $c = cms_read_json($f, []);
+    $lista = is_array($c['paneles'] ?? null) ? $c['paneles'] : [];
+    $ahora = time();
+    if (($c['sitio'] ?? '') === $miSitio && (int) ($c['t'] ?? 0) > $ahora - 6 * 3600) return $lista;
+    if ((int) ($c['intento'] ?? 0) > $ahora - 600) return $lista;
+    $c['intento'] = $ahora;
+    cms_write_json($f, $c);
+    $b64 = static fn(string $x) => rtrim(strtr(base64_encode($x), '+/', '-_'), '=');
+    $contenido = $b64(json_encode(['a' => 'paneles', 'd' => $miSitio, 'x' => $ahora + 60, 'n' => $b64(random_bytes(16))]));
+    $pase = $contenido . '.' . $b64(hash_hmac('sha256', 'paneles.' . $contenido, $secreto, true));
+    $cuerpo = json_encode(['pase' => $pase]);
+    $dir = cms_central_url() . '/api/paneles';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($dir);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $cuerpo, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 3, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_HTTPHEADER => ['Content-Type: application/json']]);
+        $r = curl_exec($ch);
+        curl_close($ch);
+    } else {
+        $r = @file_get_contents($dir, false, stream_context_create(['http' => ['method' => 'POST', 'timeout' => 3,
+            'ignore_errors' => true, 'header' => "Content-Type: application/json\r\n", 'content' => $cuerpo]]));
+    }
+    $j = is_string($r) ? json_decode($r, true) : null;
+    if (!is_array($j) || !is_array($j['paneles'] ?? null)) return $lista;
+    $lista = [];
+    foreach ($j['paneles'] as $p) {
+        if (!is_array($p) || !preg_match('/^[A-Za-z0-9_-]{1,60}$/', (string) ($p['id'] ?? ''))) continue;
+        $lista[] = ['id' => (string) $p['id'], 'nombre' => mb_substr((string) ($p['nombre'] ?? $p['id']), 0, 60),
+            'tipo' => ($p['tipo'] ?? '') === 'tienda' ? 'tienda' : 'simple', 'actual' => ($p['id'] ?? '') === ($j['actual'] ?? null)];
+    }
+    cms_write_json($f, ['sitio' => $miSitio, 't' => $ahora, 'intento' => $ahora, 'paneles' => $lista]);
+    return $lista;
+}
+
+/** Botón "Site Control" con la lista de paneles (Site Control primero, después los otros sitios). */
+function cms_marco_selector(): string
+{
+    $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $url = cms_central_url();
+    $ic = static fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>';
+    $h = '<details class="pselector"><summary class="pbtn" title="Ir a Site Control o al panel de otro sitio">'
+        . $ic('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') . '<span>Site Control</span>'
+        . '<svg class="pselector-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>'
+        . '<div class="pselector-lista"><a class="pselector-it principal" href="' . $e($url) . '/">'
+        . $ic('M3 12h4l3-8 4 16 3-8h4') . '<span>Site Control<small>Todos los sitios</small></span></a>';
+    $paneles = cms_central_paneles();
+    if ($paneles) $h .= '<p class="pselector-grupo">Paneles</p>';
+    foreach ($paneles as $p) {
+        $tipo = $p['tipo'] === 'tienda' ? 'Tienda' : 'Sitio';
+        if (!empty($p['actual'])) {
+            $h .= '<span class="pselector-it actual"><span>' . $e($p['nombre']) . '<small>Estás acá</small></span></span>';
+            continue;
+        }
+        $h .= '<a class="pselector-it" href="' . $e($url . '/ir/' . rawurlencode($p['id'])) . '"><span>' . $e($p['nombre']) . '<small>' . $tipo . '</small></span></a>';
+    }
+    return $h . '</div></details>'
+        . '<script>document.addEventListener("click",function(e){document.querySelectorAll("details.pselector[open]").forEach(function(d){if(!d.contains(e.target))d.removeAttribute("open")})})</script>';
+}
+
 /** Encabezado del panel (el mismo arriba del editor y de toda pantalla). */
 function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool $central = null): string
 {
@@ -102,7 +181,7 @@ function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool 
     $h = '<header class="pcab"><div class="pcab-titulo"><span class="pcab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></span><div>'
         . '<h1>Panel de administración <span class="pbadge">Admin</span></h1><p>' . $e(cms_config()['site_name']) . ' · ' . $e($user['username'] ?? '')
         . (($user['role'] ?? '') === 'super' ? ' (dueño)' : '') . '</p></div></div><div class="pcab-acciones">';
-    if ($central) $h .= '<a class="pbtn" href="' . $e(rtrim((string) (cms_config()['central_url'] ?? 'https://sites-control.habi.ar'), '/')) . '/" title="Volver al centro de control de todos los sitios">← Site Control</a>';
+    if ($central) $h .= cms_marco_selector();
     $h .= '<a class="pbtn" href="/" target="_blank" rel="noopener" title="Ver el sitio en otra pestaña">Ver sitio</a>'
         . '<form method="post" action="' . $e($cms) . '/"><input type="hidden" name="csrf" value="' . $e($csrf) . '"><button class="pbtn salir" name="action" value="logout">Cerrar sesión</button></form>'
         . '</div></header>';

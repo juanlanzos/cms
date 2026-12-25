@@ -56,6 +56,11 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.17.0: tablero en el Inicio
+- El Inicio del panel arranca con un tablero: visitantes, contactos, páginas más vistas, robots, mensajes y números o notas propios.
+- **Editar tablero** deja elegir el dato, el período (7, 30 o 90 días), el título y el tamaño de cada tarjeta, moverla o sacarla. Se guarda solo y tiene **Deshacer**.
+- Cada usuario tiene el suyo (`data/tablero.json`, no se sube a GitHub). Código: `cms/tablero.php` y `cms/assets/tablero.js`.
+
 ## Novedades v0.10.1: entrar al panel desde Site Control
 - Botón "Entrar al Panel" de Site Control: entra sin clave con un pase de un solo uso (`cms/central.php?pase=…`).
   Detalle en `docs/MODULOS.md`.

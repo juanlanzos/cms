@@ -2648,6 +2648,12 @@
   function renderInicio() {
     S.volverA = 'inicio';
     side.appendChild(encabezado(S.name || 'Inicio', S.editor ? 'Elegí qué querés hacer. Todo está también en el menú.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.'));
+    if (window.CMSTablero) {
+      var tablero = h('div');
+      side.appendChild(tablero);
+      window.CMSTablero.montar(tablero, api, h);
+      side.appendChild(h('h3', { class: 'tb-titulo', text: 'Qué podés hacer' }));
+    }
     side.appendChild(h('div', { class: 'tarjetas' }, secciones().filter(function (x) { return x.id !== 'inicio'; }).map(function (x) {
       return h('button', { type: 'button', class: 'tarjeta', on: { click: x.ir } }, [h('span', { class: 'tic' }, [icono(x.ic)]), h('b', { text: x.titulo }), h('span', { class: 'muted', text: x.desc })]);
     })));

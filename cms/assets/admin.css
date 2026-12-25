@@ -364,6 +364,18 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-ser
 .pcab-acciones form{margin:0}
 .pbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:12px;border:1px solid var(--p-line);background:#fff;color:var(--p-ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s}
 .pbtn:hover{border-color:var(--p-azul);color:var(--p-azul)}
+.pselector{position:relative}
+.pselector>summary{list-style:none}.pselector>summary::-webkit-details-marker{display:none}
+.pselector svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pselector .pselector-flecha{width:14px;height:14px;transition:transform .15s}.pselector[open] .pselector-flecha{transform:rotate(180deg)}
+.pselector[open]>summary{border-color:var(--p-azul);color:var(--p-azul)}
+.pselector-lista{position:absolute;right:0;top:calc(100% + 6px);z-index:60;width:260px;max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--p-line);border-radius:14px;box-shadow:0 12px 32px rgba(14,23,38,.14);padding:6px}
+.pselector-grupo{margin:8px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--p-muted)}
+.pselector-it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;color:var(--p-ink);text-decoration:none;font-size:14px;font-weight:600}
+.pselector-it small{display:block;font-size:12px;font-weight:500;color:var(--p-muted)}
+a.pselector-it:hover{background:var(--p-azul-suave,#EAF4FB);color:var(--p-azul)}
+.pselector-it.principal{background:#FFF7E6}.pselector-it.principal svg{color:#B45309;width:18px;height:18px}
+.pselector-it.actual{opacity:.6;cursor:default}
 .pbtn.salir:hover{border-color:#DC2626;color:#DC2626}
 .pcuerpo{flex:1;min-height:0;display:flex;gap:24px}
 .pmenu{width:260px;flex:none;background:#fff;border:1px solid var(--p-line);border-radius:16px;box-shadow:var(--p-sombra);padding:8px;overflow:auto}
@@ -418,6 +430,8 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-ser
   .pcab-titulo{flex:1 1 100%}
   .pcab-acciones{flex:1 1 100%;gap:6px}.pcab-acciones>*{flex:1 1 0;min-width:0}
   .pcab-acciones .pbtn{width:100%;justify-content:center;padding:0 8px;height:38px}
+  .pselector-lista{left:0;right:auto;width:min(300px,calc(100vw - 32px))}
+  .pselector .pselector-flecha{display:none}
   .pcuerpo{flex-direction:column;gap:8px}
   /* menú: un botón "Menú" que despliega la lista entera, sin deslizar de costado */
   .pmenu{width:auto;display:block;padding:6px;overflow:visible}

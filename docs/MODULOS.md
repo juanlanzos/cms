@@ -195,3 +195,14 @@ encabezado y el mismo menú** que el resto del panel, como una sección más.
 - Las pantallas con marco ocupan el ancho del celular (no quedan cortadas a la derecha).
 - El panel pide sus archivos con la fecha del archivo (`?v=`), así nadie se queda con una versión vieja guardada en el
   navegador después de una actualización (eso hacía que Estadísticas se viera "panel adentro del panel").
+
+## Selector de paneles (0.16.0)
+El botón "← Site Control" del encabezado pasa a ser **Site Control** con ícono de cuadritos y una lista que se
+despliega: primero Site Control (todos los sitios) y después los paneles de los otros sitios y tiendas. El sitio
+actual aparece marcado "Estás acá". Tocar otro lleva a `https://sites-control.habi.ar/ir/<id>`, que entra a ese
+panel con los permisos de la persona.
+- La lista la da Site Control (`POST /api/paneles`), pedida por el servidor del sitio con un pase firmado con su
+  `central_secreto` sobre `"paneles." + contenido`. Se guarda 6 horas en `cms/data/central-paneles.json`; si Site
+  Control no contesta se usa la última y no se reintenta por 10 minutos (el panel nunca espera más de 3 segundos).
+- Sin `central_secreto`/`central_id`, o si Site Control no contesta nunca, la lista trae solo "Site Control".
+- Lo ve quien entró desde Site Control (igual que antes). Código: `cms_marco_selector()` en `cms/marco.php`.

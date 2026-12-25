@@ -414,12 +414,16 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-ser
 /* celular: menú arriba en una fila que se desliza */
 @media (max-width:900px){
   #app.panel{padding:8px;gap:8px;height:auto;min-height:100vh;overflow:visible}
-  .pcab{padding:10px 12px}.pcab h1{font-size:15px}.pbadge{display:none}
+  .pcab{padding:10px 12px;flex-wrap:wrap}.pcab h1{font-size:15px}.pbadge{display:none}
+  .pcab-titulo{flex:1 1 100%}
+  .pcab-acciones{flex:1 1 100%;gap:6px}.pcab-acciones>*{flex:1 1 0;min-width:0}
+  .pcab-acciones .pbtn{width:100%;justify-content:center;padding:0 8px;height:38px}
   .pcuerpo{flex-direction:column;gap:8px}
-  .pmenu{width:auto;display:flex;gap:4px;overflow-x:auto;padding:6px}
-  .pmenu .pgrupo{display:none}
-  .pmenu ul{flex-direction:row}
-  .pnav-it{white-space:nowrap}
+  /* menú: un botón "Menú" que despliega la lista entera, sin deslizar de costado */
+  .pmenu{width:auto;display:block;padding:6px;overflow:visible}
+  .pmenu-boton{display:flex}
+  .pmenu:not(.abierto) .pgrupo,.pmenu:not(.abierto) ul{display:none}
+  .pnav-it{min-height:44px}
   .modo-editor .psec{height:80vh}
   .modo-seccion .side{padding:14px}
 }
@@ -430,6 +434,9 @@ a.pnav-it{text-decoration:none}
 .pmarco .pcuerpo{align-items:flex-start}
 .pmarco .pmenu{position:sticky;top:16px;max-height:calc(100vh - 32px)}
 .pmarco .psec{overflow:visible;min-height:calc(100vh - 120px)}
-.pmarco-cont{flex:1;min-width:0;border-radius:16px;overflow:hidden}
-@media (max-width:900px){.pmarco .pmenu{position:static;max-height:none}}
+.pmarco-cont{flex:1;min-width:0;border-radius:16px;overflow-x:auto;overflow-y:visible}
+.pmenu-boton{display:none;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--p-paper,#F8F6F0);color:var(--p-ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.pmenu-boton .pmb-act{margin-left:auto;font-weight:500;color:var(--p-azul,#0369A1)}
+.pmenu-boton .pmb-fle{transition:transform .15s}.pmenu.abierto .pmb-fle{transform:rotate(180deg)}
+@media (max-width:900px){.pmarco .pcuerpo{align-items:stretch}.pmarco .pmenu{position:static;max-height:none}.pmarco .psec{min-width:0;min-height:0}#app.panel.pmarco{padding:8px}.pmenu-boton{display:flex}}
 

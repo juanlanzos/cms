@@ -113,9 +113,15 @@ function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool 
 function cms_marco_menu(array $user, string $activo): string
 {
     $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
-    $h = '<nav class="pmenu" aria-label="Secciones del panel">';
+    $secs = cms_panel_secciones($user);
+    $act = '';
+    foreach ($secs as $s) if ($s['id'] === $activo) $act = $s['titulo'];
+    /* en el celular el menú es un botón que lo despliega (en la compu el botón no se ve) */
+    $h = '<nav class="pmenu" aria-label="Secciones del panel"><button type="button" class="pmenu-boton" aria-expanded="false" onclick="var n=this.parentNode;n.classList.toggle(\'abierto\');this.setAttribute(\'aria-expanded\',n.classList.contains(\'abierto\'))">'
+        . '<svg class="pic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menú</span><span class="pmb-act">' . $e($act) . '</span>'
+        . '<svg class="pic pmb-fle" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>';
     $grupo = null;
-    foreach (cms_panel_secciones($user) as $s) {
+    foreach ($secs as $s) {
         if ($s['grupo'] !== $grupo) { if ($grupo !== null) $h .= '</ul>'; $grupo = $s['grupo']; $h .= '<p class="pgrupo">' . $e($grupo) . '</p><ul>'; }
         $on = $s['id'] === $activo;
         $h .= '<li><a class="pnav-it' . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . $e(cms_marco_link($s)) . '" title="' . $e($s['desc']) . '">'
@@ -171,7 +177,7 @@ function cms_marco_armar(string $html, string $titulo, string $activo, array $us
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta name="robots" content="noindex, nofollow"><title>' . $e($titulo) . ' · ' . $e(cms_config()['site_name']) . '</title>'
         . '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">'
-        . '<link rel="stylesheet" href="' . $e($cms) . '/assets/admin.css?v=23">'
+        . '<link rel="stylesheet" href="' . $e($cms) . '/assets/admin.css?v=' . @filemtime(__DIR__ . '/assets/admin.css') . '">'
         . '<style>' . $estilos . ($ocultar !== '' ? '.pmarco-cont :is(' . $ocultar . '){display:none!important}' : '') . '</style>' . $scripts . '</head>'
         . '<body><div id="app" class="panel pmarco">' . cms_marco_cabecera($user, (string) ($o['csrf'] ?? ''), $cms, !empty($o['central']))
         . '<div class="pcuerpo">' . cms_marco_menu($user, $activo)

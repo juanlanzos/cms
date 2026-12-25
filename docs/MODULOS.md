@@ -187,3 +187,11 @@ encabezado y el mismo menú** que el resto del panel, como una sección más.
   (el panel la recibe por `api.php`). Sumar una sección = sumarla ahí, o un módulo propio con su `modulo.json`.
 - Módulos propios con `grupo` van en ese grupo del menú (ej. Tasador: Tasaciones y Contactos en "Clientes").
 
+
+## Panel en el celular (0.15.1)
+- Arriba: título en una línea y los botones (← Site Control, Ver sitio, Cerrar sesión) abajo, a lo ancho, sin taparse.
+- El menú es un botón **Menú** que muestra la sección abierta; al tocarlo se despliega la lista entera por grupos.
+  Ya no se desliza de costado. En la compu se ve igual que antes.
+- Las pantallas con marco ocupan el ancho del celular (no quedan cortadas a la derecha).
+- El panel pide sus archivos con la fecha del archivo (`?v=`), así nadie se queda con una versión vieja guardada en el
+  navegador después de una actualización (eso hacía que Estadísticas se viera "panel adentro del panel").

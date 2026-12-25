@@ -173,12 +173,32 @@ function cms_marco_selector(): string
         . '<script>document.addEventListener("click",function(e){document.querySelectorAll("details.pselector[open]").forEach(function(d){if(!d.contains(e.target))d.removeAttribute("open")})})</script>';
 }
 
+/**
+ * Logo del sitio para el encabezado del panel (URL desde la raíz del sitio) o '' si no hay.
+ * Sale de config 'logo' (ej. '/assets/img/logo.svg'); si no está, busca los nombres de siempre en la carpeta del sitio.
+ * Va sobre fondo blanco: elegir la versión para fondo claro.
+ */
+function cms_marco_logo(): string
+{
+    $l = trim((string) (cms_config()['logo'] ?? ''));
+    if ($l !== '') return $l;
+    $raiz = dirname(__DIR__);
+    foreach (['logo.svg', 'logo.png', 'logo.webp', 'assets/logo.svg', 'assets/logo.png', 'assets/img/logo.svg', 'assets/img/logo.png', 'img/logo.svg', 'img/logo.png', 'images/logo.svg', 'images/logo.png'] as $f) {
+        if (is_file($raiz . '/' . $f)) return '/' . $f;
+    }
+    return '';
+}
+
 /** Encabezado del panel (el mismo arriba del editor y de toda pantalla). */
 function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool $central = null): string
 {
     $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     $central ??= !empty($_SESSION['desde_central']) || !empty(cms_users()[$_SESSION['user'] ?? '']['central']);
-    $h = '<header class="pcab"><div class="pcab-titulo"><span class="pcab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></span><div>'
+    $logo = cms_marco_logo();
+    $marca = $logo !== ''
+        ? '<a class="pcab-logo" href="/" target="_blank" rel="noopener" title="Ver el sitio"><img src="' . $e($logo) . '" alt="' . $e(cms_config()['site_name']) . '"></a>'
+        : '<span class="pcab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></span>';
+    $h = '<header class="pcab"><div class="pcab-titulo">' . $marca . '<div>'
         . '<h1>Panel de administración <span class="pbadge">Admin</span></h1><p>' . $e(cms_config()['site_name']) . ' · ' . $e($user['username'] ?? '')
         . (($user['role'] ?? '') === 'super' ? ' (dueño)' : '') . '</p></div></div><div class="pcab-acciones">';
     if ($central) $h .= cms_marco_selector();

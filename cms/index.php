@@ -38,11 +38,17 @@ if ($action === 'setup' && !$hayUsuarios) {
 }
 
 if ($action === 'login') {
-    if (cms_login(strtolower(trim((string) ($_POST['username'] ?? ''))), (string) ($_POST['password'] ?? ''))) {
+    $n = strtolower(trim((string) ($_POST['username'] ?? '')));
+    $espera = cms_login_espera($n);
+    if ($espera === 0 && cms_login($n, (string) ($_POST['password'] ?? ''))) {
+        cms_login_anotar($n, true);
         header('Location: ./');
         exit;
     }
-    $error = 'Usuario o contraseña incorrectos.';
+    if ($espera === 0) { cms_login_anotar($n, false); $espera = cms_login_espera($n); }
+    $error = $espera > 0
+        ? 'Demasiados intentos. Esperá ' . (int) ceil($espera / 60) . ' min y probá de nuevo, o entrá desde Site Control.'
+        : 'Usuario o contraseña incorrectos.';
 }
 
 $user = cms_user();
@@ -55,7 +61,6 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="assets/admin.css?v=<?= @filemtime(__DIR__ . '/assets/admin.css') ?>">
 </head>
 <body>

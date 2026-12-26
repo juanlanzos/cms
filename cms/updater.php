@@ -89,6 +89,28 @@ function cms_version(): array
     return cms_read_json(cms_data() . '/version.json', ['sha' => '', 'date' => '', 'message' => '']);
 }
 
+/** Lo mismo que cms_update_check pero guardado 10 minutos: Site Control pregunta seguido y no hace falta ir a GitHub cada vez. */
+function cms_update_check_guardado(): array
+{
+    $f = cms_data() . '/version-nueva.json';
+    $c = cms_read_json($f, []);
+    if ((int) ($c['t'] ?? 0) > time() - 600 && is_array($c['latest'] ?? null) && ($c['repo'] ?? '') === cms_update_conf()['repo']) {
+        $cur = cms_version();
+        return ['repo' => $c['repo'], 'branch' => $c['branch'] ?? '', 'current' => $cur, 'latest' => $c['latest'], 'available' => $cur['sha'] !== $c['latest']['sha']];
+    }
+    $r = cms_update_check();
+    cms_write_json($f, ['t' => time(), 'repo' => $r['repo'], 'branch' => $r['branch'], 'latest' => $r['latest']]);
+    return $r;
+}
+
+/** Primera línea del cambio; si es "Merge pull request…", el título que escribió la persona. */
+function cms_update_titulo(string $mensaje): string
+{
+    $lineas = array_values(array_filter(array_map('trim', explode("\n", $mensaje)), fn($l) => $l !== ''));
+    $primera = $lineas[0] ?? '';
+    return str_starts_with($primera, 'Merge pull request') && isset($lineas[1]) ? $lineas[1] : $primera;
+}
+
 /** Pregunta a GitHub cual es la ultima version. */
 function cms_update_check(): array
 {
@@ -100,7 +122,7 @@ function cms_update_check(): array
     $latest = [
         'sha'     => (string) $j['sha'],
         'date'    => (string) ($j['commit']['committer']['date'] ?? ''),
-        'message' => strtok((string) ($j['commit']['message'] ?? ''), "\n") ?: '',
+        'message' => cms_update_titulo((string) ($j['commit']['message'] ?? '')),
     ];
     $cur = cms_version();
     return [

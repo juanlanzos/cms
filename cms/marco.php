@@ -105,7 +105,8 @@ function cms_central_url(): string
  * Lista de los otros paneles para el selector (Site Control /api/paneles, doc docs/MODULOS.md "Selector de paneles").
  * Se pide de servidor a servidor con un pase firmado con la clave del sitio sobre "paneles." + contenido, y se guarda
  * 6 horas en cms/data/central-paneles.json. Si Site Control no contesta, se usa la última lista (o ninguna) y no se
- * vuelve a probar por 10 minutos. Nunca frena el panel más de 3 segundos.
+ * vuelve a probar por 10 minutos. Con una lista guardada se muestra esa y se renueva después de mandar la página;
+ * solo la primera vez se espera, 3 segundos como mucho.
  */
 function cms_central_paneles(): array
 {
@@ -121,6 +122,22 @@ function cms_central_paneles(): array
     if ((int) ($c['intento'] ?? 0) > $ahora - 600) return $lista;
     $c['intento'] = $ahora;
     cms_write_json($f, $c);
+    $terminar = function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : (function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : '');
+    if ($lista && ($c['sitio'] ?? '') === $miSitio && $terminar !== '') {
+        register_shutdown_function(static function () use ($terminar, $f, $miSitio, $secreto, $lista): void {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            $terminar();
+            cms_central_paneles_pedir($f, $miSitio, $secreto, $lista);
+        });
+        return $lista;
+    }
+    return cms_central_paneles_pedir($f, $miSitio, $secreto, $lista);
+}
+
+/** Pide la lista a Site Control y la guarda. Si no contesta, devuelve la anterior. */
+function cms_central_paneles_pedir(string $f, string $miSitio, string $secreto, array $lista): array
+{
+    $ahora = time();
     $b64 = static fn(string $x) => rtrim(strtr(base64_encode($x), '+/', '-_'), '=');
     $contenido = $b64(json_encode(['a' => 'paneles', 'd' => $miSitio, 'x' => $ahora + 60, 'n' => $b64(random_bytes(16))]));
     $pase = $contenido . '.' . $b64(hash_hmac('sha256', 'paneles.' . $contenido, $secreto, true));
@@ -275,7 +292,6 @@ function cms_marco_armar(string $html, string $titulo, string $activo, array $us
     $ocultar = $o['ocultar'] ?? '';
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta name="robots" content="noindex, nofollow"><title>' . $e($titulo) . ' · ' . $e(cms_config()['site_name']) . '</title>'
-        . '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">'
         . '<link rel="stylesheet" href="' . $e($cms) . '/assets/admin.css?v=' . @filemtime(__DIR__ . '/assets/admin.css') . '">'
         . '<style>' . $estilos . ($ocultar !== '' ? '.pmarco-cont :is(' . $ocultar . '){display:none!important}' : '') . '</style>' . $scripts . '</head>'
         . '<body><div id="app" class="panel pmarco">' . cms_marco_cabecera($user, (string) ($o['csrf'] ?? ''), $cms, !empty($o['central']))

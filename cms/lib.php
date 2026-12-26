@@ -111,6 +111,52 @@ function cms_login(string $user, string $pass): bool
     return true;
 }
 
+/* Tope de intentos de entrada: pasada la cantidad, ese usuario desde esa conexión (o la conexión entera) espera.
+   No se bloquea al usuario desde otras conexiones, así nadie puede dejar afuera a otro probando su nombre. */
+const CMS_INTENTOS = ['usuario' => 6, 'ip' => 30, 'segundos' => 900];
+
+function cms_login_claves(string $user): array
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    return ['usuario' => hash('sha256', $ip . '|' . $user), 'ip' => hash('sha256', $ip)];
+}
+
+/** Segundos que faltan para poder probar de nuevo (0 = puede probar). */
+function cms_login_espera(string $user): int
+{
+    $d = cms_read_json(cms_data() . '/ingresos-fallidos.json', []);
+    $espera = 0;
+    foreach (cms_login_claves($user) as $tipo => $k) {
+        $t = array_values(array_filter((array) ($d[$k] ?? []), fn($x) => (int) $x > time() - CMS_INTENTOS['segundos']));
+        $n = count($t);
+        if ($n >= CMS_INTENTOS[$tipo]) $espera = max($espera, (int) $t[$n - CMS_INTENTOS[$tipo]] + CMS_INTENTOS['segundos'] - time());
+    }
+    return max(0, $espera);
+}
+
+/** Anota un intento: si entró bien borra los fallidos de ese usuario; si no, suma uno. */
+function cms_login_anotar(string $user, bool $bien): void
+{
+    $f = cms_data() . '/ingresos-fallidos.json';
+    $fh = @fopen($f . '.lock', 'c');
+    if ($fh) flock($fh, LOCK_EX);
+    try {
+        $desde = time() - CMS_INTENTOS['segundos'];
+        $d = [];
+        foreach (cms_read_json($f, []) as $k => $t) {
+            $t = array_values(array_filter((array) $t, fn($x) => (int) $x > $desde));
+            if ($t) $d[$k] = array_slice($t, -CMS_INTENTOS['ip']);
+        }
+        $claves = cms_login_claves($user);
+        if ($bien) unset($d[$claves['usuario']]);
+        else foreach ($claves as $k) $d[$k][] = time();
+        cms_write_json($f, $d);
+    } catch (Throwable $e) { /* sin poder anotar, se sigue como siempre */
+    } finally {
+        if ($fh) { flock($fh, LOCK_UN); fclose($fh); }
+    }
+}
+
 function cms_csrf(): string { cms_session(); return (string) $_SESSION['csrf']; }
 
 /* ───────────────────────── paginas (escaneo) ───────────────────────── */

@@ -56,6 +56,13 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.18.0: entrada más segura y panel más rápido
+
+- **Tope de intentos para entrar**: después de 6 claves equivocadas (o 30 desde la misma conexión) hay que esperar 15 minutos. Desde Site Control se puede entrar igual. Se anota en `cms/data/ingresos-fallidos.json`, sin guardar usuarios ni conexiones a la vista.
+- **La letra del panel sale del propio sitio** (`cms/assets/plus-jakarta-sans.woff2`), sin esperar a Google.
+- **Site Control no hace esperar**: la lista de los otros paneles se renueva después de mostrar la página, y la consulta de "hay versión nueva" se guarda 10 minutos.
+- La versión nueva se muestra con el título del cambio, no con "Merge pull request…".
+
 ## Novedades v0.17.0: tablero en el Inicio
 - El Inicio del panel arranca con un tablero: visitantes, contactos, páginas más vistas, robots, mensajes y números o notas propios.
 - **Editar tablero** deja elegir el dato, el período (7, 30 o 90 días), el título y el tamaño de cada tarjeta, moverla o sacarla. Se guarda solo y tiene **Deshacer**.

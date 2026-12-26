@@ -207,7 +207,7 @@ panel con los permisos de la persona.
 - Sin `central_secreto`/`central_id`, o si Site Control no contesta nunca, la lista trae solo "Site Control".
 - Lo ve quien entró desde Site Control (igual que antes). Código: `cms_marco_selector()` en `cms/marco.php`.
 
-## Logo del sitio en el panel (0.16.1)
+## Logo del sitio en el panel (0.17.1)
 
 El encabezado del panel muestra el logo del sitio (en vez del ícono genérico); tocarlo abre el sitio.
 Se elige en `cms/config.php` con `'logo' => '/ruta/al/logo.svg'` (desde la raíz del sitio, versión para fondo claro).

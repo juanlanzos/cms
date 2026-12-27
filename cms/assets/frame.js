@@ -180,7 +180,7 @@
 
   function nameOf(el) {
     var mod = el.getAttribute('data-cms-gl');
-    if (mod) return '🧩 ' + mod;
+    if (mod) return 'Módulo · ' + mod;
     var t = el.getAttribute('data-cms-t') || 'bloque';
     var dentro = el.closest('[data-cms-gl]');
     var s = snippet(el);
@@ -215,7 +215,7 @@
     selBox.classList.toggle('locked', locked);
     selTag.classList.toggle('locked', locked);
     if (rs) {
-      selTag.querySelector('.nm').textContent = locked ? '🔒 ' + nameOf(selected) + ' · no habilitada' : '✎ ' + nameOf(selected);
+      selTag.querySelector('.nm').textContent = locked ? nameOf(selected) + ' · no habilitada' : nameOf(selected);
       selTag.querySelector('[data-a="up"]').style.display = !locked && editableUp(selected.parentElement && selected.parentElement.closest('[data-cms-k]')) ? '' : 'none';
       selTag.querySelector('[data-a="menu"]').style.display = locked ? 'none' : '';
       selTag.style.display = 'flex';
@@ -235,7 +235,7 @@
     /* la seccion: marco fino y pestaña arriba al centro, por fuera */
     var rc = box(secBox, secHov, 0);
     if (rc) {
-      secTab.textContent = '⠿ Sección: ' + secName(secHov);
+      secTab.textContent = 'Sección · ' + secName(secHov);
       secTab.style.display = 'block';
       tagAt(secTab, rc, true);
       /* si choca con la etiqueta de lo elegido, esa tiene prioridad */

@@ -56,6 +56,14 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.21.0: el editor visual, más ordenado
+
+- **Barra**: íconos del mismo estilo que el resto del panel (sin emojis), botones parejos y **Publicar** a la derecha. En pantallas angostas queda el ícono solo y el nombre sale al pasar el mouse.
+- **Columna**: al elegir una parte se ve solo esa parte, con su nombre, el camino hasta ella y las pestañas Contenido / Estilo / Avanzado. La ayuda y los atajos quedan plegados en **Ayuda y atajos**. La lista de partes va agrupada: Encabezado, Pie de página y En esta página.
+- **Módulos, Secciones, Estructura y Agregar**: mismo encabezado con flecha para volver, textos más cortos y filas parejas.
+- Las páginas PHP ya no ofrecen **Pasar a borrador**: ese botón siempre daba error en esas páginas.
+- Es solo la pantalla del panel: no cambia nada de lo que ve quien visita el sitio.
+
 ## Novedades v0.20.1: menú por categorías
 
 - **Menú de la izquierda por categorías** (General, Sitio, Clientes…): se toca una y se despliega; las otras se cierran. Al entrar queda abierta la de la pantalla en la que estás. Con el menú plegado se ven los íconos de todas.

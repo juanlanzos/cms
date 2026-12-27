@@ -94,6 +94,7 @@ function cms_session(): void
 
 function cms_user(): ?array
 {
+    if (isset($GLOBALS['cms_user_fijo'])) return $GLOBALS['cms_user_fijo'];   // pedido de una IA conectada (cms/mcp.php): no usa la sesión
     cms_session();
     $n = (string) ($_SESSION['user'] ?? '');
     if ($n === '') return null;

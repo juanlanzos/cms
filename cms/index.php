@@ -137,6 +137,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
   <script src="assets/tablero.js?v=<?= @filemtime(__DIR__ . '/assets/tablero.js') ?>"></script>
   <script src="assets/medios.js?v=<?= @filemtime(__DIR__ . '/assets/medios.js') ?>"></script>
   <script src="assets/notas.js?v=<?= @filemtime(__DIR__ . '/assets/notas.js') ?>"></script>
+  <script src="assets/mcp.js?v=<?= @filemtime(__DIR__ . '/assets/mcp.js') ?>"></script>
   <script src="assets/admin.js?v=<?= @filemtime(__DIR__ . '/assets/admin.js') ?>"></script>
 <?php endif; ?>
 </body>

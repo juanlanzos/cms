@@ -56,6 +56,13 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.22.0: conectar una IA
+
+- **Conectar una IA** (módulo nuevo, sección en Sistema): el panel da una dirección y un código. Se pegan en Claude, ChatGPT u otra IA y desde ahí se le piden los cambios al sitio, sin entrar al panel.
+- Un código por IA, con permiso propio: solo mirar, mirar y cambiar, o todo. Se pausa, se cambia o se quita cuando se quiera, y queda anotado qué cambió cada una.
+- Borrar, despublicar, cambiar direcciones o instalar módulos pide confirmación. Usuarios, claves y código del sitio quedan solo en el panel.
+- Viene apagado: hay que instalarlo en Módulos. Cómo funciona: `docs/MCP.md`.
+
 ## Novedades v0.21.1: fotos de la biblioteca siempre a la vista
 
 - Si el hosting no deja pasar las miniaturas (pasa en Quicklift: su antivirus frena `mini.php`), la biblioteca muestra la foto entera en lugar de un cuadro vacío.

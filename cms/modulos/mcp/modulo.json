@@ -1,0 +1,7 @@
+{
+  "id": "mcp",
+  "nombre": "Conectar una IA",
+  "descripcion": "Te da una dirección y un código para conectar Claude, ChatGPT u otra IA y manejar el sitio desde ahí, sin entrar al panel: páginas, blog, fotos, metadatos, estadísticas y robots. Cada conexión tiene su código, sus permisos y su registro de lo que hizo.",
+  "version": "1.0.0",
+  "datos": ["mcp.json", "mcp-registro.jsonl"]
+}

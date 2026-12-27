@@ -109,7 +109,7 @@ function cms_medios_datos(callable $cambio): void
 }
 
 /** Guarda una foto subida ($_FILES['file']) y devuelve su ficha. */
-function cms_medio_subir(?array $f, string $quien, array $d = []): array
+function cms_medio_subir(?array $f, string $quien, array $d = [], bool $bajada = false): array
 {
     $err = (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE);
     if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || (int) ($f['size'] ?? 0) > 8 * 1024 * 1024) throw new InvalidArgumentException('La imagen pesa más de lo que acepta el sitio (8 MB)');
@@ -123,7 +123,7 @@ function cms_medio_subir(?array $f, string $quien, array $d = []): array
     $name = $base . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
     $dir = __DIR__ . '/uploads';
     if (!is_dir($dir)) mkdir($dir, 0755, true);
-    if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) throw new RuntimeException('No se pudo guardar');
+    if (!($bajada ? copy($f['tmp_name'], $dir . '/' . $name) : move_uploaded_file($f['tmp_name'], $dir . '/' . $name))) throw new RuntimeException('No se pudo guardar');
     cms_touch_abs($dir . '/' . $name);
     $ruta = 'cms/uploads/' . $name;
     cms_medios_datos(function (array $t) use ($ruta, $quien, $d) { $t[$ruta] = cms_medio_limpio($d) + ['por' => $quien]; return $t; });

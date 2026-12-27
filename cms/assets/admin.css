@@ -710,3 +710,19 @@ a.pnav-it{text-decoration:none}
 .modo-editor .side{width:300px}
 }
 .modo-editor .side .modcard .btn.danger{margin-left:-12px}
+
+/* Conectar una IA (assets/mcp.js) */
+.modo-seccion .side .card:has([class*=mcp])>h3{font-size:16px}
+.mcp-copia{display:flex;gap:8px}.side .mcp-copia input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--p-line);font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:#F7F9FB;color:var(--ink)}
+.mcp-niveles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.mcp-nivel,.mcp-tilde{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.mcp-nivel{border:1px solid var(--p-line);border-radius:12px;padding:12px}.mcp-nivel:has(:checked){border-color:var(--p-azul);background:var(--p-azul-suave)}
+.mcp-nivel input,.mcp-tilde input{margin:3px 0 0;flex:none;accent-color:var(--p-azul)}
+.mcp-nivel small,.mcp-tilde small,.mcp-mal{display:block;color:var(--p-muted);font-size:13px;line-height:1.4;margin-top:2px}
+.modo-seccion .side .mcp-nuevo{border-color:var(--p-azul);background:var(--p-azul-suave)}
+.mcp-pasos,.mcp-con{border-top:1px solid var(--p-line);padding-top:12px}.mcp-pasos summary,.mcp-con summary{cursor:pointer;font-weight:600}.mcp-con summary{color:var(--p-azul-osc);font-size:13px;margin-top:8px}
+.mcp-pasos ol{margin:10px 0;padding-left:22px;line-height:1.6}
+.mcp-fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.mcp-estado{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:#FDF3E1;color:#7A4B00}.mcp-estado.si{background:#E6F5EC;color:#14663A}
+.mcp-con p{margin:4px 0 0}.mcp-ajustes{display:flex;flex-direction:column;gap:14px;padding-top:12px}.mcp-acc{display:flex;gap:8px;flex-wrap:wrap}
+.mcp-reg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}.mcp-reg li{display:grid;grid-template-columns:120px 1fr;gap:12px;overflow-wrap:anywhere}.mcp-reg .muted{font-size:13px}.mcp-mal{color:var(--red)}
+@media (max-width:560px){.mcp-reg li{grid-template-columns:1fr;gap:2px}}

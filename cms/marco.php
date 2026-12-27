@@ -47,6 +47,7 @@ function cms_panel_secciones(?array $user = null): array
     if ($editor && $hay) $sum('Sitio', 'paginas', 'paginas', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ['vista' => 'pages']);
     if (in_array('variables', $mods, true) && $editor) $sum('Sitio', 'variables', 'variables', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ['vista' => 'variables']);
     if (in_array('blog', $mods, true)) $sum('Sitio', 'blog', 'blog', 'Blog', 'Escribir y publicar notas.', ['vista' => 'blog']);
+    if (($editor && $hay) || in_array('blog', $mods, true)) $sum('Sitio', 'medios', 'medios', 'Biblioteca de fotos', 'Todas las fotos del sitio: subir, recortar, describir y volver a usar.', ['vista' => 'medios']);
     if (in_array('formularios', $mods, true) && $sup) $sum('Clientes', 'form', 'form', 'Formulario de contacto', 'A quién llegan los mensajes y los últimos recibidos.', ['vista' => 'form']);
     if ($editor && $hay && $sup) $sum('Buscadores', 'metadatos', 'metadatos', 'Metadatos', 'Título, descripción y foto con los que cada página sale en Google y al compartir.', ['vista' => 'metadatos']);
     if (in_array('robots', $mods, true)) $sum('Buscadores', 'robots', 'robots', 'Robots y posicionamiento', 'Google, Bing y las IA que leen el sitio.', ['href' => 'modulos/robots/informe/']);
@@ -84,6 +85,7 @@ function cms_marco_icono(string $id): string
         'estadisticas' => 'M4 20V10M10 20V4M16 20v-7M22 20H2',
         'robots' => 'M12 4v3M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 12h.01M15 12h.01M9 16h6',
         'blog' => 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4',
+        'medios' => 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01',
         'form' => 'M4 6h16v12H4zM4 7l8 6 8-6',
         'variables' => 'M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 2 1 0 2 1 2 2v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1 1 2 2 2-1 0-2 1-2 2v2c0 2-1 3-3 3',
         'metadatos' => 'M20 13l-7 7a2 2 0 0 1-2.8 0L3 12.8V4h8.8l8.2 8.2zM7.5 8.5h.01',

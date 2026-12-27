@@ -62,6 +62,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 <meta name="robots" content="noindex, nofollow">
 <title>CMS · <?= $e(cms_config()['site_name']) ?></title>
 <link rel="stylesheet" href="assets/admin.css?v=<?= @filemtime(__DIR__ . '/assets/admin.css') ?>">
+<?php if ($user): ?><link rel="stylesheet" href="assets/notas.css?v=<?= @filemtime(__DIR__ . '/assets/notas.css') ?>"><?php endif; ?>
 </head>
 <body>
 <?php if (!$user): ?>
@@ -134,6 +135,8 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     <div class="toast" id="toast"></div>
   </div>
   <script src="assets/tablero.js?v=<?= @filemtime(__DIR__ . '/assets/tablero.js') ?>"></script>
+  <script src="assets/medios.js?v=<?= @filemtime(__DIR__ . '/assets/medios.js') ?>"></script>
+  <script src="assets/notas.js?v=<?= @filemtime(__DIR__ . '/assets/notas.js') ?>"></script>
   <script src="assets/admin.js?v=<?= @filemtime(__DIR__ . '/assets/admin.js') ?>"></script>
 <?php endif; ?>
 </body>

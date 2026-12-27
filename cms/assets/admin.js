@@ -108,15 +108,8 @@
     return 0;
   }
 
-  function upload(file) {
-    var fd = new FormData();
-    fd.append('action', 'upload');
-    fd.append('csrf', CSRF);
-    fd.append('file', file);
-    return fetch('api.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (r) { if (!r.ok) throw new Error(r.error); return r.data.url; });
-  }
+  /** Sube una foto (queda en la biblioteca, assets/medios.js) y devuelve su dirección. */
+  function upload(file) { return window.CMSMedios.subir(file).then(function (m) { return m.url; }); }
 
   function toast(msg, bad) {
     var t = document.getElementById('toast');
@@ -697,6 +690,7 @@
   /* ---------- panel lateral ---------- */
 
   function render() {
+    window.CMSNotas.cerrar(); /* si había una nota abierta, lo escrito queda guardado en el navegador */
     side.innerHTML = '';
     if (S.view !== 'library') S.insertAfter = null; /* el "agregar aca" vale solo para esa vez */
     S.saveFn = null; /* solo las vistas de edicion tienen algo para publicar */
@@ -721,6 +715,7 @@
     if (S.view === 'metadatos') return renderMetadatos();
     if (S.view === 'variables') return renderVariables();
     if (S.view === 'blog') return renderBlog();
+    if (S.view === 'medios') return renderMedios();
     if (S.view === 'modulos') return renderModulos();
     if (S.view === 'estadisticas' || S.view === 'robots') return renderResumen(S.view);
     if (S.view === 'newpage') return renderNewPage();
@@ -1695,7 +1690,9 @@
             .catch(function (er) { toast(er.message, true); });
         } } });
         wrap.appendChild(thumb);
-        wrap.appendChild(h('label', { class: 'btn small upload' }, ['📷 Subir foto', file]));
+        wrap.appendChild(h('div', { class: 'row wrap' }, [
+          h('button', { type: 'button', class: 'btn small', on: { click: function () { window.CMSMedios.elegir().then(function (l) { if (l[0]) { url.value = l[0].url; thumb.src = l[0].url; set(l[0].url); } }); } } }, ['Elegir de la biblioteca']),
+          h('label', { class: 'btn small upload' }, ['Subir foto', file])]));
         wrap.appendChild(url);
         break;
     }
@@ -2511,6 +2508,7 @@
     estadisticas: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     robots: 'M12 4v3M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 12h.01M15 12h.01M9 16h6',
     blog: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4',
+    medios: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01',
     form: 'M4 6h16v12H4zM4 7l8 6 8-6',
     variables: 'M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 2 1 0 2 1 2 2v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1 1 2 2 2-1 0-2 1-2 2v2c0 2-1 3-3 3',
     metadatos: 'M20 13l-7 7a2 2 0 0 1-2.8 0L3 12.8V4h8.8l8.2 8.2zM7.5 8.5h.01',
@@ -2599,93 +2597,18 @@
     })));
   }
 
-  /* ===== Blog: notas (módulo blog) ===== */
+  /* ===== Blog (assets/notas.js) y Biblioteca de fotos (assets/medios.js) ===== */
 
   function renderBlog() {
-    side.appendChild(h('div', { class: 'intro' }, [h('h2', { text: 'Blog' }),
-      h('p', { class: 'muted', text: 'Notas del blog. Lo que se guarda como "Publicada" se ve enseguida en el sitio.' })]));
-    var box = h('div', { class: 'card' }, [h('p', { class: 'muted', text: 'Cargando…' })]);
-    side.appendChild(box);
-    side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
-    function lista() {
-      api('blog_lista').then(function (r) {
-        box.innerHTML = '';
-        box.appendChild(h('p', {}, [h('button', { class: 'btn primary', on: { click: function () { editar(null, r.ruta); } } }, ['+ Nueva nota']), ' ',
-          h('a', { href: r.ruta, target: '_blank', text: 'Ver el blog ↗' })]));
-        var filtro = h('input', { type: 'search', placeholder: 'Buscar nota…', style: 'width:100%' });
-        var ul = h('div', {});
-        function pintar() {
-          var q = filtro.value.toLowerCase();
-          ul.innerHTML = '';
-          r.notas.filter(function (n) { return !q || (n.title || '').toLowerCase().indexOf(q) >= 0; }).forEach(function (n) {
-            ul.appendChild(h('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee' }, [
-              h('div', { style: 'flex:1;min-width:0' }, [h('b', { text: n.title }), h('div', { class: 'muted', style: 'font-size:12px', text: (n.date || '').slice(0, 10) + (n.status === 'draft' ? ' · borrador' : '') })]),
-              h('button', { class: 'btn small', on: { click: function () { api('blog_nota', { slug: n.slug }).then(function (x) { editar(x, r.ruta); }); } } }, ['Editar'])
-            ]));
-          });
-          if (!r.notas.length) ul.appendChild(h('p', { class: 'muted', text: 'Todavía no hay notas.' }));
-        }
-        filtro.addEventListener('input', pintar);
-        box.appendChild(filtro); box.appendChild(ul); pintar();
-      }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'error', text: e.message })); });
-    }
-    function campo(etq, el) { return h('div', { style: 'margin:8px 0' }, [h('label', { text: etq, style: 'display:block;font-weight:600;font-size:13px' }), el]); }
-    function inp(v, ph) { var i = h('input', { type: 'text', placeholder: ph || '', style: 'width:100%' }); i.value = v || ''; return i; }
-    function editar(n, ruta) {
-      n = n || { status: 'publish' };
-      box.innerHTML = '';
-      var titulo = inp(n.title, 'Título de la nota');
-      var slug = inp(n.slug, 'se arma sola con el título');
-      var fecha = h('input', { type: 'date' }); fecha.value = (n.date || new Date().toISOString()).slice(0, 10);
-      var estado = h('select', {}, [h('option', { value: 'publish', text: 'Publicada' }), h('option', { value: 'draft', text: 'Borrador (no se ve)' })]); estado.value = n.status || 'publish';
-      var resumen = h('textarea', { rows: '3', style: 'width:100%', placeholder: 'Dos líneas que aparecen en el listado y en Google' }); resumen.value = n.excerpt || '';
-      var etiquetas = inp((n.tags || []).map(function (t) { return t.name; }).join(', '), 'separadas por coma');
-      var seo = inp(n.seo_title, 'opcional: título para Google');
-      var img = n.image ? n.image.file : '';
-      var foto = h('div', {});
-      var alt = inp(n.image ? n.image.alt : '', 'qué se ve en la foto');
-      function pintarFoto() {
-        foto.innerHTML = '';
-        if (img) foto.appendChild(h('img', { src: /^(https?:)?\/\/|^\//.test(img) ? img : '/' + img, style: 'max-width:100%;border-radius:6px;display:block;margin-bottom:6px' }));
-        var f = h('input', { type: 'file', accept: 'image/*' });
-        f.addEventListener('change', function () { if (!f.files[0]) return; toast('Subiendo foto…'); upload(f.files[0]).then(function (u) { img = u; pintarFoto(); }).catch(function (e) { toast(e.message, true); }); });
-        foto.appendChild(f);
-        if (img) foto.appendChild(h('button', { class: 'btn small', on: { click: function () { img = ''; pintarFoto(); } } }, ['Sacar foto']));
-      }
-      pintarFoto();
-      var texto = h('div', { contenteditable: 'true', style: 'min-height:260px;border:1px solid #ccd;border-radius:6px;padding:10px;background:#fff;line-height:1.6;overflow:auto;max-height:60vh' });
-      texto.innerHTML = n.content || '<p></p>';
-      function cmd(c, v) { texto.focus(); document.execCommand(c, false, v || null); }
-      var barra = h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px' }, [
-        h('button', { class: 'btn small', title: 'Negrita', on: { click: function () { cmd('bold'); } } }, ['B']),
-        h('button', { class: 'btn small', title: 'Cursiva', on: { click: function () { cmd('italic'); } } }, ['I']),
-        h('button', { class: 'btn small', title: 'Subtítulo', on: { click: function () { cmd('formatBlock', 'h2'); } } }, ['Subtítulo']),
-        h('button', { class: 'btn small', title: 'Párrafo', on: { click: function () { cmd('formatBlock', 'p'); } } }, ['Párrafo']),
-        h('button', { class: 'btn small', title: 'Lista', on: { click: function () { cmd('insertUnorderedList'); } } }, ['• Lista']),
-        h('button', { class: 'btn small', title: 'Enlace', on: { click: function () { var u = prompt('Dirección del enlace (https://…)'); if (u) cmd('createLink', u); } } }, ['🔗']),
-        h('button', { class: 'btn small', title: 'Foto dentro del texto', on: { click: function () {
-          var f = h('input', { type: 'file', accept: 'image/*' });
-          f.addEventListener('change', function () { if (f.files[0]) upload(f.files[0]).then(function (u) { cmd('insertImage', u); }).catch(function (e) { toast(e.message, true); }); });
-          f.click(); } } }, ['🖼'])
-      ]);
-      var guardar = h('button', { class: 'btn primary', on: { click: function () {
-        guardar.disabled = true;
-        api('blog_guardar', { orig_slug: n.slug || '', title: titulo.value, slug: slug.value, date: fecha.value, status: estado.value, excerpt: resumen.value,
-          tags: etiquetas.value, seo_title: seo.value, image_file: img, image_alt: alt.value, content: texto.innerHTML })
-          .then(function (r) { toast('Nota guardada'); n.slug = r.slug; slug.value = r.slug; guardar.disabled = false; })
-          .catch(function (e) { toast(e.message, true); guardar.disabled = false; });
-      } } }, ['Guardar']);
-      [h('p', {}, [h('button', { class: 'btn small', on: { click: lista } }, ['← Todas las notas'])]),
-        campo('Título', titulo), campo('Texto', h('div', {}, [barra, texto])), campo('Resumen', resumen), campo('Foto principal', h('div', {}, [foto, alt])),
-        campo('Fecha', fecha), campo('Estado', estado), campo('Etiquetas', etiquetas), campo('Dirección (' + ruta + '…/)', slug), campo('Título para Google', seo),
-        h('p', {}, [guardar, ' ', n.slug ? h('a', { href: ruta + n.slug + '/', target: '_blank', text: 'Ver ↗' }) : null, ' ',
-          n.slug ? h('button', { class: 'btn small', style: 'float:right', on: { click: function () {
-            if (!confirm('¿Borrar esta nota? Queda una copia guardada.')) return;
-            api('blog_borrar', { slug: n.slug }).then(function () { toast('Nota borrada'); lista(); }).catch(function (e) { toast(e.message, true); });
-          } } }, ['Borrar']) : null])
-      ].forEach(function (x) { box.appendChild(x); });
-    }
-    lista();
+    side.appendChild(encabezado('Blog', 'Escribí y publicá notas. Lo publicado se ve enseguida en el sitio.'));
+    var caja = h('div', { class: 'nt-caja' });
+    side.appendChild(caja);
+    window.CMSNotas.vista(caja);
+  }
+
+  function renderMedios() {
+    side.appendChild(encabezado('Biblioteca de fotos', 'Todas las fotos del sitio. Lo que subís acá se puede usar en las notas y en las páginas.'));
+    window.CMSMedios.vista(side);
   }
 
   /* ===== Usuarios ===== */
@@ -2732,5 +2655,7 @@
     side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
   }
 
+  window.CMSMedios.preparar({ api: api, h: h, toast: toast, csrf: CSRF });
+  window.CMSNotas.preparar({ api: api, h: h, toast: toast, S: S });
   boot();
 })();

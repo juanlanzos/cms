@@ -356,21 +356,34 @@ switch ($action) {
         foreach ($lista as $p) { cms_disable_all($p); cms_publish($p, $who); }
         out(true);
 
+    /* biblioteca de fotos (cualquier usuario: es contenido). Todo lo que se sube queda en la biblioteca */
     case 'upload':
-        $f = $_FILES['file'] ?? null;
-        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) out(false, 'No llegó la imagen', 400);
-        if ($f['size'] > 8 * 1024 * 1024) out(false, 'La imagen pesa más de 8 MB', 400);
-        $info = @getimagesize($f['tmp_name']);
-        $ext  = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp'][$info[2] ?? 0] ?? null;
-        if (!$ext) out(false, 'Solo JPG, PNG, GIF o WEBP', 400);
-        $base = preg_replace('/[^a-z0-9\-]+/', '-', strtolower(pathinfo((string) $f['name'], PATHINFO_FILENAME)));
-        $name = trim(substr((string) $base, 0, 40), '-') . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
-        $dir  = __DIR__ . '/uploads';
-        if (!is_dir($dir)) mkdir($dir, 0755, true);
-        if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) out(false, 'No se pudo guardar', 500);
-        $GLOBALS['cms_what'] = 'foto ' . $name;
-        cms_touch_abs($dir . '/' . $name);
-        out(true, ['url' => cms_site_url() . 'cms/uploads/' . $name]);
+        require_once __DIR__ . '/medios.php';
+        try { $m = cms_medio_subir($_FILES['file'] ?? null, $who, $in); }
+        catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 400); }
+        catch (RuntimeException $e) { out(false, $e->getMessage(), 500); }
+        $GLOBALS['cms_what'] = 'foto ' . $m['nombre'];
+        out(true, $m);
+
+    case 'medios_lista':
+    case 'medio_guardar':
+    case 'medio_usos':
+    case 'medio_borrar':
+    case 'medio_restaurar':
+        require_once __DIR__ . '/medios.php';
+        if ($action === 'medios_lista') out(true, cms_medios_lista());
+        $ruta = (string) ($in['ruta'] ?? '');
+        if ($action === 'medio_restaurar') {
+            $m = cms_medio_restaurar($ruta);
+            $GLOBALS['cms_what'] = 'recuperó la foto ' . basename($ruta);
+            out((bool) $m, $m ?: 'No se pudo recuperar la foto', $m ? 200 : 404);
+        }
+        if (cms_medio_abs($ruta) === '') out(false, 'No encontré esa foto', 404);
+        if ($action === 'medio_guardar') out(true, cms_medio_guardar($ruta, $in));
+        if ($action === 'medio_usos') out(true, cms_medio_usos($ruta));
+        if (!cms_medio_borrar($ruta)) out(false, 'Esta foto es parte del sitio: no se borra desde acá', 422);
+        $GLOBALS['cms_what'] = 'borró la foto ' . basename($ruta);
+        out(true);
 
     case 'users':
         solo_super($isSuper);
@@ -441,6 +454,8 @@ switch ($action) {
     case 'blog_nota':
     case 'blog_guardar':
     case 'blog_borrar':
+    case 'blog_versiones':
+    case 'blog_version':
         if (!cms_modulo_instalado('blog')) out(false, 'El módulo Blog no está instalado', 404);
         require_once __DIR__ . '/modulos/blog/blog.php';
         if ($action === 'blog_lista') out(true, ['notas' => cms_blog_indice()['posts'], 'ruta' => cms_blog_url()]);
@@ -449,6 +464,11 @@ switch ($action) {
             if (!$n) out(false, 'No encontré esa nota', 404);
             out(true, $n);
         }
+        if ($action === 'blog_versiones') out(true, cms_blog_versiones((string) ($in['slug'] ?? '')));
+        if ($action === 'blog_version') {
+            $n = cms_blog_version((string) ($in['slug'] ?? ''), (string) ($in['version'] ?? ''));
+            out((bool) $n, $n ?: 'No encontré esa versión', $n ? 200 : 404);
+        }
         if ($action === 'blog_borrar') {
             if (!cms_blog_borrar_nota((string) ($in['slug'] ?? ''))) out(false, 'No encontré esa nota', 404);
             $GLOBALS['cms_what'] = 'blog: borró ' . (string) $in['slug'];
@@ -456,6 +476,8 @@ switch ($action) {
         }
         $orig = cms_blog_slug((string) ($in['orig_slug'] ?? ''));
         $antes = $orig !== '' ? cms_blog_nota($orig) : null;
+        /* si otra persona (u otra pestaña) la guardó después de que se abrió, no se pisa sin avisar */
+        if ($antes && isset($in['visto']) && empty($in['pisar']) && (string) $in['visto'] !== (string) ($antes['modified'] ?? '')) out(false, 'CAMBIADA: esta nota se guardó desde otro lado después de que la abriste', 409);
         try { $nota = cms_blog_desde_panel($in, $antes); }
         catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
         if ($nota['slug'] !== $orig && cms_blog_nota($nota['slug'])) out(false, 'Ya hay una nota con la dirección "' . $nota['slug'] . '"', 422);
@@ -466,7 +488,7 @@ switch ($action) {
             require_once __DIR__ . '/modulos/robots/indexnow.php';
             cms_indexnow_pronto();
         }
-        out(true, ['slug' => $nota['slug'], 'url' => cms_blog_url($nota['slug'])]);
+        out(true, ['slug' => $nota['slug'], 'url' => cms_blog_url($nota['slug']), 'nota' => $nota]);
 
     /* módulo robots: robots.txt, sitemap, llms.txt e IndexNow (solo admin principal) */
     case 'robots_archivos':

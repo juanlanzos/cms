@@ -38,7 +38,7 @@ function cms_copia_archivos(string $real): array
     $lista = [];
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($real, FilesystemIterator::SKIP_DOTS)) as $f) {
         $rel = substr($f->getPathname(), strlen(rtrim($real, '/')) + 1);
-        if ($f->isLink() || !$f->isFile() || preg_match('~(\.lock|\.tmp|-wal|-shm|-journal)$|^central-usados\.json$|(^|/)(sesiones|sessions)/|(^|/)sess_~', $rel)) continue;
+        if ($f->isLink() || !$f->isFile() || preg_match('~(\.lock|\.tmp|-wal|-shm|-journal)$|^central-usados\.json$|(^|/)(sesiones|sessions|minis)/|(^|/)sess_~', $rel)) continue;
         $lista[$f->getPathname()] = '/' . $rel;
     }
     return $lista;

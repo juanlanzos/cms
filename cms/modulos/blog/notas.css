@@ -1,0 +1,39 @@
+/* Piezas que pone el editor de notas (assets/notas.js). Van en la nota publicada, solo si la nota las usa, y en el
+   editor. Toman el color y la letra del sitio; el color de botones y recuadros se cambia con --nota-color. */
+.nota-foto{display:block;box-sizing:border-box;max-width:100%;margin:28px auto;padding:0}
+.nota-foto img{display:block;width:100%;max-width:100%;height:auto;margin:0}
+.nota-foto figcaption,.nota-galeria figcaption{margin:8px 0 0;font-size:.88em;line-height:1.45;opacity:.75;text-align:center}
+.nota-izq{float:left;margin:6px 28px 16px 0}
+.nota-der{float:right;margin:6px 0 16px 28px}
+.nota-sombra img{box-shadow:0 10px 30px -10px rgba(14,23,38,.35)}
+.nota-galeria{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:28px 0;clear:both}
+.nota-galeria.nota-col-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nota-galeria.nota-col-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.nota-galeria figure{margin:0}
+.nota-galeria img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;margin:0}
+.nota-boton-linea{text-align:center;margin:28px 0;clear:both}
+a.nota-boton{display:inline-block;padding:12px 28px;border:2px solid var(--nota-color,var(--color-primary,#0077C0));border-radius:999px;background:var(--nota-color,var(--color-primary,#0077C0));color:#fff;font-weight:600;line-height:1.3;text-decoration:none}
+a.nota-boton-borde{background:transparent;color:var(--nota-color,var(--color-primary,#0077C0))}
+.nota-aviso{margin:28px 0;padding:18px 22px;border-left:4px solid var(--nota-color,var(--color-primary,#0077C0));border-radius:10px;background:rgba(127,127,127,.1)}
+.nota-aviso>:first-child,.nota-columnas>div>:first-child{margin-top:0}
+.nota-aviso>:last-child,.nota-columnas>div>:last-child{margin-bottom:0}
+.nota-columnas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin:28px 0;clear:both}
+.nota-video{margin:28px 0;clear:both}
+.nota-video iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;border:0;border-radius:12px}
+.nota-audio iframe{display:block;width:100%;height:152px;aspect-ratio:auto;border:0;border-radius:12px}
+.nota-pregunta{margin:0 0 12px;padding:14px 18px;border:1px solid rgba(127,127,127,.35);border-radius:10px}
+.nota-pregunta summary{cursor:pointer;font-weight:600}
+.nota-pregunta[open] summary{margin-bottom:10px}
+.nota-pregunta>:last-child{margin-bottom:0}
+.nota-indice{margin:28px 0;padding:18px 22px;border-radius:10px;background:rgba(127,127,127,.1)}
+.nota-indice p{margin:0 0 8px;font-weight:600}
+.nota-indice ul{margin:0;padding-left:20px}
+.nota-indice li.nota-sub{margin-left:18px}
+.nota-tabla{width:100%;border-collapse:collapse;margin:28px 0}
+.nota-tabla td,.nota-tabla th{padding:10px 12px;border:1px solid rgba(127,127,127,.35);text-align:left;vertical-align:top}
+.nota-tabla th{background:rgba(127,127,127,.1)}
+@media (max-width:640px){
+.nota-foto{float:none!important;width:auto!important;margin:24px 0!important}
+.nota-galeria,.nota-galeria.nota-col-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nota-columnas{grid-template-columns:minmax(0,1fr)}
+}

@@ -125,13 +125,57 @@ function cms_blog_imagen(?array $nota): string
     return preg_match('#^(https?:)?//|^/#', $f) ? $f : '/' . $f;
 }
 
-/** HTML de la nota listo para mostrar: sin comentarios de WordPress, sin scripts ni eventos. */
-function cms_blog_contenido(string $html): string
+/** Sitios que se pueden mostrar dentro de una nota (video, audio, mapa). */
+function cms_blog_iframe_ok(string $etiqueta): bool
+{
+    if (!preg_match('#\ssrc\s*=\s*(["\'])(.*?)\1#is', $etiqueta, $m)) return false;
+    $u = html_entity_decode(trim($m[2]), ENT_QUOTES, 'UTF-8');
+    if (!preg_match('#^(?:https?:)?//([a-z0-9.\-]+)(/[^\s]*)?$#i', $u, $p)) return false;
+    $host = strtolower($p[1]);
+    if (in_array($host, ['www.google.com', 'google.com', 'maps.google.com'], true)) return str_starts_with($p[2] ?? '', '/maps');
+    return in_array($host, ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com', 'youtube-nocookie.com', 'player.vimeo.com', 'open.spotify.com'], true);
+}
+
+/** HTML de la nota limpio, como se guarda: sin comentarios de WordPress, sin scripts ni eventos. */
+function cms_blog_limpiar(string $html): string
 {
     $html = (string) preg_replace('/<!--\s*\/?(wp:|\/wp:|kg-card).*?-->/s', '', $html);
-    $html = (string) preg_replace('#<(script|iframe(?![^>]*(youtube\.com|youtube-nocookie\.com|player\.vimeo\.com)))\b[^>]*>.*?</\1>#is', '', $html);
-    $html = (string) preg_replace('#\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $html);
+    $html = (string) preg_replace('#<script\b[^>]*>.*?</script\s*>|<script\b[^>]*>#is', '', $html);
+    $html = (string) preg_replace_callback('#(<iframe\b[^>]*>)(.*?</iframe\s*>)?#is', fn($m) => cms_blog_iframe_ok($m[1]) ? $m[0] : '', $html);
+    $html = (string) preg_replace('#[\s/]on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $html);
     return (string) preg_replace('#(href|src)\s*=\s*(["\'])\s*javascript:[^"\']*\2#i', '$1="#"', $html);
+}
+
+/** HTML de la nota listo para mostrar. Si usa piezas del editor (foto con tamaño, galería, botón…) lleva sus estilos. */
+function cms_blog_contenido(string $html): string
+{
+    return cms_blog_estilos($html) . cms_blog_limpiar($html);
+}
+
+/** Estilos de las piezas del editor (notas.css), solo si la nota las usa. Un sitio con su propia vista puede llamarla. */
+function cms_blog_estilos(string $html): string
+{
+    if (!preg_match('/class="[^"]*\bnota-/', $html)) return '';
+    $css = (string) @file_get_contents(__DIR__ . '/notas.css');
+    return '<style>' . trim((string) preg_replace(['#/\*.*?\*/#s', '/\s*\n\s*/'], ['', ''], $css)) . '</style>';
+}
+
+/** Versiones anteriores de una nota (las 10 últimas): [{version, fecha}], la más nueva primero. */
+function cms_blog_versiones(string $slug): array
+{
+    $slug = cms_blog_slug($slug);
+    $o = [];
+    foreach (glob(cms_data('backups/blog') . '/' . $slug . '-*.json') ?: [] as $f) {
+        if (preg_match('/^' . preg_quote($slug, '/') . '-(\d{8}-\d{6})\.json$/', basename($f), $m)) $o[] = ['version' => $m[1], 'fecha' => gmdate('c', (int) strtotime(str_replace('-', ' ', $m[1]) . ' UTC'))];
+    }
+    return array_reverse($o);
+}
+
+function cms_blog_version(string $slug, string $version): ?array
+{
+    $slug = cms_blog_slug($slug);
+    if ($slug === '' || !preg_match('/^\d{8}-\d{6}$/', $version)) return null;
+    return cms_read_json(cms_data('backups/blog') . '/' . $slug . '-' . $version . '.json', []) ?: null;
 }
 
 function cms_blog_fecha(?string $iso, string $idioma = ''): string
@@ -164,7 +208,7 @@ function cms_blog_desde_panel(array $in, ?array $antes): array
     $file = trim((string) ($in['image_file'] ?? ''));
     if ($file !== '') {
         $img = ($antes['image'] ?? null) && ($antes['image']['file'] ?? '') === $file ? $antes['image'] : ['file' => $file, 'w' => 0, 'h' => 0];
-        $abs = preg_match('#^/#', $file) ? cms_site_dir() . $file : cms_site_dir() . '/' . $file;
+        $abs = cms_site_dir() . '/' . ltrim(rawurldecode($file), '/');
         if (empty($img['w']) && is_file($abs) && ($sz = @getimagesize($abs))) { $img['w'] = (int) $sz[0]; $img['h'] = (int) $sz[1]; }
         $img['alt'] = trim(strip_tags((string) ($in['image_alt'] ?? '')));
     }
@@ -180,6 +224,6 @@ function cms_blog_desde_panel(array $in, ?array $antes): array
         'tags' => $tags,
         'image' => $img,
         'original_url' => (string) ($antes['original_url'] ?? ''),
-        'content' => cms_blog_contenido((string) ($in['content'] ?? '')),
+        'content' => cms_blog_limpiar((string) ($in['content'] ?? '')),
     ];
 }

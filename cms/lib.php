@@ -838,7 +838,7 @@ function cms_create_page(string $from, string $title, string $slug, string $who)
     /* módulo Robots: avisa a Bing y compañía (IndexNow) que la página cambió */
     if (function_exists('cms_modulo_instalado') && cms_modulo_instalado('robots')) {
         require_once __DIR__ . '/modulos/robots/archivos.php';
-        cms_robots_indexnow([cms_robots_ruta($page)]);
+        cms_robots_indexnow([cms_robots_ruta($dest)]);
     }
     cms_write_json(cms_data('schema') . '/' . cms_fname($dest) . '.json', cms_schema($from));
     cms_write_json(cms_data('content') . '/' . cms_fname($dest) . '.json', cms_content($from));

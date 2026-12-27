@@ -681,6 +681,70 @@ function cms_content_all(string $page, ?array $ids = null): array
     return $out;
 }
 
+/**
+ * Lo que puede tocar el admin de contenidos: sin las partes que se anotaron solas ('auto') porque el admin principal
+ * las cambio. Asi, que el principal edite algo no le abre esa parte a los demas.
+ */
+function cms_schema_limitado(array $schema): array { return array_filter($schema, fn($s) => empty($s['auto'])); }
+
+/**
+ * Lo que puede tocar el admin principal: todo. Lo ya guardado manda; lo demas se arma en el momento (con sus listas y
+ * secciones) y lleva la marca 'auto'. No se guarda nada aca: cada parte se anota recien cuando se la cambia.
+ */
+function cms_schema_todo(string $page, ?array $ids = null): array
+{
+    $guardado = cms_schema_all($page, $ids);
+    [$sp, $gl] = cms_enable_plan($page, cms_schema($page), cms_globals(), ['texto', 'imagen', 'enlace', 'bloque'], 'todo');
+    $out = $sp;
+    foreach ($ids ?? cms_page_globals($page) as $id) $out += (array) ($gl[$id]['schema'] ?? []);
+    $L = cms_sections_key($page);
+    if ($L !== '') {
+        $out[$L] ??= ['label' => 'Secciones de la página', 'type' => 'bloque', 'tag' => 'main', 'props' => []];
+        if (!in_array('lista', $out[$L]['props'], true)) $out[$L]['props'][] = 'lista';
+    }
+    foreach ($out as $k => $s) if (!isset($guardado[$k])) $out[$k]['auto'] = 1;
+    return $out;
+}
+
+/**
+ * Partes que el admin principal eligio y el calculo no traia (ej. un parrafo con un link adentro). Vienen del panel:
+ * solo valen si existen en la pagina, y nunca pisan una que ya estaba.
+ */
+function cms_schema_nuevas(string $page, $raw): array
+{
+    if (!is_array($raw) || !$raw || !($dom = cms_load($page))) return [];
+    $map = cms_keymap($dom);
+    $out = [];
+    foreach ($raw as $k => $s) {
+        $k = (string) $k;
+        $el = $map[$k] ?? null;
+        if (!$el || !is_array($s)) continue;
+        $type = cms_type($el);
+        $out[$k] = ['label' => mb_substr(trim((string) ($s['label'] ?? '')), 0, 80), 'type' => $type, 'props' => cms_default_props($type),
+                    'tag' => strtolower($el->tagName), 'auto' => 1];
+    }
+    return $out;
+}
+
+/** Anota las partes que el admin principal acaba de cambiar y todavia no estaban guardadas. */
+function cms_schema_anotar(string $page, array $schema, array $claves): void
+{
+    $sp = cms_schema($page);
+    $gl = cms_globals();
+    $tocoPagina = $tocoComun = false;
+    foreach (array_unique(array_map('cms_base_key', array_map('strval', $claves))) as $k) {
+        if (!isset($schema[$k])) continue;
+        $g = cms_gid($k);
+        if ($g === '') $cur =& $sp; else $cur =& $gl[$g]['schema'];
+        $antes = $cur[$k] ?? null;
+        $cur[$k] = $antes ? ['props' => $schema[$k]['props']] + $antes : $schema[$k];
+        if ($cur[$k] != $antes) { if ($g === '') $tocoPagina = true; else $tocoComun = true; }
+        unset($cur);
+    }
+    if ($tocoPagina) cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sp);
+    if ($tocoComun) cms_save_globals($gl);
+}
+
 /** Separa lo que viene del panel: lo de la pagina y lo de cada parte comun. */
 function cms_split(array $all): array
 {
@@ -742,7 +806,8 @@ function cms_suggest_globals(string $page): array
     if (!$dom) return [];
     $pages = array_keys(cms_pages());
     $docs = [];
-    foreach ($pages as $p) { $d = cms_load((string) $p); if ($d) $docs[] = $d['doc']; }
+    foreach ($pages as $p) { $d = cms_load((string) $p); if ($d) $docs[(string) $p] = $d['doc']; }
+    $dice = fn(DOMElement $e) => trim((string) preg_replace('/\s+/', ' ', (string) $e->textContent));
     $ya = array_column(cms_globals(), 'sig');
     $out = [];
     $elegidos = [];
@@ -758,19 +823,166 @@ function cms_suggest_globals(string $page): array
         for ($p = $el->parentNode; $p instanceof DOMElement; $p = $p->parentNode) {
             if (in_array($p, $elegidos, true)) continue 2;
         }
-        $n = 0;
-        foreach ($docs as $d) if (cms_find_sig($d, $sig)) $n++;
+        $n = $distintas = 0;
+        foreach ($docs as $d) {
+            $otro = cms_find_sig($d, $sig);
+            if (!$otro) continue;
+            $n++;
+            if ($dice($otro) !== $dice($el)) $distintas++; /* ej. el mismo menu en otro idioma */
+        }
         if ($n < max(2, (int) ceil(count($docs) * 0.6))) continue;
         $elegidos[] = $el;
         $label = $tag === 'footer' || preg_match('/(footer|pie)/i', $sig) ? 'Pie de página'
                : ($tag === 'header' || preg_match('/header/i', $sig) ? 'Encabezado' : 'Menú');
-        $out[] = ['k' => $k, 'sig' => $sig, 'label' => $label, 'pages' => $n, 'total' => count($docs),
-                  'text' => mb_substr(trim((string) preg_replace('/\s+/', ' ', (string) $el->textContent)), 0, 60)];
+        $out[] = ['k' => $k, 'sig' => $sig, 'label' => $label, 'pages' => $n, 'total' => count($docs), 'distintas' => $distintas,
+                  'text' => mb_substr($dice($el), 0, 60)];
     }
     /* nombres repetidos: "Menú", "Menú 2" */
     $vistos = [];
     foreach ($out as &$o) { $b = $o['label']; $vistos[$b] = ($vistos[$b] ?? 0) + 1; if ($vistos[$b] > 1) $o['label'] = $b . ' ' . $vistos[$b]; }
     return $out;
+}
+
+/**
+ * Encabezado, menu y pie que son iguales en casi todas las paginas: se hacen modulos solos, asi se editan una vez.
+ * No cambia nada del sitio publicado. Se saltean los que dicen cosas distintas segun la pagina (otro idioma), los que ya
+ * tienen cambios cargados pagina por pagina, y los que ya se probaron (si alguien los saco, no vuelven).
+ */
+function cms_modulos_solos(): void
+{
+    $f = cms_data() . '/modulos-solos.json';
+    $pages = array_map('strval', array_keys(cms_pages()));
+    if (count($pages) < 2) return;
+    $vistos = (array) (cms_read_json($f, [])['vistos'] ?? []);
+    $home = array_values(array_filter($pages, fn($p) => preg_match('#^index\.(html?|php)$#i', $p)))[0] ?? $pages[0];
+    foreach (cms_suggest_globals($home) as $s) {
+        if ($s['distintas'] || in_array($s['sig'], $vistos, true)) continue;
+        foreach ($pages as $p) {
+            $tiene = cms_content($p);
+            if (!$tiene || !($dom = cms_load($p)) || !($el = cms_find_sig($dom['doc'], $s['sig']))) continue;
+            $k = (string) array_search($el, cms_keymap($dom), true);
+            foreach (array_keys($tiene) as $c) if (cms_base_key((string) $c) === $k || str_starts_with((string) $c, $k . '.')) continue 3;
+        }
+        $vistos[] = $s['sig'];
+        /* la direccion se vuelve a buscar: hacer modulo a uno puede correr la de los otros */
+        $dom = cms_load($home);
+        $el = cms_find_sig($dom['doc'], $s['sig']);
+        $k = $el ? array_search($el, cms_keymap($dom), true) : false;
+        try { if ($k !== false) cms_make_global($home, (string) $k, $s['label']); } catch (Throwable $e) { /* queda para hacerlo a mano */ }
+    }
+    cms_write_json($f, ['vistos' => $vistos]);
+}
+
+/* ───────────────────────── metadatos: Google y redes ─────────────────────────
+   Titulo y descripcion para Google, y lo que se ve al compartir el link. Hay valores generales del sitio y cada pagina
+   puede reemplazarlos o sumarles. En cms/data/meta.json se guarda SOLO lo que se cambio ('*' = lo general); lo demas sigue
+   saliendo del sitio. Se cambia el texto de esas etiquetas y nada mas de la pagina. */
+
+const CMS_META = ['title' => 200, 'description' => 500, 'og_title' => 200, 'og_description' => 500, 'og_image' => 500];
+const CMS_META_TAGS = ['description' => ['description'], 'og_title' => ['og:title', 'twitter:title'],
+                       'og_description' => ['og:description', 'twitter:description'], 'og_image' => ['og:image', 'twitter:image'],
+                       'site_name' => ['og:site_name']];
+/* comentarios, scripts y estilos se saltean enteros */
+const CMS_META_RE = '#<!--.*?-->|<(script|style|noscript)\b.*?</\1\s*>|<title\b[^>]*>.*?</title\s*>|<meta\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>#is';
+
+/** Lo guardado para una pagina, o '*' para lo general ([] si no hay). */
+function cms_meta(string $page): array { return (array) (cms_read_json(cms_data() . '/meta.json', [])[$page] ?? []); }
+
+function cms_meta_guardar(string $page, array $v): void
+{
+    $todo = cms_read_json(cms_data() . '/meta.json', []);
+    if (!$v && !isset($todo[$page])) return;
+    if ($v) $todo[$page] = $v; else unset($todo[$page]);
+    cms_write_json(cms_data() . '/meta.json', $todo);
+}
+
+/** Suma un texto al final, salvo que ya lo diga. */
+function cms_meta_sumar(string $texto, string $mas, string $sep): string
+{
+    if ($mas === '' || $texto === '' || mb_stripos($texto, $mas) !== false) return $texto;
+    return rtrim($texto) . $sep . $mas;
+}
+
+/**
+ * Lo que tiene que decir una pagina: lo del sitio + lo general + lo propio. Para no dejar paginas repetidas en Google:
+ *  - titulo general: es un agregado al final (la marca), nunca reemplaza el titulo de cada pagina;
+ *  - descripcion general: solo en las paginas que no tienen ninguna, o sumada al final si la pagina lo pide;
+ *  - foto general: en las paginas sin foto o con la misma que el Inicio (una foto propia se respeta).
+ */
+function cms_meta_resolver(array $sitio, array $gen, array $pag): array
+{
+    $o = $sitio;
+    foreach (array_keys(CMS_META) as $c) if (isset($pag[$c])) $o[$c] = $pag[$c];
+    if (empty($pag['titulo_solo'])) $o['title'] = cms_meta_sumar($o['title'], (string) ($gen['title'] ?? ''), ' | ');
+    $dg = (string) ($gen['description'] ?? '');
+    if ($o['description'] === '') $o['description'] = $dg;
+    elseif (!empty($pag['descripcion_sumar'])) $o['description'] = cms_meta_sumar($o['description'], $dg, ' ');
+    if (!isset($pag['og_image']) && isset($gen['og_image']) && in_array($sitio['og_image'], ['', (string) ($gen['og_image_antes'] ?? '')], true)) $o['og_image'] = $gen['og_image'];
+    if (isset($gen['site_name'])) $o['site_name'] = $gen['site_name'];
+    return $o;
+}
+
+/** [nombre en minusculas, contenido] de una etiqueta <meta>. */
+function cms_meta_tag(string $tag): array
+{
+    $a = [];
+    preg_match_all('#([a-z:_-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))#i', $tag, $m, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+    foreach ($m as $x) $a[strtolower($x[1])] = html_entity_decode((string) ($x[2] ?? $x[3] ?? $x[4]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return [strtolower(trim($a['name'] ?? $a['property'] ?? '')), trim($a['content'] ?? '')];
+}
+
+/** Donde termina el <head>. */
+function cms_meta_corte(string $html): int { $p = stripos($html, '</head>'); return $p === false ? 0 : $p; }
+
+/** Lo que dice hoy el HTML de una pagina. */
+function cms_meta_leer(string $html): array
+{
+    $o = array_fill_keys(array_merge(array_keys(CMS_META), ['site_name']), '');
+    preg_match_all(CMS_META_RE, substr($html, 0, cms_meta_corte($html)), $m);
+    foreach ($m[0] as $t) {
+        if (stripos($t, '<title') === 0) { if ($o['title'] === '') $o['title'] = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($t), ENT_QUOTES | ENT_HTML5, 'UTF-8'))); continue; }
+        if (stripos($t, '<meta') !== 0) continue;
+        [$n, $c] = cms_meta_tag($t);
+        foreach (CMS_META_TAGS as $campo => $tags) if (in_array($n, $tags, true) && $o[$campo] === '') $o[$campo] = $c;
+    }
+    return $o;
+}
+
+/** Pone los metadatos en el <head>. Solo toca los que cambian; si no cambia ninguno, devuelve el HTML igual. */
+function cms_meta_poner(string $html, string $page): string
+{
+    $corte = cms_meta_corte($html);
+    $gen = cms_meta('*');
+    $pag = cms_meta($page);
+    if ((!$gen && !$pag) || !$corte) return $html;
+    $sitio = cms_meta_leer($html);
+    $v = array_diff_assoc(cms_meta_resolver($sitio, $gen, $pag), $sitio);
+    if (!$v) return $html;
+    $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $quien = [];
+    foreach (CMS_META_TAGS as $campo => $tags) if (isset($v[$campo])) foreach ($tags as $t) $quien[$t] = $campo;
+    $arma = fn(string $n) => '<meta ' . (str_starts_with($n, 'og:') ? 'property' : 'name') . '="' . $n . '" content="' . $e($v[$quien[$n]]) . '">';
+    $puestos = [];
+    $head = preg_replace_callback(CMS_META_RE, function ($m) use ($v, $e, $quien, $arma, &$puestos) {
+        $t = $m[0];
+        if (stripos($t, '<title') === 0) {
+            if (!isset($v['title']) || isset($puestos['title'])) return $t;
+            $puestos['title'] = 1;
+            return '<title>' . $e($v['title']) . '</title>';
+        }
+        if (stripos($t, '<meta') !== 0) return $t;
+        [$n] = cms_meta_tag($t);
+        /* medidas y tipo de la foto anterior: ya no valen */
+        if (isset($v['og_image']) && preg_match('#^og:image:(width|height|type|secure_url|url|alt)$#', $n)) return '';
+        if (!isset($quien[$n])) return $t;
+        if (isset($puestos[$n])) return '';
+        $puestos[$n] = 1;
+        return $arma($n);
+    }, substr($html, 0, $corte));
+    if (!is_string($head)) return $html;
+    $faltan = isset($v['title']) && !isset($puestos['title']) ? '<title>' . $e($v['title']) . "</title>\n" : '';
+    foreach (array_keys($quien) as $n) if (!isset($puestos[$n])) $faltan .= $arma($n) . "\n";
+    return $head . $faltan . substr($html, $corte);
 }
 
 /* ───────────────────────── crear y borrar paginas ───────────────────────── */
@@ -871,6 +1083,7 @@ function cms_delete_page(string $page): void
     }
     unset($pages[$page]);
     cms_write_json(cms_data() . '/pages.json', $pages);
+    cms_meta_guardar($page, []);
 }
 
 /* ───────────────────────── configuracion central ───────────────────────── */
@@ -922,12 +1135,26 @@ function cms_auto_label(DOMElement $el, string $type): string
  */
 function cms_enable_all(string $page, array $types, string $donde = 'pagina', string $solo = ''): int
 {
+    /* lo anotado solo ('auto') cuenta como no habilitado: si entra en lo elegido, queda habilitado de verdad */
+    $sp0 = cms_schema($page);
+    $gl0 = cms_globals();
+    $gl = $gl0;
+    foreach ($gl as $id => $g) $gl[$id]['schema'] = cms_schema_limitado((array) ($g['schema'] ?? []));
+    [$sp, $gl, $n] = cms_enable_plan($page, cms_schema_limitado($sp0), $gl, $types, $donde, $solo);
+    if (!$n) return 0;
+    foreach ($gl as $id => $g) $gl[$id]['schema'] += (array) ($gl0[$id]['schema'] ?? []);
+    cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sp + $sp0);
+    cms_save_globals($gl);
+    return $n;
+}
+
+/** El calculo de "habilitar todo", sin guardar nada. Devuelve [schema de la pagina, partes comunes, cuantas agrego]. */
+function cms_enable_plan(string $page, array $sp, array $gl, array $types, string $donde, string $solo = ''): array
+{
     $types = array_values(array_intersect(['texto', 'imagen', 'enlace', 'bloque'], $types));
     $dom = cms_load($page);
-    if (!$dom || !$types) return 0;
+    if (!$dom || !$types) return [$sp, $gl, 0];
     $map = cms_keymap($dom);
-    [$sp] = [cms_schema($page)];
-    $gl = cms_globals();
     $n = 0;
     $bloques = in_array('bloque', $types, true) ? cms_block_plan($map, cms_sections_key($page)) : [];
     foreach ($map as $k => $el) {
@@ -976,11 +1203,7 @@ function cms_enable_all(string $page, array $types, string $donde = 'pagina', st
         }
         $n++;
     }
-    if ($n) {
-        cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sp);
-        cms_save_globals($gl);
-    }
-    return $n;
+    return [$sp, $gl, $n];
 }
 
 /** Un contenedor con 3 o mas hijos donde la mayoria son (o tienen) un link: un menu. */
@@ -1087,18 +1310,18 @@ function cms_clean_content(array $raw, array $schema, bool $tolerante = false): 
 /**
  * Arma el HTML de una pagina.
  *   $mode = 'live'   -> lo que ve el publico
- *           'super'  -> vista del admin principal (todo se puede marcar)
- *           'editor' -> vista del admin de contenidos (solo lo habilitado)
+ *           'editor' -> la vista previa del panel, con las partes marcadas
  * $content permite mostrar cambios todavia sin guardar (vista previa).
+ * $todo: el esquema del admin principal (cms_schema_todo): puede elegir cualquier parte, este anotada o no.
  */
-function cms_render(string $page, string $mode = 'live', ?array $content = null): string
+function cms_render(string $page, string $mode = 'live', ?array $content = null, ?array $todo = null): string
 {
     $dom = cms_load($page);
     if (!$dom) return '';
     $map     = cms_keymap($dom);
     $ids     = [];
     foreach (array_keys($map) as $k) { $g = cms_gid((string) $k); if ($g !== '') $ids[$g] = 1; }
-    $schema  = cms_schema_all($page, array_keys($ids));
+    $schema  = $todo ?? cms_schema_all($page, array_keys($ids));
     $content = $content ?? cms_content_all($page, array_keys($ids));
     $doc     = $dom['doc'];
     $xp      = new DOMXPath($doc);
@@ -1163,14 +1386,11 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
 
         /* en el editor se marcan todas las partes (habilitadas o no): asi, si se hace clic
            en una que no esta habilitada, el panel dice cual es en vez de elegir lo de atras */
-        $marcar = $mode === 'super' || $mode === 'editor' || $dcss !== '' || $tcss !== '' || $mcss !== '' || $fx;
+        $marcar = $mode === 'editor' || $dcss !== '' || $tcss !== '' || $mcss !== '' || $fx;
         if ($marcar) $el->setAttribute('data-cms-k', $k);
-        if ($mode === 'super') {
-            $el->setAttribute('data-cms-t', cms_type($el));
-            if ($s) $el->setAttribute('data-cms-on', '1');
-        } elseif ($mode === 'editor') {
+        if ($mode === 'editor') {
             $el->setAttribute('data-cms-t', (string) ($s['type'] ?? cms_type($el)));
-            if ($s) $el->setAttribute('data-cms-on', '1');
+            if ($s && ($todo !== null || empty($s['auto']))) $el->setAttribute('data-cms-on', '1');
         }
     }
 
@@ -1214,12 +1434,12 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null)
             $dom['head']->insertBefore($b, $dom['head']->firstChild);
             $l = $doc->createElement('link');
             $l->setAttribute('rel', 'stylesheet');
-            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=15');
+            $l->setAttribute('href', cms_site_url() . 'cms/assets/frame.css?v=16');
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=21');
-        $js->setAttribute('data-mode', $mode);
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=22');
+        if ($todo !== null) $js->setAttribute('data-todo', '1');
         $dom['body']->appendChild($js);
     }
     return cms_save_dom($dom);
@@ -1417,7 +1637,7 @@ function cms_publish(string $page, string $who): void
     if (!empty(cms_pages()[$page]['php'])) return;
     $html = cms_render($page, 'live');
     if ($html === '') return;
-    $html = cms_inject_code($html);
+    $html = cms_meta_poner(cms_inject_code($html), $page);
     $live = cms_site_dir() . '/' . $page;
 
     $bdir = cms_data('backups/' . cms_fname($page));
@@ -1574,7 +1794,7 @@ function cms_enable_sections(string $page): string
     $k = cms_sections_key($page);
     if ($k === '') throw new RuntimeException('No encontré las secciones de esta página');
     $sc = cms_schema($page);
-    if (!in_array('lista', (array) ($sc[$k]['props'] ?? []), true)) {
+    if (!in_array('lista', (array) ($sc[$k]['props'] ?? []), true) || !empty($sc[$k]['auto'])) {
         $sc[$k] = ['label' => 'Secciones de la página', 'type' => 'bloque', 'tag' => 'main',
                    'props' => array_values(array_unique(array_merge((array) ($sc[$k]['props'] ?? []), ['lista'])))];
         cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sc);

@@ -139,7 +139,7 @@ function cms_capa_empezar(): void
         if ($page === '') return;
         /* el CMS pidiendo el molde: sale tal cual lo arma PHP */
         if (isset($_GET['cms_molde']) && cms_capa_permiso_ok($page, (string) $_GET['cms_molde'])) return;
-        if (!cms_content_all($page)) return; /* sin cambios guardados: la página ni se toca */
+        if (!cms_content_all($page) && !cms_meta($page) && !cms_meta('*')) return; /* sin cambios guardados: la página ni se toca */
         /* Si la página ya mandó su principio (<!DOCTYPE…<head>) antes de llamar acá, se recupera del buffer donde
            todavía está, así los cambios se ponen sobre la página entera. Si ya salió al navegador, no se toca nada. */
         $antes = '';
@@ -176,11 +176,12 @@ function cms_capa_poner(string $html): string
     $page = (string) ($GLOBALS['cms_capa_pagina'] ?? '');
     if ($page === '' || trim($html) === '' || stripos($html, '<body') === false) return $html;
     try {
+        if (!cms_content_all($page)) return cms_meta_poner($html, $page); /* solo metadatos: el resto de la página ni se toca */
         $GLOBALS['cms_capa_html'][$page] = $html;
         $out = cms_render($page, 'live');
         unset($GLOBALS['cms_capa_html'][$page]);
         if (trim($out) === '' || stripos($out, '</body>') === false) return $html;
-        return cms_inject_code($out);
+        return cms_meta_poner(cms_inject_code($out), $page);
     } catch (Throwable $e) {
         error_log('CMS capa: ' . $e->getMessage());
         return $html;

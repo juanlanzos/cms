@@ -20,7 +20,7 @@ sin tocar el código PHP.
 - Se edita igual que una página HTML (habilitar partes, textos, fotos, enlaces).
 - Guardar no escribe archivos: en cada visita, `cms_capa_empezar()` toma lo que arma PHP y le pone los cambios
   guardados. Lo que PHP cambia solo (fechas, listas) sigue cambiando.
-- Una página PHP sin cambios guardados ni se toca.
+- Una página PHP sin cambios guardados ni se toca. Si solo tiene metadatos (Google y redes), se cambian esas etiquetas y nada más.
 - **Nunca rompe la página**: ante cualquier error, sale tal cual la arma PHP (y queda anotado en el error_log).
 - Las partes se ubican por posición, como en las páginas HTML: si se cambia la estructura del PHP, volver a
   "Buscar páginas" y revisar la página en el panel.

@@ -102,7 +102,7 @@
         var b = h('button', { type: 'button', role: 'option', class: 'md-foto' + (esta(m) ? ' on' : ''), 'aria-selected': String(esta(m)), 'aria-label': m.alt || m.titulo || m.nombre, title: m.nombre, on: {
           click: function () { tocar(m); },
           dblclick: function () { if (o.elegir && !o.varias) { elegidas = [m]; o.alUsar(elegidas); } }
-        } }, [h('img', { src: mini(m), alt: '', loading: 'lazy', decoding: 'async' })]);
+        } }, [h('img', { src: mini(m), alt: '', loading: 'lazy', decoding: 'async', on: { error: function (e) { /* sin miniatura (algún hosting no la deja pasar): la foto entera */ if (e.target.getAttribute('src') !== m.url) e.target.src = m.url; } } })]);
         if (o.varias && esta(m)) b.appendChild(h('span', { class: 'md-num', text: String(elegidas.map(function (x) { return x.ruta; }).indexOf(m.ruta) + 1) }));
         if (m.subida && !m.alt) b.appendChild(h('span', { class: 'md-falta', title: 'Le falta la descripción', text: 'sin descripción' }));
         m.el = b;

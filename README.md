@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.21.1: fotos de la biblioteca siempre a la vista
+
+- Si el hosting no deja pasar las miniaturas (pasa en Quicklift: su antivirus frena `mini.php`), la biblioteca muestra la foto entera en lugar de un cuadro vacío.
+
 ## Novedades v0.21.0: el editor visual, más ordenado
 
 - **Barra**: íconos del mismo estilo que el resto del panel (sin emojis), botones parejos y **Publicar** a la derecha. En pantallas angostas queda el ícono solo y el nombre sale al pasar el mouse.

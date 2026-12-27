@@ -78,7 +78,7 @@
 .md-aviso{display:none;align-items:center;gap:10px;padding:9px 13px;border-radius:12px;background:var(--p-azul-suave);color:var(--p-azul-osc);font-size:14px}
 .md-aviso.ver{display:flex}.md-aviso.mal{background:#FDEEEE;color:#B42318}
 .md-cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-items:start}
-.md-grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;align-content:start}
+.md-grilla{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;align-content:start}
 .md-foto{position:relative;aspect-ratio:1;padding:0;border:1px solid var(--p-line);border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#f1f3f6 0 25%,#fff 0 50%) 50%/16px 16px;cursor:pointer}
 .md-foto img{display:block;width:100%;height:100%;object-fit:cover}
 .md-foto.on{border-color:var(--p-azul);box-shadow:0 0 0 3px var(--p-azul)}

@@ -78,6 +78,19 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
   carpeta `blog/`, sus páginas siguen mandando y pueden usar las funciones de `blog.php` (así San Blas mantiene su diseño).
 - `config.php` → `'blog' => ['datos' => 'blog/data', 'ruta' => '/blog/']` para usar notas que ya existen en el sitio.
 - Las notas publicadas van solas al sitemap y al llms.txt (módulo Robots) y se avisan por IndexNow (si está prendido).
+- Editor (`assets/notas.js`): Visual (HugeRTE, MIT) y, con **Modo experto**, HTML (CodeMirror 5, MIT) y Texto. Se cargan
+  recién al abrir una nota; están en `cms/assets/notas/` con sus licencias. Textos en castellano propios (`langs/es.js`).
+- Las piezas de una nota usan clases `nota-*` y sus estilos (`modulos/blog/notas.css`) salen solos desde
+  `cms_blog_contenido()` cuando la nota las usa. Un sitio que muestre las notas sin esa función tiene que agregar
+  `cms_blog_estilos($html)` antes del texto (San Blas, por ejemplo). El color se cambia con la variable CSS `--nota-color`.
+- `cms_blog_limpiar()` saca scripts, eventos y marcos que no sean de YouTube, Vimeo, Spotify o Google Maps, al guardar y al mostrar.
+
+### Biblioteca de fotos (parte del panel, no se instala)
+- `medios.php` + `assets/medios.js`. Muestra `cms/uploads` ("Subidas") y las carpetas de imágenes del sitio ("Del sitio", solo
+  para usar: no se borran). Otras carpetas: `config.php` → `'biblioteca' => ['fotos', 'img']`.
+- Descripciones en `data/medios.json`; miniaturas en `data/cache/minis` (se rehacen solas, no van a la copia).
+- Recortar o achicar crea una foto nueva: la original queda. Borrar la manda a `data/backups` y se puede deshacer.
+- Para elegir una foto desde otra pantalla del panel: `CMSMedios.elegir({varias: true}).then(function (fotos) { … })`.
 
 ### Formularios
 - El formulario del sitio manda POST a `/cms/modulos/formularios/enviar.php` con `name`, `email`, `message`

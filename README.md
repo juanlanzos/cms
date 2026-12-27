@@ -45,6 +45,7 @@ El admin principal tiene un botón **⟳ Actualizar** arriba. Busca en GitHub la
 | `cms/data/meta.json` | Metadatos cambiados desde el panel (general y por página) |
 | `cms/data/globals.json` | Partes comunes (menú, pie): qué se edita y sus contenidos |
 | `cms/uploads/` | Fotos subidas desde el panel |
+| `cms/data/medios.json` | Descripción y datos de cada foto de la biblioteca |
 
 ## Si el cliente cambia su HTML
 
@@ -54,6 +55,15 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 ## Carpeta de ejemplo
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
+
+## Novedades v0.20.0: biblioteca de fotos y editor de notas nuevo
+
+- **Biblioteca de fotos** (sección nueva): todas las fotos del sitio en un lugar. Lo que se sube desde una nota o desde el editor visual también queda ahí. Se busca, se describe, se recorta, se gira, se achica y dice en qué notas y páginas se usa. Borrar tiene **Deshacer**.
+- **Notas**: la foto se elige de la biblioteca o se sube, y se achica arrastrando la esquina o con 25 / 50 / 75 % / Entera; va al centro o al costado del texto, con epígrafe y enlace. También se agregan galerías, videos, botones, recuadros, columnas, preguntas, tablas e índice.
+- **Modo experto**: la misma nota en Visual, en HTML (con colores, buscar, ordenar y aviso de etiquetas sin cerrar) o en Texto.
+- Las notas nuevas empiezan como borrador, se guardan las últimas versiones de cada una, y avisa si otra persona la cambió mientras tanto.
+- Las fotos grandes se achican solas antes de subir (2000 px de lado como máximo).
+- Al guardar una nota se sacan los programas (script) y los videos o mapas que no sean de YouTube, Vimeo, Spotify o Google Maps.
 
 ## Novedades v0.19.0: editor siempre en Editar, menú que se pliega y Metadatos
 

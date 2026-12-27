@@ -12,7 +12,7 @@
 .nota-galeria figure{margin:0}
 .nota-galeria img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;margin:0}
 .nota-boton-linea{text-align:center;margin:28px 0;clear:both}
-a.nota-boton{display:inline-block;padding:12px 28px;border:2px solid var(--nota-color,var(--color-primary,#0077C0));border-radius:999px;background:var(--nota-color,var(--color-primary,#0077C0));color:#fff;font-weight:600;line-height:1.3;text-decoration:none}
+a.nota-boton{display:inline-block;padding:12px 28px;border:2px solid var(--nota-color,var(--color-primary,#0077C0));border-radius:999px;background:var(--nota-color,var(--color-primary,#0077C0));color:#fff;font-weight:600;line-height:1.3;text-decoration:none!important}
 a.nota-boton-borde{background:transparent;color:var(--nota-color,var(--color-primary,#0077C0))}
 .nota-aviso{margin:28px 0;padding:18px 22px;border-left:4px solid var(--nota-color,var(--color-primary,#0077C0));border-radius:10px;background:rgba(127,127,127,.1)}
 .nota-aviso>:first-child,.nota-columnas>div>:first-child{margin-top:0}
@@ -37,3 +37,4 @@ a.nota-boton-borde{background:transparent;color:var(--nota-color,var(--color-pri
 .nota-galeria,.nota-galeria.nota-col-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .nota-columnas{grid-template-columns:minmax(0,1fr)}
 }
+@media (min-width:640px){table.nota-tabla{display:table!important}}

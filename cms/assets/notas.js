@@ -13,6 +13,7 @@
   var P = null, M = window.CMSMedios;   /* P: { api, h, toast, S, listo } de admin.js */
   var abierta = null;                   /* la nota que se está editando */
 
+  function cuantos(d, sel, que) { var n = d.querySelectorAll(sel).length; return n + ' ' + que + (n === 1 ? '' : 's'); }
   function h() { return P.h.apply(null, arguments); }
   function btn(txt, fn, cls, title) { return h('button', { type: 'button', class: 'btn' + (cls ? ' ' + cls : ''), title: title || null, on: { click: fn } }, [txt]); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -152,7 +153,12 @@
       ed.undoManager.transact(function () {
         var cuerpo = ed.getBody(), b = ed.selection.getNode(), r = ed.selection.getRng();
         if (b === cuerpo) b = cuerpo.childNodes[Math.max(0, r.startOffset - 1)] || null;
-        while (b && b.parentNode !== cuerpo && !(ed.dom.is(b.parentNode, 'div,details,blockquote,td,th') && ed.dom.getParent(b.parentNode, '.nota-aviso,.nota-columnas,.nota-pregunta,td,th') && !ed.dom.getParent(b, 'figure,nav,.nota-galeria,.nota-video'))) b = b.parentNode;
+        /* las piezas grandes salen del recuadro, la columna o la tabla donde esté el cursor; una foto o un botón pueden quedar adentro */
+        var grande = /^<(div class="nota-(aviso|columnas|galeria)|nav|table|details)/.test(html);
+        var cierra = grande ? '.nota-aviso,.nota-columnas,.nota-pregunta,table,figure,nav,.nota-galeria,.nota-video' : 'figure,nav,.nota-galeria,.nota-video';
+        var tope = b && b !== cuerpo ? ed.dom.getParents(b, cierra, cuerpo).pop() : null;
+        if (tope) b = tope;
+        while (b && b.parentNode !== cuerpo && !ed.dom.is(b.parentNode, 'div,details,blockquote,td,th,section,article')) b = b.parentNode;
         if (b && b.nodeName !== 'SUMMARY' || !b) {
           var p = ed.dom.create('p', {}, '<br data-mce-bogus="1">');
           if (!b || b.nodeType !== 1) cuerpo.appendChild(p);
@@ -604,7 +610,7 @@
       tocado = true;
       var d = doc(), t = plano(d), pal = (t.match(/[\p{L}\p{N}]+/gu) || []).length, hs = d.querySelectorAll('h1,h2,h3,h4');
       var hoja = h('pre', { class: 'nt-texto', tabindex: '0', 'aria-label': 'Texto de la nota', text: t || 'La nota está vacía.' });
-      zona.appendChild(h('div', { class: 'nt-hbar' }, [btn('Copiar el texto', function () { navigator.clipboard.writeText(t).then(function () { P.toast('Texto copiado'); }, function () { P.toast('El navegador no dejó copiar', true); }); }, 'small'), h('span', { class: 'muted', text: pal + ' palabras · ' + Math.max(1, Math.round(pal / 220)) + ' min de lectura · ' + d.querySelectorAll('img').length + ' fotos · ' + d.querySelectorAll('a[href]').length + ' enlaces. Para corregir, volvé a Visual o HTML.' })]));
+      zona.appendChild(h('div', { class: 'nt-hbar' }, [btn('Copiar el texto', function () { navigator.clipboard.writeText(t).then(function () { P.toast('Texto copiado'); }, function () { P.toast('El navegador no dejó copiar', true); }); }, 'small'), h('span', { class: 'muted', text: pal + ' palabras · ' + Math.max(1, Math.round(pal / 220)) + ' min de lectura · ' + cuantos(d, 'img', 'foto') + ' · ' + cuantos(d, 'a[href]', 'enlace') + '. Para corregir, volvé a Visual o HTML.' })]));
       zona.appendChild(h('div', { class: 'nt-dos' }, [hoja, h('div', { class: 'nt-esq' }, [h('b', { text: 'Subtítulos' }), hs.length ? h('ul', {}, Array.prototype.map.call(hs, function (x) { return h('li', { class: 'n' + x.nodeName[1], text: x.textContent.trim() }); })) : h('p', { class: 'muted', text: 'Esta nota no tiene subtítulos.' })])]));
       hoja.style.height = alto - 50 + 'px';
     }

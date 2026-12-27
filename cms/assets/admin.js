@@ -2566,8 +2566,10 @@
     nav.appendChild(boton);
     /* en la compu: plegar el menu para ganar lugar (lo maneja el script de cms_marco_cabecera) */
     nav.appendChild(h('button', { type: 'button', class: 'pplegar', title: 'Plegar o desplegar el menú', 'aria-expanded': String(!document.documentElement.classList.contains('menu-plegado')) }, [icono('trazo:M11 6l-6 6 6 6M19 6l-6 6 6 6'), h('span', { text: 'Plegar menú' })]));
+    /* categorias desplegables (las abre y cierra el script de cms_marco_cabecera): arranca abierta la de la pantalla actual */
+    var abierto = (actual || secciones()[0] || {}).grupo;
     secciones().forEach(function (x) {
-      if (x.grupo !== grupo) { grupo = x.grupo; nav.appendChild(h('p', { class: 'pgrupo', text: grupo })); ul = h('ul'); nav.appendChild(ul); }
+      if (x.grupo !== grupo) { grupo = x.grupo; nav.appendChild(h('button', { type: 'button', class: 'pgrupo', 'aria-expanded': String(grupo === abierto) }, [h('span', { text: grupo }), icono('trazo:M6 9l6 6 6-6')])); ul = h('ul'); nav.appendChild(ul); }
       var b = h('button', { type: 'button', class: 'pnav-it' + (x.id === act ? ' on' : ''), title: x.titulo + ': ' + x.desc, on: { click: x.ir } }, [icono(x.ic), h('span', { text: x.titulo })]);
       if (x.id === act) b.setAttribute('aria-current', 'page');
       ul.appendChild(h('li', {}, [b]));

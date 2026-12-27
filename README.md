@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.20.1: menú por categorías
+
+- **Menú de la izquierda por categorías** (General, Sitio, Clientes…): se toca una y se despliega; las otras se cierran. Al entrar queda abierta la de la pantalla en la que estás. Con el menú plegado se ven los íconos de todas.
+
 ## Novedades v0.20.0: biblioteca de fotos y editor de notas nuevo
 
 - **Biblioteca de fotos** (sección nueva): todas las fotos del sitio en un lugar. Lo que se sube desde una nota o desde el editor visual también queda ahí. Se busca, se describe, se recorta, se gira, se achica y dice en qué notas y páginas se usa. Borrar tiene **Deshacer**.

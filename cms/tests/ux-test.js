@@ -108,6 +108,12 @@
     document.querySelector('.pplegar').click(); await wait(400);
     return (plegado < antes && document.querySelector('.pmenu').offsetWidth === antes) || antes + ' / ' + plegado;
   });
+  await t('12b Abrir una categoría del menú cierra las otras', async function () {
+    var g = document.querySelectorAll('.pmenu .pgrupo'), otra = g[g.length - 1];
+    otra.click(); await wait(100);
+    var abiertas = document.querySelectorAll('.pmenu .pgrupo[aria-expanded=true]');
+    return (abiertas.length === 1 && abiertas[0] === otra && otra.nextElementSibling.offsetHeight > 0 && !g[0].nextElementSibling.offsetHeight) || 'abiertas: ' + abiertas.length;
+  });
   await t('13 Esc suelta la parte', async function () { await tecla('Escape'); return !sel() || 'sigue elegida'; });
 
   var menuLink = D().querySelector('#siteMenu a[data-cms-on]');

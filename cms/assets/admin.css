@@ -381,8 +381,12 @@ a.pselector-it:hover{background:var(--p-azul-suave,#EAF4FB);color:var(--p-azul)}
 .pbtn.salir:hover{border-color:#DC2626;color:#DC2626}
 .pcuerpo{flex:1;min-height:0;display:flex;gap:24px}
 .pmenu{width:260px;flex:none;background:#fff;border:1px solid var(--p-line);border-radius:16px;box-shadow:var(--p-sombra);padding:8px;overflow:auto}
-.pgrupo{margin:10px 0 2px;padding:0 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--p-muted)}
-.pgrupo:first-child{margin-top:4px}
+.pgrupo{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;margin:2px 0;padding:0 12px;border:0;border-radius:12px;background:transparent;font:inherit;font-size:12px;font-weight:700;text-align:left;text-transform:uppercase;letter-spacing:.06em;color:var(--p-muted);cursor:pointer}
+.pgrupo:hover,.pgrupo[aria-expanded=true]{color:var(--p-ink)}
+.pgrupo:hover{background:var(--p-paper)}
+.pgrupo .pic{width:16px;height:16px;transition:transform .15s}
+.pgrupo[aria-expanded=true] .pic{transform:rotate(180deg)}
+.pgrupo[aria-expanded=false]+ul{display:none}
 .pmenu ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .pnav-it{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--p-muted);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s,color .15s}
 .pnav-it:hover{background:var(--p-paper);color:var(--p-ink)}
@@ -517,7 +521,10 @@ a.pnav-it{text-decoration:none}
   .menu-plegado .pplegar,.menu-plegado .pnav-it{justify-content:center;padding:0;gap:0}
   .menu-plegado .pplegar span,.menu-plegado .pnav-it span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .menu-plegado .pplegar .pic{transform:rotate(180deg)}
-  .menu-plegado .pgrupo{height:1px;margin:6px 8px;padding:0;background:var(--p-line);font-size:0;overflow:hidden}
+  /* plegado: quedan todos los iconos a la vista y las categorias son una linea */
+  .menu-plegado .pgrupo{width:calc(100% - 16px);height:1px;min-height:0;margin:6px 8px;padding:0;background:var(--p-line);font-size:0;overflow:hidden;pointer-events:none}
+  .menu-plegado .pgrupo .pic{display:none}
+  .menu-plegado .pgrupo[aria-expanded=false]+ul{display:flex}
 }
 
 /* Metadatos */

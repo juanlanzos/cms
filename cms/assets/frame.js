@@ -9,7 +9,7 @@
   'use strict';
 
   var me = document.currentScript;
-  var mode = me ? me.getAttribute('data-mode') : 'editor';
+  var todo = !!me && me.hasAttribute('data-todo'); /* el dueño: se puede elegir cualquier parte */
   var MOBILE_MAX = 767, TABLET_MAX = 1024;
   /* dispositivo elegido en el panel (d, t, m): en el editor los estilos siguen a ese boton,
      no al ancho del marco (que en una pantalla chica puede ser menor a 1024) */
@@ -18,7 +18,7 @@
   var originals = {};
   var clean = false;
 
-  document.documentElement.classList.add('cms-ed', 'cms-ed-' + mode);
+  document.documentElement.classList.add('cms-ed'); if (todo) document.documentElement.classList.add('cms-ed-todo');
 
   function send(msg) { window.parent.postMessage(Object.assign({ cms: 1 }, msg), location.origin); }
   function byK(k) { return document.querySelector('[data-cms-k="' + k + '"]'); }
@@ -59,6 +59,8 @@
       type: el.getAttribute('data-cms-t'),
       tag: tag,
       text: snippet(el),
+      /* cambiar su texto se llevaria lo de adentro (un link, una negrita, un icono) */
+      hijos: Array.prototype.some.call(el.children, function (c) { return c.tagName !== 'BR'; }),
       chain: chain,
       item: item,
       now: {
@@ -101,12 +103,24 @@
   var hovered = null, secHov = null;
 
   function isUi(n) { return !!(n && n.closest && n.closest('#cms-ui')); }
-  function editable(el) { return !!(el && el.hasAttribute && el.hasAttribute('data-cms-k') && (mode === 'super' || el.hasAttribute('data-cms-on'))); }
+  function editable(el) {
+    if (!el || !el.hasAttribute || !el.hasAttribute('data-cms-k')) return false;
+    if (el.hasAttribute('data-cms-on')) return true;
+    /* la foto de un <picture> se cambia desde el <picture> */
+    return todo && !(el.tagName === 'IMG' && el.parentElement && el.parentElement.tagName === 'PICTURE');
+  }
+  /* un <span> que es todo el texto de un boton o link: se elige el boton, asi tambien se le cambia el destino */
+  function enBoton(el) {
+    if (!el || el.hasAttribute('data-cms-on')) return el;
+    var b = el.closest('a[data-cms-k],button[data-cms-k]');
+    return b && b !== el && b.textContent.trim() === el.textContent.trim() && !b.querySelector('img,svg,picture,video,i') ? b : el;
+  }
   function editableUp(el) { while (el && !editable(el)) el = el.parentElement ? el.parentElement.closest('[data-cms-k]') : null; return el; }
 
   /* La parte que se elige en ese punto: la mas de adentro, aunque haya un velo
      transparente encima (fotos con degradado, links que cubren una tarjeta). */
-  function targetAt(e) {
+  function targetAt(e) { return enBoton(elegibleEn(e)); }
+  function elegibleEn(e) {
     var el = editableUp(e.target && e.target.closest ? e.target.closest('[data-cms-k]') : null);
     var pila = document.elementsFromPoint(e.clientX, e.clientY);
     for (var i = 0; i < pila.length; i++) {
@@ -350,7 +364,7 @@
     e.stopPropagation();
     /* en Editar: si el clic cae sobre algo que no esta habilitado, se dice cual es
        (en vez de elegir lo que esta detras, que parece una falla) */
-    if (mode !== 'super' && raw && !editable(raw) && (!el || (el !== raw && el.contains(raw)))) {
+    if (raw && !editable(raw) && (!el || (el !== raw && el.contains(raw)))) {
       selectLocked(raw);
       return;
     }
@@ -675,5 +689,5 @@
   sacarClones();
   window.addEventListener('load', function () { sacarClones(); setTimeout(sacarClones, 400); });
 
-  send({ type: 'ready', mode: mode });
+  send({ type: 'ready' });
 })();

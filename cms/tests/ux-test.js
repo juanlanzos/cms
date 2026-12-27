@@ -1,6 +1,6 @@
 /**
  * Prueba de UX/UI del panel del CMS.
- * Correr en la consola del panel (cms/), en modo ✏️ Editar, con un admin principal,
+ * Correr en la consola del panel (cms/), en el Editor visual, con un admin principal,
  * sobre una COPIA LOCAL del sitio: cambia contenido y publica.
  * Devuelve una tabla { prueba: 'OK' | 'FALLA: ...' }.
  */
@@ -30,7 +30,7 @@
   async function tecla(k, target) { (target || D()).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await wait(400); }
   async function disp(d) { document.querySelector('#devSeg [data-dev="' + d + '"]').click(); await wait(1000); }
 
-  await t('01 Panel carga con nota de modo', function () { return !!side.querySelector('.intro') && !!side.querySelector('.modenote') || 'sin intro o nota'; });
+  await t('01 Panel carga listo para editar, sin modos', function () { return !!side.querySelector('.intro') && !document.getElementById('modeSeg') || 'sin intro o con modos'; });
   await t('02 Accesibilidad: todos los controles tienen nombre', function () {
     var malos = Array.prototype.filter.call(document.querySelectorAll('button, a[href], input, select, textarea'), function (e) {
       if (e.offsetParent === null) return false;
@@ -93,19 +93,20 @@
     return !/animation:cms-a-up/.test(D().getElementById('cms-css').textContent) || 'la animación sigue';
   });
 
-  var locked = Array.prototype.find.call(D().querySelectorAll('[data-cms-k]:not([data-cms-on])'), function (e) {
-    var r = e.getBoundingClientRect(); return r.width > 40 && r.height > 20 && e.closest('[data-cms-on]') && !e.closest('#siteMenu') && e.tagName !== 'HEADER';
+  /* una parte que nadie habilitó: el admin principal la edita igual */
+  var libre = Array.prototype.find.call(D().querySelectorAll('[data-cms-k]:not([data-cms-on])'), function (e) {
+    var r = e.getBoundingClientRect(); return r.width > 40 && r.height > 20 && !e.closest('#siteMenu') && e.tagName !== 'HEADER';
   });
-  await t('11 Clic en parte no habilitada muestra aviso 🔒', async function () {
-    if (!locked) return 'no hay partes sin habilitar';
-    await clic(locked);
-    return (side.querySelector('.card.locked') && D().getElementById('cms-selbox').classList.contains('locked')) || 'sin aviso';
+  await t('11 Clic en cualquier parte abre su editor, sin habilitarla', async function () {
+    if (!libre) return true;
+    await elegir(libre);
+    return (sel() === libre && !side.querySelector('.card.locked') && !!side.querySelector('.tabs')) || 'no abrió el editor';
   });
-  await t('12 "Habilitarla y editar" abre el editor', async function () {
-    var b = Array.prototype.find.call(side.querySelectorAll('.card.locked button'), function (x) { return /Habilitarla/.test(x.textContent); });
-    if (!b) return 'sin botón (¿no es admin principal?)';
-    b.click(); await wait(700);
-    return (!side.querySelector('.card.locked') && sel() === locked && locked.hasAttribute('data-cms-on')) || 'no se habilitó';
+  await t('12 El menú de la izquierda se pliega y se despliega', async function () {
+    var b = document.querySelector('.pplegar'), m = document.querySelector('.pmenu'), antes = m.offsetWidth;
+    b.click(); await wait(400); var plegado = m.offsetWidth;
+    document.querySelector('.pplegar').click(); await wait(400);
+    return (plegado < antes && document.querySelector('.pmenu').offsetWidth === antes) || antes + ' / ' + plegado;
   });
   await t('13 Esc suelta la parte', async function () { await tecla('Escape'); return !sel() || 'sigue elegida'; });
 
@@ -151,12 +152,11 @@
     await disp('d');
     return (tab_ === '31px' && desk2 === desk && mob === '31px') || [desk, tab_, desk2, mob].join(' / ');
   });
-  await t('20 Cambiar de modo conserva la parte elegida', async function () {
-    await elegir(titulo);
-    var b = side.querySelector('.modenote button'); b.click(); await wait(2500);
-    var ok = sel() && sel().getAttribute('data-cms-k') === titulo.getAttribute('data-cms-k') && document.querySelector('#modeSeg .on').getAttribute('data-mode') === 'super';
-    side.querySelector('.modenote button').click(); await wait(2500);
-    return ok || 'se perdió la selección';
+  await t('20 Módulos muestra el encabezado y el pie comunes', async function () {
+    document.getElementById('btnModules').click(); await wait(600);
+    var ok = side.querySelectorAll('button').length && /Encabezado|Pie de página|Menú/.test(side.textContent);
+    document.getElementById('btnModules').click(); await wait(300);
+    return !!ok || 'vacío';
   });
   console.table(R);
   return R;

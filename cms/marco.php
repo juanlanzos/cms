@@ -48,6 +48,7 @@ function cms_panel_secciones(?array $user = null): array
     if (in_array('variables', $mods, true) && $editor) $sum('Sitio', 'variables', 'variables', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ['vista' => 'variables']);
     if (in_array('blog', $mods, true)) $sum('Sitio', 'blog', 'blog', 'Blog', 'Escribir y publicar notas.', ['vista' => 'blog']);
     if (in_array('formularios', $mods, true) && $sup) $sum('Clientes', 'form', 'form', 'Formulario de contacto', 'A quién llegan los mensajes y los últimos recibidos.', ['vista' => 'form']);
+    if ($editor && $hay && $sup) $sum('Buscadores', 'metadatos', 'metadatos', 'Metadatos', 'Título, descripción y foto con los que cada página sale en Google y al compartir.', ['vista' => 'metadatos']);
     if (in_array('robots', $mods, true)) $sum('Buscadores', 'robots', 'robots', 'Robots y posicionamiento', 'Google, Bing y las IA que leen el sitio.', ['href' => 'modulos/robots/informe/']);
     /* Propias de cada sitio: cada una en el grupo que pide su modulo.json ('grupo'), o en "Propias de este sitio". */
     foreach (cms_modulos_propios() as $m) {
@@ -56,7 +57,7 @@ function cms_panel_secciones(?array $user = null): array
     }
     if ($sup) $sum('Sistema', 'modulos', 'modulos', 'Módulos', 'Instalar o desinstalar funciones.', ['vista' => 'modulos']);
     if ($sup) $sum('Sistema', 'users', 'users', 'Usuarios', 'Quién entra al panel.', ['vista' => 'users']);
-    if ($sup) $sum('Sistema', 'settings', 'settings', 'Configuración', 'Qué se edita, copias y mantenimiento.', ['vista' => 'settings']);
+    if ($sup) $sum('Sistema', 'settings', 'settings', 'Configuración', 'Qué pueden cambiar otras personas, copias y mantenimiento.', ['vista' => 'settings']);
     /* Los grupos quedan juntos aunque una propia pida un grupo de más arriba (ej. "Clientes"). */
     $orden = [];
     foreach ($t as $x) $orden[$x['grupo']] ??= count($orden);
@@ -85,6 +86,7 @@ function cms_marco_icono(string $id): string
         'blog' => 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4',
         'form' => 'M4 6h16v12H4zM4 7l8 6 8-6',
         'variables' => 'M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 2 1 0 2 1 2 2v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1 1 2 2 2-1 0-2 1-2 2v2c0 2-1 3-3 3',
+        'metadatos' => 'M20 13l-7 7a2 2 0 0 1-2.8 0L3 12.8V4h8.8l8.2 8.2zM7.5 8.5h.01',
         'propio' => 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
         'modulos' => 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
         'users' => 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8',
@@ -218,6 +220,11 @@ function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool 
     $h = '<header class="pcab"><div class="pcab-titulo">' . $marca . '<div>'
         . '<h1>Panel de administración <span class="pbadge">Admin</span></h1><p>' . $e(cms_config()['site_name']) . ' · ' . $e($user['username'] ?? '')
         . (($user['role'] ?? '') === 'super' ? ' (dueño)' : '') . '</p></div></div><div class="pcab-acciones">';
+    /* menú plegado: queda igual en todas las secciones de este navegador (el botón está arriba del menú) */
+    $h = '<script>(function(d){try{if(localStorage.getItem("cmsMenu")==="plegado")d.classList.add("menu-plegado")}catch(e){}'
+        . 'document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".pplegar");if(!b)return;'
+        . 'var p=d.classList.toggle("menu-plegado");b.setAttribute("aria-expanded",String(!p));'
+        . 'try{localStorage.setItem("cmsMenu",p?"plegado":"")}catch(e){}})})(document.documentElement)</script>' . $h;
     if ($central) $h .= cms_marco_selector();
     $h .= '<a class="pbtn" href="/" target="_blank" rel="noopener" title="Ver el sitio en otra pestaña">Ver sitio</a>'
         . '<form method="post" action="' . $e($cms) . '/"><input type="hidden" name="csrf" value="' . $e($csrf) . '"><button class="pbtn salir" name="action" value="logout">Cerrar sesión</button></form>'
@@ -235,12 +242,13 @@ function cms_marco_menu(array $user, string $activo): string
     /* en el celular el menú es un botón que lo despliega (en la compu el botón no se ve) */
     $h = '<nav class="pmenu" aria-label="Secciones del panel"><button type="button" class="pmenu-boton" aria-expanded="false" onclick="var n=this.parentNode;n.classList.toggle(\'abierto\');this.setAttribute(\'aria-expanded\',n.classList.contains(\'abierto\'))">'
         . '<svg class="pic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menú</span><span class="pmb-act">' . $e($act) . '</span>'
-        . '<svg class="pic pmb-fle" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>';
+        . '<svg class="pic pmb-fle" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>'
+        . '<button type="button" class="pplegar" title="Plegar o desplegar el menú"><svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg><span>Plegar menú</span></button>';
     $grupo = null;
     foreach ($secs as $s) {
         if ($s['grupo'] !== $grupo) { if ($grupo !== null) $h .= '</ul>'; $grupo = $s['grupo']; $h .= '<p class="pgrupo">' . $e($grupo) . '</p><ul>'; }
         $on = $s['id'] === $activo;
-        $h .= '<li><a class="pnav-it' . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . $e(cms_marco_link($s)) . '" title="' . $e($s['desc']) . '">'
+        $h .= '<li><a class="pnav-it' . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . $e(cms_marco_link($s)) . '" title="' . $e($s['titulo'] . ': ' . $s['desc']) . '">'
             . cms_marco_icono($s['ic']) . '<span>' . $e($s['titulo']) . '</span></a></li>';
     }
     return $h . ($grupo !== null ? '</ul>' : '') . '</nav>';

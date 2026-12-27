@@ -61,40 +61,83 @@ function globales_para_panel(): array
     return $o;
 }
 
-/** Limpia la configuracion que manda el admin principal. */
-function limpiar_schema(array $raw, array $existen): array
-{
-    $limpio = [];
-    foreach ($raw as $k => $s) {
-        $k = (string) $k;
-        if (!isset($existen[$k]) || !preg_match(CMS_SCHEMA_KEY_RE, $k) || !is_array($s)) continue; /* sin "@": se configura el molde */
-        $type = (string) ($s['type'] ?? '');
-        $ok   = cms_props_for($type);
-        if (!$ok) continue;
-        $props = array_values(array_intersect($ok, (array) ($s['props'] ?? [])));
-        if (!$props) continue;
-        $limpio[$k] = [
-            'label' => mb_substr(trim((string) ($s['label'] ?? '')), 0, 80),
-            'type'  => $type,
-            'props' => $props,
-            'tag'   => preg_replace('/[^a-z0-9]/', '', strtolower((string) ($s['tag'] ?? ''))),
-        ];
-    }
-    return $limpio;
-}
-
-/** Datos de una pagina para el panel: lo propio mas sus partes comunes. */
+/** Datos de una pagina para el panel: lo propio mas sus partes comunes. El admin principal puede editar todo. */
 function datos_pagina(string $page): array
 {
+    global $isSuper;
     $ids = cms_page_globals($page);
-    $sc  = cms_schema_all($page, $ids);
-    return ['schema' => $sc, 'content' => cms_content_all($page, $ids), 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page), 'sections' => cms_sections_key($page)];
+    $guardado = cms_schema_all($page, $ids);
+    $content = cms_content_all($page, $ids);
+    if ($isSuper) {
+        $sc = cms_schema_todo($page, $ids);
+        /* contenido viejo de partes que se deshabilitaron: sigue guardado, pero no reaparece solo */
+        $content = array_filter($content, fn($k) => isset($guardado[cms_base_key((string) $k)]), ARRAY_FILTER_USE_KEY);
+    } else {
+        $sc = cms_schema_limitado($guardado);
+    }
+    return ['schema' => $sc, 'content' => $content, 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page), 'sections' => cms_sections_key($page)];
+}
+
+/** "https://dominio.com", para que la foto al compartir lleve la direccion completa. */
+function origen_del_sitio(): string
+{
+    $u = rtrim((string) (cms_config()['sitio_url'] ?? ''), '/');
+    return $u !== '' ? $u : 'https://' . preg_replace('/[^a-z0-9.:-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? ''));
+}
+
+/** Los metadatos de una pagina: lo que dice el sitio, lo propio que se guardo, y lo que se ve hoy. */
+function meta_para_panel(string $page, bool $fresco = true): array
+{
+    $p = cms_pages()[$page] ?? [];
+    $html = '';
+    /* pagina PHP: se mira lo que arma ahora, no el molde guardado (en la lista alcanza con el molde) */
+    if ($fresco && !empty($p['php'])) { require_once __DIR__ . '/capa.php'; $html = cms_capa_pedir((string) ($p['url'] ?? '/'), $page); }
+    if ($html === '') $html = (string) @file_get_contents(cms_original_file($page));
+    $sitio = cms_meta_leer($html);
+    $url = (string) ($p['url'] ?? cms_page_url($page));
+    return ['sitio' => $sitio, 'propio' => (object) cms_meta($page), 'final' => cms_meta_resolver($sitio, cms_meta('*'), cms_meta($page)),
+            'url' => origen_del_sitio() . '/' . ltrim($url, '/')];
+}
+
+/** Limpia los textos de metadatos que manda el panel. */
+function meta_limpiar(array $in, array $campos): array
+{
+    $v = [];
+    foreach ($campos as $campo => $max) {
+        $x = trim((string) preg_replace('/\s+/u', ' ', (string) ($in[$campo] ?? '')));
+        if ($x === '') continue;
+        if (mb_strlen($x) > $max) out(false, 'Es demasiado largo (máximo ' . $max . ' letras)', 422);
+        if ($campo === 'og_image') {
+            if (str_starts_with($x, '/') && !str_starts_with($x, '//')) $x = origen_del_sitio() . $x;
+            if (!preg_match('#^https?://[^\s"\'<>]+$#i', $x)) out(false, 'La dirección de la foto no es válida', 422);
+        }
+        $v[$campo] = $x;
+    }
+    return $v;
+}
+
+/** La pagina de inicio en el CMS. */
+function pagina_inicio(): string
+{
+    $k = array_map('strval', array_keys(cms_pages()));
+    return array_values(array_filter($k, fn($p) => preg_match('#^index\.(html?|php)$#i', $p)))[0] ?? ($k[0] ?? '');
+}
+
+/** La sección Metadatos: lo general y como queda cada pagina. */
+function meta_todo(): array
+{
+    $l = [];
+    foreach (array_keys(cms_pages()) as $p) $l[(string) $p] = meta_para_panel((string) $p, false);
+    return ['general' => (object) cms_meta('*'), 'inicio' => $l[pagina_inicio()]['sitio'] ?? null, 'paginas' => $l];
 }
 
 switch ($action) {
 
     /* lo que el panel necesita para arrancar */
     case 'state':
+        if ($isSuper && !is_file(cms_data() . '/modulos-solos.json')) {
+            try { cms_modulos_solos(); } catch (Throwable $e) { error_log('CMS módulos: ' . $e->getMessage()); }
+        }
         $types = [];
         foreach (['texto', 'enlace', 'imagen', 'bloque'] as $t) {
             $types[$t] = ['props' => cms_props_for($t), 'defaults' => cms_default_props($t)];
@@ -119,49 +162,32 @@ switch ($action) {
     case 'scan':
         solo_super($isSuper);
         $GLOBALS['cms_what'] = 'escanear sitio';
-        out(true, ['report' => cms_scan(), 'pages' => paginas_para($isSuper)]);
+        $informe = cms_scan();
+        try { cms_modulos_solos(); } catch (Throwable $e) { error_log('CMS módulos: ' . $e->getMessage()); }
+        out(true, ['report' => $informe, 'pages' => paginas_para($isSuper), 'globals' => globales_para_panel()]);
 
     case 'page':
         pagina_ok($page);
         out(true, datos_pagina($page));
-
-    /* el admin principal define que se edita (de la pagina y de sus partes comunes) */
-    case 'save_schema':
-        solo_super($isSuper);
-        pagina_ok($page);
-        $GLOBALS['cms_what'] = 'qué se edita en ' . titulo($page);
-        $dom = cms_load($page);
-        $existen = $dom ? array_fill_keys(array_map('strval', array_keys(cms_keymap($dom))), 1) : [];
-        $limpio = limpiar_schema((array) ($in['schema'] ?? []), $existen);
-        [$propio, $porG] = cms_split($limpio);
-        cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $propio);
-        $ids = cms_page_globals($page);
-        $gl = cms_globals();
-        $cambiaron = [];
-        foreach ($ids as $id) {
-            $nuevo = $porG[$id] ?? [];
-            if (($gl[$id]['schema'] ?? []) != $nuevo) { $gl[$id]['schema'] = $nuevo; $cambiaron[] = $id; }
-        }
-        if ($cambiaron) cms_save_globals($gl);
-        cms_publish($page, $who);
-        $otras = $cambiaron ? cms_publish_with($cambiaron, $who, $page) : 0;
-        out(true, ['schema' => $limpio, 'lists' => cms_list_defaults($page, $limpio), 'others' => $otras]);
 
     /* el admin de contenidos (o el principal) guarda valores */
     case 'save_content':
         pagina_ok($page);
         $GLOBALS['cms_what'] = 'contenido de ' . titulo($page);
         $ids = cms_page_globals($page);
-        $schema = cms_schema_all($page, $ids);
+        $habilitado = cms_schema_all($page, $ids);
+        if ($isSuper) $schema = cms_schema_todo($page, $ids) + cms_schema_nuevas($page, $in['schema'] ?? []);
+        else $schema = $habilitado = cms_schema_limitado($habilitado);
         [$limpio, $err] = cms_clean_content((array) ($in['content'] ?? []), $schema);
         if ($err !== '') out(false, $err, 422);
         /* lo guardado de partes que hoy no se pueden editar se conserva (si se deshabilitan
            partes, la pagina no pierde lo que ya se habia cambiado) */
         $guardado = cms_content_all($page, $ids);
-        $conservar = function (array $c) use ($guardado, $schema): array {
-            foreach ($guardado as $k => $v) if (!isset($schema[cms_base_key((string) $k)]) && !isset($c[$k])) $c[$k] = $v;
+        $conservar = function (array $c) use ($guardado, $habilitado): array {
+            foreach ($guardado as $k => $v) if (!isset($habilitado[cms_base_key((string) $k)]) && !isset($c[$k])) $c[$k] = $v;
             return $c;
         };
+        if ($isSuper) cms_schema_anotar($page, $schema, array_keys($limpio));
         $limpio = $conservar($limpio);
         /* lo que el panel tenia al abrir: un modulo (menu, pie) que este panel no toco no pisa
            lo que otra persona guardo mientras tanto desde otra pagina */
@@ -182,7 +208,46 @@ switch ($action) {
         if ($cambiaron) cms_save_globals($gl);
         cms_publish($page, $who);
         $otras = $cambiaron ? cms_publish_with($cambiaron, $who, $page) : 0;
-        out(true, ['content' => cms_content_all($page, $ids), 'others' => $otras]);
+        out(true, datos_pagina($page) + ['others' => $otras]);
+
+    /* metadatos (Google y redes): lo general y lo de cada pagina */
+    case 'meta_todo':
+        solo_super($isSuper);
+        out(true, meta_todo());
+
+    case 'meta':
+        solo_super($isSuper);
+        pagina_ok($page);
+        out(true, meta_para_panel($page) + ['general' => (object) cms_meta('*')]);
+
+    case 'save_meta':
+        solo_super($isSuper);
+        pagina_ok($page);
+        $GLOBALS['cms_what'] = 'metadatos de ' . titulo($page);
+        $m = (array) ($in['meta'] ?? []);
+        $sitio = meta_para_panel($page)['sitio'];
+        /* igual a lo que ya dice el sitio: no se guarda, asi sigue al sitio si despues cambia */
+        $v = array_filter(meta_limpiar($m, CMS_META), fn($x, $c) => $x !== $sitio[$c], ARRAY_FILTER_USE_BOTH);
+        foreach (['titulo_solo', 'descripcion_sumar'] as $o) if (!empty($m[$o])) $v[$o] = 1;
+        cms_meta_guardar($page, $v);
+        cms_publish($page, $who);
+        if (cms_modulo_instalado('robots')) { require_once __DIR__ . '/modulos/robots/indexnow.php'; cms_indexnow_pronto(); }
+        out(true, meta_para_panel($page) + ['general' => (object) cms_meta('*')]);
+
+    case 'save_meta_general':
+        solo_super($isSuper);
+        $GLOBALS['cms_what'] = 'metadatos generales';
+        $antes = array_map(fn($x) => $x['final'], meta_todo()['paginas']);
+        $v = meta_limpiar((array) ($in['meta'] ?? []), ['title' => 80, 'description' => 500, 'og_image' => 500, 'site_name' => 80]);
+        /* la foto general reemplaza a la que hoy usa el Inicio (la de siempre del sitio) */
+        if (isset($v['og_image'])) $v['og_image_antes'] = meta_para_panel(pagina_inicio(), false)['sitio']['og_image'];
+        cms_meta_guardar('*', $v);
+        @set_time_limit(180);
+        $r = meta_todo();
+        $n = 0;
+        foreach ($r['paginas'] as $p => $x) if ($x['final'] !== $antes[$p]) { cms_publish((string) $p, $who); $n++; }
+        if ($n && cms_modulo_instalado('robots')) { require_once __DIR__ . '/modulos/robots/indexnow.php'; cms_indexnow_pronto(); }
+        out(true, $r + ['cambiaron' => $n]);
 
     /* partes comunes (menu, pie): solo el admin principal las define */
     case 'make_global':

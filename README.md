@@ -6,10 +6,8 @@ Un panel tipo "Elementor simple" para cualquier sitio hecho en HTML, **sin WordP
 
 1. **Copiás la carpeta `cms/`** al lado de los `.html` del cliente (en el servidor).
 2. **Escanear**: el sistema encuentra todas las páginas `.html` y guarda una copia intacta de cada una (el "molde").
-3. **Admin principal** (vos): hacés clic en cualquier parte de la página (un título, una foto, un botón, una sección) y decidís:
-   - si se puede editar o no,
-   - con qué nombre la ve el cliente ("Título principal"),
-   - **qué** se puede cambiar: texto, link, imagen, color, tamaño de letra, filtro de la foto, ancho/alto, bordes redondeados, espacio por dentro (padding), espacio por fuera (margin), mostrar/ocultar…
+3. **Admin principal** (vos): hacés clic en cualquier parte de la página (un título, una foto, un botón, una sección) y la cambiás: texto, link, imagen, color, tamaños, espacios, mostrar/ocultar… Siempre se puede editar todo.
+   En **⚙ Configuración** elegís qué páginas y qué partes puede cambiar el admin de contenidos.
 4. **Admin de contenidos** (el cliente): ve la página con las partes habilitadas marcadas en verde, hace clic, cambia lo permitido y toca **Guardar y publicar**.
 
 Al publicar, el sistema arma el HTML final (molde + cambios) y lo escribe encima del `.html` real. Antes guarda una copia de seguridad.
@@ -44,6 +42,7 @@ El admin principal tiene un botón **⟳ Actualizar** arriba. Busca en GitHub la
 | `cms/data/content/` | Los valores que cargó el admin de contenidos |
 | `cms/data/backups/` | Las últimas 20 versiones publicadas de cada página |
 | `cms/data/users.json` | Usuarios (contraseñas cifradas) |
+| `cms/data/meta.json` | Metadatos cambiados desde el panel (general y por página) |
 | `cms/data/globals.json` | Partes comunes (menú, pie): qué se edita y sus contenidos |
 | `cms/uploads/` | Fotos subidas desde el panel |
 
@@ -55,6 +54,17 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 ## Carpeta de ejemplo
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
+
+## Novedades v0.19.0: editor siempre en Editar, menú que se pliega y Metadatos
+
+- **Editor visual sin modos**: se fue el botón "Qué se edita / Editar". El admin principal hace clic en cualquier parte y la cambia. Que él cambie algo no le abre esa parte al admin de contenidos: eso se elige en Configuración.
+- **Menú de la izquierda**: se pliega con « y quedan solo los íconos. Cada navegador recuerda cómo quedó.
+- **🧩 Módulos se llena solo**: si el encabezado, el menú o el pie son iguales en todas las páginas, se detectan solos y se editan una vez. Los que dicen cosas distintas (por ejemplo, otro idioma) no se tocan: se pueden hacer módulo a mano.
+- **Metadatos** (sección nueva, y botón "🔎 Google y redes" en el editor): título, descripción y foto para Google y para compartir.
+  - **General**: texto que se suma al final de los títulos, descripción para las páginas que no tienen, nombre del sitio y foto.
+  - **Cada página**: reemplaza lo general o le suma. Avisa si hay títulos o descripciones repetidos.
+  - Nada cambia en el sitio hasta que se edita. Vale para páginas HTML y PHP, y no deja etiquetas dobles.
+- En celular, las secciones del panel usan toda la pantalla.
 
 ## Novedades v0.18.1: aviso a Bing solo y arreglo al crear páginas
 

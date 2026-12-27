@@ -110,13 +110,10 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
       <button class="btn add" id="btnAdd" title="Agregar un bloque: slider, logos, texto, galería o una sección de otra página">＋ Agregar</button>
       <button class="btn" id="btnSections" title="Agregar, sacar, duplicar y ordenar las secciones de esta página">🧱 Secciones</button>
       <button class="btn" id="btnNav" title="Estructura de la página: todas las partes, una adentro de otra">☰ Estructura</button>
-      <span class="spacer"></span>
       <?php if ($user['role'] === 'super'): ?>
-        <div class="seg" id="modeSeg" title="Qué estás haciendo">
-          <button data-mode="super" class="on" title="Elegís qué partes puede cambiar el cliente">🛠 Qué se edita</button>
-          <button data-mode="editor" title="Cambiás textos, fotos y links como lo haría el cliente">✏️ Editar</button>
-        </div>
+        <button class="btn" id="btnMeta" title="Título y descripción para Google, y la foto y el texto al compartir el link">🔎 Google y redes</button>
       <?php endif; ?>
+      <span class="spacer"></span>
       <div class="seg" id="devSeg" title="Cómo se ve">
         <button data-dev="d" class="on" title="Computadora">🖥</button>
         <button data-dev="t" title="Tablet (hasta 1024 px): tamaños, espacios y colores propios">▭</button>

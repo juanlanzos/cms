@@ -22,6 +22,9 @@ if (!function_exists('cms_robots_anotar')) {
                 $tipo = $q ? strtolower($q[1]) : '';
             }
             if (!$q) return;
+            /* avisar a Bing lo que cambió en el sitio (como mucho una vez por hora, con la página ya entregada) */
+            require_once __DIR__ . '/indexnow.php';
+            cms_indexnow_tal_vez();
             $r = cms_ruta_limpia($ruta ?? $pedido);
             cms_dia_sumar('robots', function (array $d) use ($q, $tipo, $r, $estado, $ua) {
                 $d['total'] = ($d['total'] ?? 0) + 1;

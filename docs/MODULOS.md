@@ -57,8 +57,16 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
   `sirve.php` si no existe). Al instalar se prende solo si el `.htaccess` no menciona ya robots/sitemap/llms; en sitios
   que ya lo tenían instalado queda apagado hasta tocar "Prender". Sitios desde GitHub: el bloque
   (`cms_robots_bloque_archivos()`) va en el `.htaccess` del repo.
-- **IndexNow**: al publicar una página avisa a Bing y compañía (clave propia en `cms/data/robots/indexnow.key`, se sirve
-  como `/<clave>.txt`). Solo con https y con los archivos prendidos; si falla, la publicación sigue igual.
+- **IndexNow** (aviso a Bing y compañía, `indexnow.php`): compara el sitio con lo último avisado y manda solo las páginas
+  nuevas, cambiadas o sacadas, sin importar si el cambio vino del panel, de GitHub o a mano. Lo despierta la visita de un
+  robot, como mucho una vez por hora y con la página ya entregada; mira 25 páginas del `sitemap.xml` por vuelta. La misma
+  página se avisa como mucho una vez cada 20 horas. Si no lo reciben, reintenta en la vuelta siguiente.
+  - **Prenderlo**: hace falta que la clave se lea en la raíz. Sitio desde GitHub: `'indexnow_clave' => '<clave>'` en
+    `config.php` y un archivo `<clave>.txt` (con la clave adentro) en la raíz del repo. Sitio sin repo: la clave en
+    `cms/data/robots/indexnow.key` y su `<clave>.txt` en la raíz. Con los archivos del módulo prendidos no hace falta nada.
+    La clave no es secreta. El dominio sale de `sitio_url` (o tiene que estar en `site_domains`).
+  - **Apagarlo**: panel → 🤖 Robots → Avisar a Bing, o sacar el archivo `<clave>.txt`.
+  - **Ver qué mandó**: `cms/data/robots/indexnow.log`. Los sitios que ya avisan por su cuenta (Habi, Tasador) no llevan clave acá.
 
 ### Blog
 - Notas sin base de datos (un JSON por nota + `index.json`, mismo formato que el blog de San Blas). Se escriben en
@@ -69,7 +77,7 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
   una página del sitio como molde (encabezado, menú y pie; `config.php` → `blog.plantilla`). Si el sitio ya tiene una
   carpeta `blog/`, sus páginas siguen mandando y pueden usar las funciones de `blog.php` (así San Blas mantiene su diseño).
 - `config.php` → `'blog' => ['datos' => 'blog/data', 'ruta' => '/blog/']` para usar notas que ya existen en el sitio.
-- Las notas publicadas van solas al sitemap y al llms.txt (módulo Robots) y se avisan por IndexNow.
+- Las notas publicadas van solas al sitemap y al llms.txt (módulo Robots) y se avisan por IndexNow (si está prendido).
 
 ### Formularios
 - El formulario del sitio manda POST a `/cms/modulos/formularios/enviar.php` con `name`, `email`, `message`

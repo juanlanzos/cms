@@ -103,27 +103,27 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     <div class="pcuerpo">
       <nav class="pmenu" id="pmenu" aria-label="Secciones del panel"></nav>
       <section class="psec" id="psec">
+    <?php $tr = static fn(string $d) => '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>'; ?>
     <header class="top">
-      <span class="brand"></span>
-      <label class="pagepicker" title="Elegí qué página editar">📄 <select id="pageSel" aria-label="Página"></select></label>
-      <button class="btn" id="btnModules" title="Encabezado, menú y pie: se editan una vez y elegís en qué páginas se muestran">🧩 Módulos</button>
-      <button class="btn add" id="btnAdd" title="Agregar un bloque: slider, logos, texto, galería o una sección de otra página">＋ Agregar</button>
-      <button class="btn" id="btnSections" title="Agregar, sacar, duplicar y ordenar las secciones de esta página">🧱 Secciones</button>
-      <button class="btn" id="btnNav" title="Estructura de la página: todas las partes, una adentro de otra">☰ Estructura</button>
+      <label class="pagepicker" title="Elegí qué página editar"><select id="pageSel" aria-label="Página"></select></label>
+      <button class="btn" id="btnModules" title="Encabezado, menú y pie: se editan una vez y elegís en qué páginas se muestran"><?= $tr('M4 5h16v4H4zM4 13h7v6H4zM15 13h5v6h-5z') ?><span>Módulos</span></button>
+      <button class="btn add" id="btnAdd" title="Agregar un bloque: slider, logos, texto, galería o una sección de otra página"><?= $tr('M12 5v14M5 12h14') ?><span>Agregar</span></button>
+      <button class="btn" id="btnSections" title="Agregar, sacar, duplicar y ordenar las secciones de esta página"><?= $tr('M4 4h16v6H4zM4 14h16v6H4z') ?><span>Secciones</span></button>
+      <button class="btn" id="btnNav" title="Estructura de la página: todas las partes, una adentro de otra"><?= $tr('M5 5h6M9 12h6M9 19h6M6.5 5v14H9M6.5 12H9') ?><span>Estructura</span></button>
       <?php if ($user['role'] === 'super'): ?>
-        <button class="btn" id="btnMeta" title="Título y descripción para Google, y la foto y el texto al compartir el link">🔎 Google y redes</button>
+        <button class="btn" id="btnMeta" title="Título y descripción para Google, y la foto y el texto al compartir el link"><?= $tr('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.5 4.5') ?><span>Metadatos</span></button>
       <?php endif; ?>
       <span class="spacer"></span>
       <div class="seg" id="devSeg" title="Cómo se ve">
-        <button data-dev="d" class="on" title="Computadora">🖥</button>
-        <button data-dev="t" title="Tablet (hasta 1024 px): tamaños, espacios y colores propios">▭</button>
-        <button data-dev="m" title="Celular">📱</button>
+        <button data-dev="d" class="on" title="Computadora"><?= $tr('M3 5h18v11H3zM9 20h6M12 16v4') ?></button>
+        <button data-dev="t" title="Tablet (hasta 1024 px): tamaños, espacios y colores propios"><?= $tr('M5 4h14v16H5zM11 17h2') ?></button>
+        <button data-dev="m" title="Celular"><?= $tr('M8 3h8v18H8zM11 18h2') ?></button>
       </div>
       <span class="spacer"></span>
-      <button class="btn icon" id="btnClean" title="Vista limpia: la página como la ve un visitante, sin marcas de edición">👁</button>
-      <a class="btn icon" id="btnView" target="_blank" rel="noopener" title="Ver la página publicada en otra pestaña">↗</a>
-      <button class="btn icon" id="btnUndo" title="Deshacer (Ctrl+Z)" disabled>↶</button>
-      <button class="btn icon" id="btnRedo" title="Rehacer (Ctrl+Y)" disabled>↷</button>
+      <button class="btn icon" id="btnClean" title="Vista limpia: la página como la ve un visitante, sin marcas de edición"><?= $tr('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z') ?></button>
+      <a class="btn icon" id="btnView" target="_blank" rel="noopener" title="Ver la página publicada en otra pestaña"><?= $tr('M14 4h6v6M20 4l-9 9M18 14v6H4V6h6') ?></a>
+      <button class="btn icon" id="btnUndo" title="Deshacer (Ctrl+Z)" disabled><?= $tr('M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3') ?></button>
+      <button class="btn icon" id="btnRedo" title="Rehacer (Ctrl+Y)" disabled><?= $tr('M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3') ?></button>
       <button class="btn publish" id="btnPublish" title="Publicar los cambios en el sitio (Ctrl+S)" disabled>Publicar</button>
     </header>
     <main class="work">

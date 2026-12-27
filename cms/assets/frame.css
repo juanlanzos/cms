@@ -6,9 +6,9 @@
 /* modulo apagado en esta pagina: se ve atenuado (en el sitio no aparece) */
 .cms-ed [data-cms-off] { opacity: .35; filter: grayscale(1); }
 /* resaltado al abrir un modulo o "Ver en la pagina" */
-[data-cms-flash] { outline: 3px solid #9333ea !important; outline-offset: -3px; transition: outline-color .3s; }
+[data-cms-flash] { outline: 3px solid #0077c0 !important; outline-offset: -3px; transition: outline-color .3s; }
 /* resaltado desde el navegador de estructura */
-.cms-ed [data-cms-hov] { outline: 2px solid #3a86d6 !important; outline-offset: -2px; background-color: rgba(58, 134, 214, .06); }
+.cms-ed [data-cms-hov] { outline: 2px solid #0077c0 !important; outline-offset: -2px; background-color: rgba(0, 119, 192, .06); }
 /* carruseles quietos mientras se edita: se ve y se elige cada bloque (con scroll si no entran) */
 .cms-ed [style*="translate"] { transform: none !important; transition: none !important; }
 .cms-ed [data-cms-k]:has(> [style*="translate"]), .cms-ed :has(> [data-cms-k][style*="translate"]) { overflow-x: auto !important; }
@@ -17,23 +17,23 @@
 
 /* ---------- capa del editor ---------- */
 #cms-ui { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;
-  font: 600 11px/1 Roboto, "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; }
+  font: 600 11px/1 "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; }
 html:not(.cms-ed) #cms-ui { display: none !important; }
 #cms-ui > div { display: none; position: fixed; box-sizing: border-box; }
 /* seccion bajo el mouse: marco celeste fino */
-#cms-secbox { border: 1px solid rgba(58, 134, 214, .55); }
+#cms-secbox { border: 1px solid rgba(0, 119, 192, .55); }
 /* parte bajo el mouse */
-#cms-hovbox { border: 1px solid #3a86d6; background: rgba(58, 134, 214, .05); }
+#cms-hovbox { border: 1px solid #0077c0; background: rgba(0, 119, 192, .05); }
 /* parte elegida */
-#cms-selbox { border: 2px solid #3a86d6; box-shadow: 0 0 0 3px rgba(58, 134, 214, .18); }
+#cms-selbox { border: 2px solid #0077c0; box-shadow: 0 0 0 3px rgba(0, 119, 192, .18); }
 /* etiquetas */
-#cms-badge { color: #fff; background: #3a86d6; padding: 4px 7px; border-radius: 3px 3px 0 0; white-space: nowrap; opacity: .92; }
+#cms-badge { color: #fff; background: #0077c0; padding: 4px 7px; border-radius: 6px 6px 0 0; white-space: nowrap; opacity: .92; }
 #cms-badge.mod { background: #9333ea; }
-#cms-sectab { pointer-events: auto; cursor: pointer; color: #fff; background: #3a86d6;
-  padding: 5px 12px; border-radius: 4px 4px 0 0; white-space: nowrap; }
-#cms-sectab:hover { background: #2a6db5; }
-#cms-seltag { pointer-events: auto; align-items: stretch; background: #1f6fc5; color: #fff;
-  border-radius: 3px 3px 0 0; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+#cms-sectab { pointer-events: auto; cursor: pointer; color: #fff; background: #0077c0;
+  padding: 5px 12px; border-radius: 6px 6px 0 0; white-space: nowrap; }
+#cms-sectab:hover { background: #005f9a; }
+#cms-seltag { pointer-events: auto; align-items: stretch; background: #0077c0; color: #fff;
+  border-radius: 6px 6px 0 0; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
 #cms-seltag .nm { padding: 5px 8px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 #cms-seltag button { all: unset; cursor: pointer; padding: 0 8px; display: flex; align-items: center;
   border-left: 1px solid rgba(255, 255, 255, .25); font: 700 13px/1 system-ui, sans-serif; color: #fff; }

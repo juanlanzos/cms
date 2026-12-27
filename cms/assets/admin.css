@@ -534,3 +534,179 @@ a.pnav-it{text-decoration:none}
 .metaaviso{color:#B45309;font-weight:600}
 .metagoogle{display:flex;flex-direction:column;gap:3px;border:1px solid var(--p-line);border-radius:12px;padding:14px 16px;margin-bottom:8px;max-width:620px}
 .metagoogle small{color:#4d5156}.metagoogle b{color:#1a0dab;font-size:18px;font-weight:400;line-height:1.3}.metagoogle span{color:#4d5156;font-size:13px;line-height:1.5}
+
+/* ───── Editor visual: barra y columna con el mismo estilo del panel ───── */
+.pic{pointer-events:none}
+.btn .pic,.muted .pic{width:16px;height:16px}
+.modo-editor .top .btn>span{pointer-events:none}
+.modo-editor .top{height:60px;padding:0 14px;gap:4px;font-size:13px}
+.modo-editor .top .btn{height:36px;padding:0 10px;gap:7px;border-radius:10px;font-size:13px;font-weight:600;color:var(--p-muted)}
+.modo-editor .top .btn:hover{background:var(--p-paper);border-color:transparent;color:var(--p-ink)}
+.modo-editor .top .btn.on{background:var(--p-azul-suave);border-color:transparent;color:var(--p-azul-osc)}
+.modo-editor .top .btn.icon{width:36px;padding:0}
+.modo-editor .top .btn .pic{width:18px;height:18px}
+.modo-editor .top select{height:36px;padding:0 10px;font-size:13px;font-weight:600;max-width:210px;margin-right:6px}
+.modo-editor .top .btn.add,.modo-editor .top .btn.add:hover{background:#fff;border-color:var(--p-line);color:var(--p-ink)}
+.modo-editor .top .btn.add:hover{border-color:var(--p-azul);color:var(--p-azul)}
+.modo-editor .top .btn.add.on{background:var(--p-azul-suave);border-color:transparent;color:var(--p-azul-osc)}
+.modo-editor .top .btn.publish{background:var(--p-azul);border-color:var(--p-azul);color:#fff;padding:0 18px;margin-left:8px;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0}
+.modo-editor .top .btn.publish:hover{background:var(--p-azul-osc)}
+.modo-editor .top .btn.publish:disabled{background:var(--p-paper);border-color:var(--p-line);color:#8A94A3}
+.modo-editor .seg{padding:3px;gap:2px;background:var(--p-paper);border-color:transparent}
+.modo-editor #devSeg button{display:grid;place-items:center;width:34px;height:30px;padding:0;border-radius:8px;color:var(--p-muted)}
+.modo-editor #devSeg button.on{background:#fff;color:var(--p-azul);box-shadow:var(--p-sombra)}
+/* angosta: los botones quedan en icono y el nombre sale al pasar el mouse */
+@media (max-width:1540px){html:not(.menu-plegado) .modo-editor .top .btn:not(.publish):not(.add)>span{display:none}}
+@media (max-width:1330px){.modo-editor .top .btn:not(.publish)>span{display:none}}
+
+.modo-editor .side{width:340px;background:#fff;border-right:1px solid var(--p-line);font-size:13px;scrollbar-width:thin;scrollbar-color:#CBD3DE transparent}
+.modo-editor .side .intro{position:sticky;top:0;z-index:3;padding:14px 16px;gap:8px;border-color:var(--p-line)}
+.modo-editor .side .intro h2{text-align:left;font-size:15px;font-weight:700;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modo-editor .side .intro p{font-size:13px;line-height:1.5}
+.cabed{display:flex;align-items:center;gap:8px;min-width:0}
+.cabed h2{flex:1;min-width:0}
+.modo-editor .side .cabed .btn.icon{width:32px;height:32px;padding:0;justify-content:center;border-color:transparent;margin-left:-6px;color:var(--p-muted)}
+.modo-editor .side .cabed .btn.icon:hover{background:var(--p-paper)}
+.modo-editor .side .muted{color:var(--p-muted)}
+.modo-editor .side .card{padding:16px;gap:16px;border-color:var(--p-line)}
+.modo-editor .side .card h4{font-size:12px;letter-spacing:0;text-transform:none;font-weight:700}
+.modo-editor .side .btn{min-height:34px;padding:0 12px;border-color:var(--p-line);border-radius:10px;font-size:13px;font-weight:600}
+.modo-editor .side .btn:hover:not(:disabled){border-color:#C5CEDA;background:var(--p-paper)}
+.modo-editor .side .btn.primary{background:var(--p-azul);border-color:var(--p-azul)}
+.modo-editor .side .btn.primary:hover:not(:disabled){background:var(--p-azul-osc)}
+.modo-editor .side .btn.ghost{align-self:flex-start;padding:0 8px;margin-left:-8px;border-color:transparent;color:var(--p-muted)}
+.modo-editor .side .btn.danger:hover:not(:disabled){background:#FEF2F2;border-color:#FBD5D5}
+/* tipo de parte: un cuadradito con su icono */
+.modo-editor .side .tag{display:grid;place-items:center;width:28px;height:28px;flex:none;padding:0;border-radius:8px;background:var(--p-azul-suave);color:var(--p-azul-osc)}
+.modo-editor .side .tag .pic{width:16px;height:16px}
+/* camino hasta la parte elegida */
+.modo-editor .parents{display:flex;flex-wrap:wrap;gap:2px 0;padding:0;border:0}
+.parents button{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:none;padding:2px 4px;font:inherit;font-size:12px;color:var(--p-muted);cursor:pointer}
+.parents button:hover{background:var(--p-azul-suave);color:var(--p-azul-osc)}
+.parents button:not(:last-child)::after{content:"›";margin-left:6px;color:#A9B3C1}
+.parents button:not(:last-child){margin-right:2px}
+/* pestañas */
+.modo-editor .side .tabs{margin:0;padding:3px;gap:2px;border:0;border-radius:10px;background:var(--p-paper)}
+.modo-editor .side .tabs button{flex-direction:row;justify-content:center;gap:6px;height:32px;padding:0 6px;border:0;border-radius:8px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--p-muted)}
+.modo-editor .side .tabs button.on{background:#fff;color:var(--p-ink);box-shadow:var(--p-sombra)}
+.modo-editor .side .tabs .ic{display:grid;font-size:0}
+.modo-editor .side .tabs .pic{width:15px;height:15px}
+.tabbed{display:flex;flex-direction:column;gap:16px}
+.modo-editor .pane{gap:16px}
+/* controles */
+.modo-editor .field{gap:6px}
+.modo-editor .field>span{font-size:12px;font-weight:600;color:var(--p-ink)}
+.modo-editor .side .field input[type=text],.modo-editor .side .field input[type=number]:not(.rnum),.modo-editor .side .field textarea,.modo-editor .side .field select:not(.unit),.modo-editor .side .pfilter,.modo-editor .side .secgap-menu select{min-height:38px;padding:8px 10px;border:1px solid #D5DCE6;border-radius:10px;font-size:13px}
+.modo-editor .side .box4 input{min-height:34px;border:0!important;border-radius:0!important;padding:6px 2px!important}
+.modo-editor .side .field textarea{min-height:88px;line-height:1.5}
+.modo-editor .side .field input:focus,.modo-editor .side .field textarea:focus,.modo-editor .side .field select:focus{border-color:var(--p-azul);box-shadow:0 0 0 3px rgba(0,119,192,.14)}
+.modo-editor .side .thumb,.modo-editor .side .box4,.modo-editor .side .rbox{border-color:#D5DCE6;border-radius:10px}
+/* deslizador: nombre y numero arriba, la barra entera abajo */
+.modo-editor .field.k-range,.modo-editor .field.k-size{grid-template-columns:1fr auto auto;row-gap:4px}
+.modo-editor .field.k-range>.row,.modo-editor .field.k-size>.row{display:contents}
+.modo-editor .field.k-range .rbox,.modo-editor .field.k-size .rbox{grid-area:1/3}
+.modo-editor .field.k-range>.link,.modo-editor .field.k-size>.link{grid-area:1/2}
+.modo-editor .field.k-range input[type=range],.modo-editor .field.k-size input[type=range]{grid-column:1/-1;width:100%}
+/* grupos de Estilo y Avanzado: lista con lineas, sin caja adentro de caja */
+.modo-editor .sect{border:0;border-radius:0}
+.modo-editor .pane .sect{margin:0 -16px;padding:0 16px;border-top:1px solid var(--p-line)}
+.modo-editor .pane .sect+.sect,.modo-editor .pane{margin-top:0}
+.modo-editor .pane:has(.sect){gap:0}
+.modo-editor .pane .sect:first-child{border-top:0}
+.modo-editor .sect>summary{padding:0;min-height:44px;font-size:13px}
+.modo-editor .sect>summary:hover{color:var(--p-azul-osc)}
+.modo-editor .sect>.in{padding:2px 0 16px;gap:14px}
+.sect>summary::after,.pgr>summary::after,details.mods>summary::after,.ayuda>summary::after,details.mods[open]>summary::after{content:"";width:7px;height:7px;margin:0 4px;border:solid var(--p-muted);border-width:0 1.8px 1.8px 0;transform:rotate(45deg);transition:transform .15s;flex:none}
+.sect[open]>summary::after,.pgr[open]>summary::after,details.mods[open]>summary::after,.ayuda[open]>summary::after{transform:rotate(225deg)}
+/* aviso de modulo y elemento de una lista */
+.modo-editor .devnote{border-radius:10px;padding:10px 12px;background:var(--p-azul-suave);color:var(--p-azul-osc);line-height:1.45}
+.modo-editor .gnote p{display:flex;gap:8px;margin:0}.modo-editor .gnote .pic{width:16px;height:16px;margin-top:1px}
+.modo-editor .gnote .btn{margin:8px 0 0}
+.modo-editor .listcard{flex-direction:row;align-items:center;justify-content:space-between;border-left:0}
+.modo-editor .side .listcard p{flex:1}
+.modo-editor .side .itembtns .btn{width:32px;min-height:32px;padding:0;justify-content:center;border-color:transparent;color:var(--p-muted)}
+.modo-editor .side .itembtns .btn.danger{color:var(--red)}
+/* ayuda y lista de partes */
+.ayuda>summary,.pgr>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.ayuda>summary::-webkit-details-marker,.pgr>summary::-webkit-details-marker{display:none}
+.ayuda>summary{justify-content:flex-start;gap:4px;font-size:12px;font-weight:600;color:var(--p-azul)}
+.ayuda>summary::after{border-color:currentColor;width:6px;height:6px}
+.ayuda>div{padding-top:8px}
+.ayuda dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:10px 0 0;font-size:12px;align-items:center}
+.ayuda dt{font-weight:600}.ayuda dd{margin:0;color:var(--p-muted)}
+.modo-editor .side .parts{display:flex;flex-direction:column;gap:0;padding:0;background:#fff}
+.modo-editor .side .parts>p{padding:12px 16px}
+.pgr{border-bottom:1px solid var(--p-line)}
+.pgr>summary{min-height:44px;padding:0 16px;font-size:13px;font-weight:700}
+.pgr>summary:hover{background:var(--p-paper)}
+.pgr>.in{padding:0 8px 10px}
+.modo-editor .side .part:not(.wtile){flex-direction:row;justify-content:flex-start;gap:10px;width:100%;min-height:40px;padding:5px 8px;border:0;border-radius:10px;text-align:left;font-size:13px}
+.modo-editor .side .part:not(.wtile):hover{background:var(--p-paper);box-shadow:none}
+.modo-editor .part .pl{-webkit-line-clamp:1}
+.modo-editor .side .parts>.part{margin:0 8px;width:auto}
+.modo-editor .focusbar{margin:12px 16px 0;border-radius:10px;background:var(--p-azul-suave);color:var(--p-azul-osc)}
+.modo-editor .side details.mods{padding:0}
+.modo-editor details.mods>summary{align-items:center;min-height:44px;padding:0 16px;font-size:13px;font-weight:700}
+.modo-editor .modrow .btn{width:32px;min-height:32px!important;padding:0!important;justify-content:center;border-color:transparent!important}
+.modo-editor .modrow .switch{font-size:13px}
+/* pie: estado de la pagina */
+.modo-editor .status{min-height:52px;padding:8px 16px;border-color:var(--p-line);font-size:13px;font-weight:600}
+/* modulos */
+.modo-editor .modic{width:36px;height:36px;border:0;border-radius:10px;background:var(--p-azul-suave);color:var(--p-azul-osc)}
+.modo-editor .modhead b{font-size:14px}
+.modo-editor .side .modcard{gap:12px}
+.modo-editor .modcard .btn.danger{border-color:transparent}
+.modo-editor .modcard .sect>summary{min-height:32px;color:var(--p-muted);font-weight:600}
+.modo-editor .modpages{border-color:var(--p-line);border-radius:10px;padding:10px;gap:9px}
+.modo-editor .chk{font-size:13px}
+/* secciones */
+.modo-editor .side .secrow{padding:6px 6px 6px 8px;border-color:var(--p-line);border-radius:12px;gap:6px}
+.modo-editor .side .secrow:hover{border-color:#C5CEDA;box-shadow:var(--p-sombra)}
+.modo-editor .secic{border-radius:8px;background:var(--p-azul-suave);color:var(--p-azul-osc)}.modo-editor .secic .pic{width:15px;height:15px}
+.modo-editor .secrow .itembtns{gap:0}
+.modo-editor .side .secrow .itembtns .btn{width:26px}
+.modo-editor .side .secrow .itembtns .pic{width:15px;height:15px}
+.modo-editor .itemname{font-size:13px!important;font-weight:600}
+.modo-editor .secgrip{display:grid}.modo-editor .secgrip .pic{width:14px;height:14px}
+.modo-editor .side .secgap-btn{display:grid;place-items:center;background:var(--p-azul)}.secgap-btn .pic{width:14px;height:14px}
+.modo-editor .secgap{height:10px}
+.modo-editor .secgap.open{height:auto}
+.modo-editor .secgap:hover::before,.modo-editor .secgap.open::before{border-top-color:var(--p-azul)}
+.modo-editor .secgap-menu{border-radius:12px;background:var(--p-paper)}
+.modo-editor .secrow.drop-before{box-shadow:0 -3px 0 var(--p-azul)}.modo-editor .secrow.drop-after{box-shadow:0 3px 0 var(--p-azul)}
+/* estructura */
+.modo-editor .side .navcard{padding:8px}
+.modo-editor .nrow{min-height:34px;padding:3px 8px 3px 4px;border:0;border-radius:8px;font-size:13px}
+.modo-editor .nrow:hover{background:var(--p-paper)}
+.modo-editor .nic{width:24px;height:24px;border-radius:7px;background:var(--p-azul-suave);color:var(--p-azul-osc)}.modo-editor .nic .pic{width:14px;height:14px}
+.ncaret{display:grid;place-items:center}.ncaret .pic{width:14px;height:14px}
+.modo-editor .nnode.mod>.nrow{color:var(--p-azul-osc)}
+/* agregar */
+.modo-editor .side .libwrap{gap:14px}
+.modo-editor .side .libcard{padding:0;border:0}
+.modo-editor .wgrid{gap:10px}
+.modo-editor .side .wtile{min-height:104px;gap:10px;border-color:var(--p-line);border-radius:12px;font-size:13px;font-weight:600}
+.modo-editor .side .wtile:hover{border-color:var(--p-azul);box-shadow:var(--p-sombra)}
+.modo-editor .side .wtile .tag{width:36px;height:36px;border-radius:10px}.modo-editor .side .wtile .tag .pic{width:20px;height:20px}
+.modo-editor .side .plist{border-color:var(--p-line);border-radius:12px}
+.modo-editor .side .libpage{font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;background:var(--p-paper);padding:8px 10px}
+.modo-editor .side .libitem{padding:8px 10px;font-size:13px}.modo-editor .side .libitem:hover{background:var(--p-azul-suave)}
+.modo-editor .libitem img,.modo-editor .libic{border-radius:6px}
+.modo-editor .side button:focus-visible,.modo-editor .side summary:focus-visible,.modo-editor .top button:focus-visible{outline:2px solid var(--p-azul);outline-offset:-2px}
+@media (max-width:820px){.modo-editor .side{width:auto}.modo-editor .side .intro{position:static}}
+.modo-editor .itemname,.modo-editor .side button{font-family:inherit}
+.modo-editor .side .mods>.in{padding:0 16px 12px}
+.modo-editor input[type=range]{height:4px;appearance:none;border-radius:4px;background:#DCE3EB;cursor:pointer}
+.modo-editor input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--p-azul);box-shadow:var(--p-sombra)}
+.modo-editor input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid var(--p-azul)}
+.modo-editor .side .edcard>span:empty,.modo-editor .side .edcard>div:empty{display:none}
+.modo-editor .devnote>.pic{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+@media (min-width:901px) and (max-width:1220px){
+.modo-editor .top{gap:0;padding:0 8px}
+.modo-editor .top select{max-width:130px;margin-right:2px}
+.modo-editor .top .btn.icon,.modo-editor .top .btn{padding:0 7px;width:auto}
+.modo-editor #devSeg button{width:28px}
+.modo-editor .top .btn.publish{padding:0 12px;margin-left:4px}
+.modo-editor .side{width:300px}
+}
+.modo-editor .side .modcard .btn.danger{margin-left:-12px}

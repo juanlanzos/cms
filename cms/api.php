@@ -463,8 +463,8 @@ switch ($action) {
         if ($orig !== '' && $orig !== $nota['slug']) cms_blog_borrar_nota($orig);
         $GLOBALS['cms_what'] = 'blog: ' . $nota['title'];
         if ($nota['status'] === 'publish' && cms_modulo_instalado('robots')) {
-            require_once __DIR__ . '/modulos/robots/archivos.php';
-            cms_robots_indexnow([cms_blog_url($nota['slug']), cms_blog_url()]);
+            require_once __DIR__ . '/modulos/robots/indexnow.php';
+            cms_indexnow_pronto();
         }
         out(true, ['slug' => $nota['slug'], 'url' => cms_blog_url($nota['slug'])]);
 

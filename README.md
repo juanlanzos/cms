@@ -56,6 +56,11 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.18.1: aviso a Bing solo y arreglo al crear páginas
+
+- **Aviso a Bing (IndexNow)**: cuando una página es nueva, cambia o se saca, el sitio le avisa solo a Bing. Antes avisaba nada más que al crear una página o guardar una nota. Se prende en cada sitio con su clave: ver docs/MODULOS.md.
+- Con el módulo Robots instalado, "Nueva página" daba error y dejaba la página publicada pero fuera de la lista del panel. Ahora se crea bien.
+
 ## Novedades v0.18.0: entrada más segura y panel más rápido
 
 - **Tope de intentos para entrar**: después de 6 claves equivocadas (o 30 desde la misma conexión) hay que esperar 15 minutos. Desde Site Control se puede entrar igual. Se anota en `cms/data/ingresos-fallidos.json`, sin guardar usuarios ni conexiones a la vista.

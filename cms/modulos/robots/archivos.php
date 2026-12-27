@@ -253,31 +253,45 @@ function cms_robots_llms_full(): string
 
 /* ───────────── IndexNow: avisa a Bing (y a los que comparten IndexNow) cuando se publica una página ───────────── */
 
+/** La clave: la de config 'indexnow_clave' (sitios desde GitHub, con <clave>.txt en la raíz del repo) o la propia del CMS. */
 function cms_robots_indexnow_clave(): string
 {
+    $c = (string) (cms_config()['indexnow_clave'] ?? '');
+    if (preg_match('/^[a-zA-Z0-9-]{8,128}$/', $c)) return $c;
     $f = cms_data('robots') . '/indexnow.key';
     if (!is_file($f)) file_put_contents($f, bin2hex(random_bytes(16)));
     return trim((string) file_get_contents($f));
+}
+
+/** La clave si el aviso está prendido; '' si no. Hace falta que la clave se pueda leer en la raíz del sitio:
+    con su archivo <clave>.txt, o con los archivos del módulo prendidos (la entrega sirve.php). */
+function cms_robots_indexnow_activo(): string
+{
+    $aj = cms_robots_ajustes();
+    if (!$aj['indexnow']) return '';
+    $hay = !empty(cms_config()['indexnow_clave']) || is_file(cms_data('robots') . '/indexnow.key');
+    if (!$aj['archivos'] && !$hay) return '';
+    $clave = cms_robots_indexnow_clave();
+    return $aj['archivos'] || is_file(cms_site_dir() . '/' . $clave . '.txt') ? $clave : '';
 }
 
 /** Avisa las direcciones (rutas "/…") que cambiaron. Nunca frena ni rompe la publicación. */
 function cms_robots_indexnow(array $rutas): bool
 {
     try {
-        $aj = cms_robots_ajustes();
-        if (!$aj['archivos'] || !$aj['indexnow'] || !$rutas) return false;
+        $clave = cms_robots_indexnow_activo();
+        if ($clave === '' || !$rutas) return false;
         $origen = cms_robots_origen();
         if (!preg_match('#^https://#', $origen) || preg_match('#localhost|127\.0\.0\.1#', $origen)) return false;
-        $clave = cms_robots_indexnow_clave();
         $body = json_encode(['host' => (string) parse_url($origen, PHP_URL_HOST), 'key' => $clave,
-            'keyLocation' => $origen . '/' . $clave . '.txt', 'urlList' => array_values(array_map(fn($r) => $origen . $r, array_slice($rutas, 0, 100)))]);
-        $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 4, 'ignore_errors' => true,
+            'keyLocation' => $origen . '/' . $clave . '.txt', 'urlList' => array_values(array_map(fn($r) => $origen . $r, array_slice($rutas, 0, 10000)))]);
+        $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 8, 'ignore_errors' => true,
             'header' => "Content-Type: application/json; charset=utf-8\r\n", 'content' => $body]]);
         @file_get_contents('https://api.indexnow.org/indexnow', false, $ctx);
         $ok = false;
         foreach (($http_response_header ?? []) as $h) if (preg_match('#^HTTP/\S+\s+20[02]#', $h)) $ok = true;
         $log = cms_data('robots') . '/indexnow.log';
-        file_put_contents($log, date('c') . ' ' . ($ok ? 'ok' : 'error') . ' ' . implode(' ', $rutas) . "\n", FILE_APPEND | LOCK_EX);
+        file_put_contents($log, date('c') . ' ' . ($ok ? 'ok' : 'error') . ' ' . count($rutas) . ' ' . implode(' ', array_slice($rutas, 0, 20)) . "\n", FILE_APPEND | LOCK_EX);
         if (filesize($log) > 200000) file_put_contents($log, implode('', array_slice(file($log) ?: [], -500)));
         return $ok;
     } catch (Throwable $e) {

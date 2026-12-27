@@ -56,6 +56,13 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.22.0: conectar una IA
+
+- **Conectar una IA** (módulo nuevo, sección en Sistema): el panel da una dirección y un código. Se pegan en Claude, ChatGPT u otra IA y desde ahí se le piden los cambios al sitio, sin entrar al panel.
+- Un código por IA, con permiso propio: solo mirar, mirar y cambiar, o todo. Se pausa, se cambia o se quita cuando se quiera, y queda anotado qué cambió cada una.
+- Borrar, despublicar, cambiar direcciones o instalar módulos pide confirmación. Usuarios, claves y código del sitio quedan solo en el panel.
+- Viene apagado: hay que instalarlo en Módulos. Cómo funciona: `docs/MCP.md`.
+
 ## Novedades v0.21.0: el editor visual, más ordenado
 
 - **Barra**: íconos del mismo estilo que el resto del panel (sin emojis), botones parejos y **Publicar** a la derecha. En pantallas angostas queda el ícono solo y el nombre sale al pasar el mouse.

@@ -3,8 +3,10 @@ declare(strict_types=1);
 /**
  * API del panel. Todo entra por POST con JSON (o multipart para subir fotos)
  * y siempre con el token CSRF de la sesion.
+ * cms/mcp.php (Conectar una IA) usa las mismas acciones: deja el pedido en $GLOBALS['cms_api_pedido'] y recibe la
+ * respuesta en $GLOBALS['cms_api_salida'], con la persona ya comprobada por su código.
  */
-require __DIR__ . '/lib.php';
+require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/marco.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -15,8 +17,9 @@ function out(bool $ok, $data = null, int $code = 200): void
     $git = null;
     if ($ok) {
         $u = cms_user();
-        $git = cms_git_flush($u ? (string) $u['username'] : '?', (string) ($GLOBALS['cms_what'] ?? 'cambios'));
+        $git = cms_git_flush($u ? (string) $u['username'] : '?', (string) ($GLOBALS['cms_what'] ?? 'cambios') . (string) ($u['por'] ?? ''));
     }
+    if (isset($GLOBALS['cms_api_salida'])) { $GLOBALS['cms_api_salida']($ok, $data); exit; }
     http_response_code($code);
     echo json_encode($ok ? ['ok' => true, 'data' => $data, 'git' => $git] : ['ok' => false, 'error' => $data],
         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -27,15 +30,16 @@ $user = cms_user();
 if (!$user) out(false, 'Tenés que iniciar sesión', 401);
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out(false, 'Solo POST', 405);
 
+$interno = isset($GLOBALS['cms_api_pedido']);
 $multipart = str_starts_with((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data');
-$in = $multipart ? $_POST : json_decode((string) file_get_contents('php://input'), true);
+$in = $interno ? $GLOBALS['cms_api_pedido'] : ($multipart ? $_POST : json_decode((string) file_get_contents('php://input'), true));
 if (!is_array($in)) $in = [];
-if (!hash_equals(cms_csrf(), (string) ($in['csrf'] ?? ''))) out(false, 'La sesión venció, recargá la página', 403);
+if (!$interno && !hash_equals(cms_csrf(), (string) ($in['csrf'] ?? ''))) out(false, 'La sesión venció, recargá la página', 403);
 
 $action  = (string) ($in['action'] ?? '');
 $page    = (string) ($in['page'] ?? '');
 $isSuper = $user['role'] === 'super';
-$who     = (string) $user['username'];
+$who     = $user['username'] . ($user['por'] ?? '');
 
 function solo_super(bool $isSuper): void { if (!$isSuper) out(false, 'Solo el admin principal puede hacer esto', 403); }
 function pagina_ok(string $page): void
@@ -580,6 +584,25 @@ switch ($action) {
         @set_time_limit(120);
         $n = cms_variables_republicar($who);
         out(true, ['variables' => $lista, 'usos' => cms_variables_usos(), 'republicadas' => $n]);
+
+    /* módulo mcp (Conectar una IA): conexiones y códigos. Solo desde el panel, nunca desde una IA. */
+    case 'mcp_estado':
+    case 'mcp_crear':
+    case 'mcp_codigo':
+    case 'mcp_editar':
+    case 'mcp_quitar':
+        solo_super($isSuper);
+        if ($interno || !cms_modulo_instalado('mcp')) out(false, 'El módulo Conectar una IA no está instalado', 404);
+        require_once __DIR__ . '/modulos/mcp/conexiones.php';
+        $id = (string) ($in['id'] ?? '');
+        $nuevo = [];
+        try {
+            if ($action === 'mcp_crear') $nuevo = array_combine(['id', 'codigo'], cms_mcp_crear((string) ($in['nombre'] ?? ''), (string) ($in['nivel'] ?? ''), !empty($in['mensajes']), $who));
+            if ($action === 'mcp_codigo') $nuevo = ['id' => $id, 'codigo' => cms_mcp_renovar_codigo($id)];
+            if ($action === 'mcp_editar') cms_mcp_editar($id, array_intersect_key($in, array_flip(['nombre', 'nivel', 'mensajes', 'activa'])));
+            if ($action === 'mcp_quitar') cms_mcp_quitar($id);
+        } catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
+        out(true, cms_mcp_panel() + ['nuevo' => $nuevo ?: null]);
 
     /* módulo formularios: a quién se manda, remitente y SMTP (solo admin principal).
        No pasa por GitHub: form.json tiene la contraseña del SMTP. */

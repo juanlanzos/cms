@@ -2,3 +2,7 @@
 <FilesMatch "^(lib|config|config\.local|git|updater|widgets|medios)\.php$">
   Require all denied
 </FilesMatch>
+# Conectar una IA (mcp.php): sin esto, en muchos hostings PHP no recibe la llave
+<IfModule mod_setenvif.c>
+  SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>

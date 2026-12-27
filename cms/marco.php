@@ -222,9 +222,12 @@ function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool 
     $h = '<header class="pcab"><div class="pcab-titulo">' . $marca . '<div>'
         . '<h1>Panel de administración <span class="pbadge">Admin</span></h1><p>' . $e(cms_config()['site_name']) . ' · ' . $e($user['username'] ?? '')
         . (($user['role'] ?? '') === 'super' ? ' (dueño)' : '') . '</p></div></div><div class="pcab-acciones">';
-    /* menú plegado: queda igual en todas las secciones de este navegador (el botón está arriba del menú) */
+    /* categorías del menú: al abrir una se cierran las otras.
+       menú plegado: queda igual en todas las secciones de este navegador (el botón está arriba del menú) */
     $h = '<script>(function(d){try{if(localStorage.getItem("cmsMenu")==="plegado")d.classList.add("menu-plegado")}catch(e){}'
-        . 'document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".pplegar");if(!b)return;'
+        . 'document.addEventListener("click",function(e){if(!e.target.closest)return;var g=e.target.closest(".pmenu .pgrupo");'
+        . 'if(g){var ab=g.getAttribute("aria-expanded")==="true";g.parentNode.querySelectorAll(".pgrupo").forEach(function(x){x.setAttribute("aria-expanded",String(x===g&&!ab))});return}'
+        . 'var b=e.target.closest(".pplegar");if(!b)return;'
         . 'var p=d.classList.toggle("menu-plegado");b.setAttribute("aria-expanded",String(!p));'
         . 'try{localStorage.setItem("cmsMenu",p?"plegado":"")}catch(e){}})})(document.documentElement)</script>' . $h;
     if ($central) $h .= cms_marco_selector();
@@ -240,7 +243,8 @@ function cms_marco_menu(array $user, string $activo): string
     $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     $secs = cms_panel_secciones($user);
     $act = '';
-    foreach ($secs as $s) if ($s['id'] === $activo) $act = $s['titulo'];
+    $abierto = $secs ? reset($secs)['grupo'] : ''; /* arranca abierta la categoría de la pantalla en la que se está */
+    foreach ($secs as $s) if ($s['id'] === $activo) { $act = $s['titulo']; $abierto = $s['grupo']; }
     /* en el celular el menú es un botón que lo despliega (en la compu el botón no se ve) */
     $h = '<nav class="pmenu" aria-label="Secciones del panel"><button type="button" class="pmenu-boton" aria-expanded="false" onclick="var n=this.parentNode;n.classList.toggle(\'abierto\');this.setAttribute(\'aria-expanded\',n.classList.contains(\'abierto\'))">'
         . '<svg class="pic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menú</span><span class="pmb-act">' . $e($act) . '</span>'
@@ -248,7 +252,7 @@ function cms_marco_menu(array $user, string $activo): string
         . '<button type="button" class="pplegar" title="Plegar o desplegar el menú"><svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg><span>Plegar menú</span></button>';
     $grupo = null;
     foreach ($secs as $s) {
-        if ($s['grupo'] !== $grupo) { if ($grupo !== null) $h .= '</ul>'; $grupo = $s['grupo']; $h .= '<p class="pgrupo">' . $e($grupo) . '</p><ul>'; }
+        if ($s['grupo'] !== $grupo) { if ($grupo !== null) $h .= '</ul>'; $grupo = $s['grupo']; $h .= '<button type="button" class="pgrupo" aria-expanded="' . ($grupo === $abierto ? 'true' : 'false') . '"><span>' . $e($grupo) . '</span><svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><ul>'; }
         $on = $s['id'] === $activo;
         $h .= '<li><a class="pnav-it' . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . $e(cms_marco_link($s)) . '" title="' . $e($s['titulo'] . ': ' . $s['desc']) . '">'
             . cms_marco_icono($s['ic']) . '<span>' . $e($s['titulo']) . '</span></a></li>';

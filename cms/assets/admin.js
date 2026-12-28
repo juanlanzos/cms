@@ -731,7 +731,9 @@
     app.classList.toggle('modo-seccion', !enEditor);
     pintarMenu();
     var sec = seccionDeVista(S.view);
-    if (sec && location.hash !== '#' + sec) history.replaceState(null, '', '#' + sec);
+    /* cada sección elegida es un paso del historial: "atrás" vuelve a la anterior, no sale del panel */
+    if (sec && location.hash !== '#' + sec) history[S.paso && !window.cmsReemplazarPaso ? 'pushState' : 'replaceState'](null, '', '#' + sec);
+    S.paso = false;
     if (!enEditor) setTimeout(sinEmojis, 0);
     if (S.view === 'inicio') return renderInicio();
     if (S.view === 'propio') return renderPropio();
@@ -2554,7 +2556,7 @@
        pantallas de módulos y propias, que se abren como una sección más (con el mismo menú), nunca dentro de otra. */
     return (S.secciones || []).map(function (x) {
       var fn = x.vista
-        ? function () { S.volverA = 'inicio'; S.metaPag = null; S.view = x.vista; render(); }
+        ? function () { S.volverA = 'inicio'; S.metaPag = null; S.view = x.vista; S.paso = true; render(); }
         : function () { location.href = x.link; };
       return { grupo: x.grupo, id: x.id, ic: x.ic, titulo: x.titulo, desc: x.desc, ir: fn };
     });
@@ -2586,7 +2588,7 @@
     var abierto = (actual || secciones()[0] || {}).grupo;
     secciones().forEach(function (x) {
       if (x.grupo !== grupo) { grupo = x.grupo; nav.appendChild(h('button', { type: 'button', class: 'pgrupo', 'aria-expanded': String(grupo === abierto) }, [h('span', { text: grupo }), icono('trazo:M6 9l6 6 6-6')])); ul = h('ul'); nav.appendChild(ul); }
-      var b = h('button', { type: 'button', class: 'pnav-it' + (x.id === act ? ' on' : ''), title: x.titulo + ': ' + x.desc, on: { click: x.ir } }, [icono(x.ic), h('span', { text: x.titulo })]);
+      var b = h('button', { type: 'button', 'data-id': x.id, class: 'pnav-it' + (x.id === act ? ' on' : ''), title: x.titulo + ': ' + x.desc, on: { click: x.ir } }, [icono(x.ic), h('span', { text: x.titulo })]);
       if (x.id === act) b.setAttribute('aria-current', 'page');
       ul.appendChild(h('li', {}, [b]));
     });
@@ -2600,6 +2602,12 @@
     if (x) { x.ir(); return true; }
     return false;
   }
+
+  /* "atrás" y "adelante" del navegador o del teléfono */
+  window.addEventListener('popstate', function () {
+    var id = decodeURIComponent(location.hash.replace('#', ''));
+    if (S.secciones && id && id !== seccionDeVista(S.view)) vistaDelHash();
+  });
 
   function renderInicio() {
     S.volverA = 'inicio';

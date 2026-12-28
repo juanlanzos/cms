@@ -56,6 +56,12 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.23.0: el panel en el celular, más simple
+- Arriba: logo, lupa y tu cuenta. Abajo: atajos y **Menú** en una hoja, con buscador y últimas secciones usadas.
+- El "atrás" del teléfono cierra el menú o vuelve a la sección anterior; ya no saca del panel.
+- **Editor visual**: el botón **Publicar** quedaba fuera de la pantalla en el celular; ahora flota abajo cuando hay cambios.
+- Fechas de Estadísticas y de Robots ya no quedan cortadas. En la compu no cambia nada. Ver `docs/MODULOS.md` → "Panel en el celular".
+
 ## Novedades v0.22.1: PHP 8.0 y páginas que nombran "<svg>" en el CSS
 
 - En hostings con PHP 8.0 no se podía guardar el tablero del Inicio (faltaba una función de PHP 8.1).

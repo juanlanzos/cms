@@ -50,7 +50,7 @@ function central_verificar(string $valor, string $secreto, string $miSitio, int 
     if (!hash_equals(central_firmar($contenido, $secreto), $firma)) return [false, 'firma inválida'];
     $p = json_decode(central_b64url_decode($contenido), true);
     if (!is_array($p) || !is_string($p['n'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{16,40}$/', $p['n'])) return [false, 'pase mal formado'];
-    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar', 'copia'], true)) return [false, 'acción desconocida'];
+    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar', 'copia', 'desactivar'], true)) return [false, 'acción desconocida'];
     if (($p['d'] ?? '') !== $miSitio) return [false, 'el pase es para otro sitio'];
     $x = $p['x'] ?? null;
     if (!is_int($x) || $x < $ahora || $x > $ahora + 90) return [false, 'pase vencido'];
@@ -164,6 +164,20 @@ try {
             header('X-Copia-Sha256: ' . hash_file('sha256', $tmp));
             readfile($tmp);
             exit;
+        case 'desactivar':
+            // Site Control sacó a esta persona del sitio (o la desactivó): se borra su usuario si lo creó Site Control.
+            // Su sesión deja de valer al instante (cms_user() lee la lista en cada pedido). Los usuarios propios del sitio no se tocan.
+            $mail = strtolower(trim((string) ($p['e'] ?? '')));
+            if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) central_out(400, ['ok' => false, 'error' => 'falta un mail válido']);
+            $users = cms_users();
+            $borrado = false;
+            if (isset($users[$mail]) && !empty($users[$mail]['central'])) {
+                unset($users[$mail]);
+                cms_save_users($users);
+                $borrado = true;
+            }
+            central_log(($borrado ? "desactivado $mail" : "desactivar $mail: no tenía usuario de Site Control") . " (IP $ip)");
+            central_out(200, ['ok' => true, 'borrado' => $borrado, 'propio' => isset($users[$mail])]);
         case 'modulo':
             $id = (string) ($p['m'] ?? '');
             $res = cms_modulo_cambiar($id, ($p['i'] ?? false) === true, 'Site Control');

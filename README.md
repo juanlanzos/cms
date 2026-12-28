@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.23.4: Site Control saca a una persona del panel
+- `central.php` acepta `desactivar` (pase firmado de Site Control): borra el usuario de esa persona si lo había creado
+  Site Control y su sesión deja de valer al instante. Los usuarios propios del sitio (con su clave) no se tocan.
+
 ## Novedades v0.23.3: páginas PHP en servidores que no llegan a su propio dominio
 
 - Al buscar páginas PHP, si el dominio no contesta desde el mismo servidor (pasó en San Blas), se las pide directo a sí mismo. Si igual falla, dice el motivo.

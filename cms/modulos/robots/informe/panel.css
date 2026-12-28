@@ -209,3 +209,13 @@ td button.filtrar { word-break: break-word; }
 table.dia-a-dia td.cero { color: #c9c9c2; }
 table.dia-a-dia tr.con-cambio td { background: #fbf7ea; }
 table.dia-a-dia th { white-space: nowrap; }
+/* una tabla ancha se desliza dentro de su tarjeta: nunca empuja la tarjeta fuera de la pantalla */
+.g2 > *, .g3 > *, .comparar > *, .bit-form > *, .bit-item > * { min-width: 0; }
+@media (max-width: 900px) {
+  .g2, .g3 { grid-template-columns: minmax(0, 1fr); }
+  .pantalla { padding: 14px; }
+  .tarjeta { padding: 16px 14px; }
+  .tarjeta label, .tarjeta input:not([type=checkbox]):not([type=radio]), .tarjeta select, .tarjeta textarea, .filtros select { max-width: 100%; min-width: 0; }
+  .filtros label:has(.fechas), .filtros .fechas { width: 100%; }
+  .filtros label, .tarjeta label:not(.check) { grid-template-columns: minmax(0, 1fr); }
+}

@@ -144,7 +144,7 @@ function graficoLineas(cont, { ejes, series, escala = 'propia', marcas = [], alt
   }
   const paso = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))));
   for (let i = 0; i < n; i += paso) g.append(s('text', { x: X(i), y: H - 8, 'text-anchor': 'middle' }, etiquetaEje(ejes[i])));
-  if (escala === 'propia') g.append(s('text', { x: pl, y: 12 }, 'Cada línea con su propia escala: arriba = su valor más alto (en posición, arriba = mejor puesto)'));
+  if (escala === 'propia') g.append(s('text', { x: pl, y: 12 }, innerWidth < 700 ? 'Cada línea con su propia escala' : 'Cada línea con su propia escala: arriba = su valor más alto (en posición, arriba = mejor puesto)'));
 
   // marcas de la bitácora
   const capaMarcas = s('g');

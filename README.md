@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.23.1: Estadísticas y Robots sin cortes en el celular
+- Una tabla ancha se desliza dentro de su tarjeta; antes empujaba la tarjeta fuera de la pantalla. Los nombres ya no se parten al medio.
+- Las barras de arriba y de abajo son de color pleno: ya no se transparenta lo que pasa por detrás.
+
 ## Novedades v0.23.0: el panel en el celular, más simple
 - Arriba: logo, lupa y tu cuenta. Abajo: atajos y **Menú** en una hoja, con buscador y últimas secciones usadas.
 - El "atrás" del teléfono cierra el menú o vuelve a la sección anterior; ya no saca del panel.

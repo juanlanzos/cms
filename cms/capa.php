@@ -70,16 +70,51 @@ function cms_capa_base(): string
     return 'https://' . (string) ($dom[0] ?? 'localhost');
 }
 
+/** Baja una página del propio sitio. $local: directo a este servidor, sin pasar por internet. Devuelve [html, motivo si falló]. */
+function cms_capa_bajar(string $u, bool $local = false): array
+{
+    static $ip = null; /* la dirección de este servidor que contestó: se usa para las demás páginas */
+    $ok = static fn($html, int $code): bool => $code === 200 && is_string($html) && stripos($html, '<body') !== false;
+    if (!function_exists('curl_init')) {
+        if (!ini_get('allow_url_fopen')) return ['', 'el PHP no puede abrir direcciones'];
+        $ctx = stream_context_create(['http' => ['timeout' => 20, 'ignore_errors' => true, 'header' => "User-Agent: CMS-capa\r\n"], 'ssl' => ['verify_peer' => true]]);
+        $html = @file_get_contents($u, false, $ctx);
+        $code = 0;
+        foreach (($http_response_header ?? []) as $h) if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) $code = (int) $m[1];
+        return $ok($html, $code) ? [$html, ''] : ['', $code ? "respuesta $code" : 'sin conexión'];
+    }
+    $motivos = [];
+    $host = (string) parse_url($u, PHP_URL_HOST);
+    $puerto = (int) (parse_url($u, PHP_URL_PORT) ?: (str_starts_with($u, 'https:') ? 443 : 80));
+    $ips = !$local ? [''] : ($ip !== null ? [$ip] : array_unique(array_filter([(string) ($_SERVER['SERVER_ADDR'] ?? ''), (string) @gethostbyname((string) gethostname()), '127.0.0.1'],
+        static fn($x) => (bool) filter_var($x, FILTER_VALIDATE_IP))));
+    foreach ($ips as $x) {
+        $c = curl_init($u);
+        curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_USERAGENT => 'CMS-capa', CURLOPT_ENCODING => '']);
+        /* el pedido no sale de la máquina: ahí el certificado puede ser uno propio del servidor */
+        if ($x !== '') curl_setopt_array($c, [CURLOPT_RESOLVE => [$host . ':' . $puerto . ':' . (str_contains($x, ':') ? "[$x]" : $x)], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0]);
+        $html = curl_exec($c);
+        $code = (int) curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+        $err = curl_error($c);
+        curl_close($c);
+        if ($ok($html, $code)) { if ($x !== '') $ip = $x; return [(string) $html, '']; }
+        $motivos[] = $code ? "respuesta $code" : ($err ?: 'sin conexión');
+    }
+    return ['', implode(', ', array_unique($motivos))];
+}
+
 /** Pide al sitio lo que arma PHP para una página (sin los cambios del CMS). */
 function cms_capa_pedir(string $url, string $page): string
 {
     $u = cms_capa_base() . $url . (str_contains($url, '?') ? '&' : '?') . 'cms_molde=' . rawurlencode(cms_capa_permiso($page));
-    $ctx = stream_context_create(['http' => ['timeout' => 20, 'ignore_errors' => true, 'header' => "User-Agent: CMS-capa\r\n"],
-                                  'ssl' => ['verify_peer' => true]]);
-    $html = @file_get_contents($u, false, $ctx);
-    $code = 0;
-    foreach (($http_response_header ?? []) as $h) if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) $code = (int) $m[1];
-    if ($code !== 200 || !is_string($html) || stripos($html, '<body') === false) return '';
+    [$html, $motivo] = cms_capa_bajar($u);
+    /* Hay servidores que no llegan a su propio dominio (Cloudflare o el hosting frenan el pedido): se lo piden a ellos
+       mismos, sin salir a internet. */
+    if ($html === '' && function_exists('curl_init')) {
+        [$html, $m2] = cms_capa_bajar($u, true);
+        $motivo .= ' / sin salir: ' . $m2;
+    }
+    $GLOBALS['cms_capa_motivo'] = $html === '' ? $motivo : '';
     return $html;
 }
 
@@ -92,7 +127,7 @@ function cms_capa_escanear(array &$pages, array &$report): void
     foreach (cms_capa_config() as $url => $nombre) {
         $id = cms_capa_id($url);
         $html = cms_capa_pedir($url, $id);
-        if ($html === '') { $report['errores'][] = $url; if (isset($pages[$id])) $report['sin_cambios'][] = $id; continue; }
+        if ($html === '') { $report['errores'][] = $url; $report['motivo'] = (string) ($GLOBALS['cms_capa_motivo'] ?? ''); if (isset($pages[$id])) $report['sin_cambios'][] = $id; continue; }
         $hash = sha1($html);
         $orig = cms_original_file($id);
         $nueva = !isset($pages[$id]) || !is_file($orig);

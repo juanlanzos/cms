@@ -471,7 +471,7 @@
       S.globals = Array.isArray(d.globals) ? {} : (d.globals || {});
       S.secciones = d.secciones || S.secciones;
       fillPages(d.pages);
-      if ((r.errores || []).length) toast('No contestaron: ' + r.errores.join(', '), true);
+      if ((r.errores || []).length) toast('No contestaron: ' + r.errores.join(', ') + (r.motivo ? ' (' + r.motivo + ')' : ''), true);
     }).catch(function (e) { toast(e.message, true); })
       .then(function () { btnScan.disabled = false; btnScan.textContent = '🔎 Buscar páginas nuevas o cambiadas'; });
   }

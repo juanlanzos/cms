@@ -222,7 +222,7 @@ function cms_marco_cabecera(array $user, string $csrf, string $cms = '.', ?bool 
         ? '<a class="pcab-logo" href="/" target="_blank" rel="noopener" title="Ver el sitio"><img src="' . $e($logo) . '" alt="' . $e(cms_config()['site_name']) . '"></a>'
         : '<span class="pcab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></span>';
     $h = '<header class="pcab"><div class="pcab-titulo">' . $marca . '<div>'
-        . '<h1>Panel de administración <span class="pbadge">Admin</span></h1><p>' . $e(cms_config()['site_name']) . ' · ' . $e($user['username'] ?? '')
+        . '<h1 title="' . $e(cms_config()['site_name']) . '">' . $e(cms_config()['site_name']) . '</h1><p>Panel de administración · ' . $e($user['username'] ?? '')
         . (($user['role'] ?? '') === 'super' ? ' (dueño)' : '') . '</p></div></div><div class="pcab-acciones">';
     /* categorías del menú: al abrir una se cierran las otras.
        menú plegado: queda igual en todas las secciones de este navegador (el botón está arriba del menú) */

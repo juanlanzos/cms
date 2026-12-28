@@ -56,6 +56,11 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.22.1: PHP 8.0 y páginas que nombran "<svg>" en el CSS
+
+- En hostings con PHP 8.0 no se podía guardar el tablero del Inicio (faltaba una función de PHP 8.1).
+- Una página que nombraba `<svg>` dentro de su CSS o de un script no se podía editar: el panel la veía vacía.
+
 ## Novedades v0.22.0: conectar una IA
 
 - **Conectar una IA** (módulo nuevo, sección en Sistema): el panel da una dirección y un código. Se pegan en Claude, ChatGPT u otra IA y desde ahí se le piden los cambios al sitio, sin entrar al panel.

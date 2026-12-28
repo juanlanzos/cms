@@ -110,6 +110,13 @@ function cms_capa_escanear(array &$pages, array &$report): void
     }
 }
 
+/** Direcciones de config.php (paginas_php) que el panel todavía no conoce: sin eso no aparecen en el Editor visual. */
+function cms_capa_faltan(): array
+{
+    $pages = cms_pages();
+    return array_values(array_filter(array_keys(cms_capa_config()), static fn($u) => !isset($pages[cms_capa_id((string) $u)])));
+}
+
 /* ───────────────────────── en cada visita ───────────────────────── */
 
 /** Página del CMS que corresponde a la dirección pedida, o ''. */
@@ -177,10 +184,18 @@ function cms_capa_poner(string $html): string
     if ($page === '' || trim($html) === '' || stripos($html, '<body') === false) return $html;
     try {
         if (!cms_content_all($page)) return cms_meta_poner($html, $page); /* solo metadatos: el resto de la página ni se toca */
-        $GLOBALS['cms_capa_html'][$page] = $html;
+        /* Si el sitio llama a la capa ya adentro de <head>, el principio (<!DOCTYPE…<html lang…><head>) salió antes y no
+           está acá: se le pone uno para armar la página y después se le saca, así no sale repetido. */
+        $sinPrincipio = !preg_match('/<html\b/i', $html);
+        $GLOBALS['cms_capa_html'][$page] = $sinPrincipio ? '<!DOCTYPE html><html><head>' . $html : $html;
         $out = cms_render($page, 'live');
         unset($GLOBALS['cms_capa_html'][$page]);
         if (trim($out) === '' || stripos($out, '</body>') === false) return $html;
+        if ($sinPrincipio) {
+            $sacado = preg_replace('/^\s*<!doctype[^>]*>\s*<html[^>]*>\s*<head[^>]*>/i', '', $out, 1, $n);
+            if ($n !== 1) return $html;
+            $out = (string) $sacado;
+        }
         return cms_meta_poner(cms_inject_code($out), $page);
     } catch (Throwable $e) {
         error_log('CMS capa: ' . $e->getMessage());

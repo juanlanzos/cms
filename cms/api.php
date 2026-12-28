@@ -135,6 +135,25 @@ function meta_todo(): array
     return ['general' => (object) cms_meta('*'), 'inicio' => $l[pagina_inicio()]['sitio'] ?? null, 'paginas' => $l];
 }
 
+/** El menú del panel, con el link de cada sección. */
+function secciones_para_panel(array $user): array
+{
+    return array_map(static fn($x) => $x + ['link' => cms_marco_link($x)], cms_panel_secciones($user));
+}
+
+/**
+ * Cuántas páginas anotadas en config.php (paginas_php) falta buscar. El panel las busca solo al abrirse; si alguna no
+ * contesta, se vuelve a probar recién a la hora (o a mano, en Configuración).
+ */
+function paginas_faltan(): int
+{
+    if (empty(cms_config()['paginas_php']) || (cms_config()['editor'] ?? true) === false) return 0;
+    require_once __DIR__ . '/capa.php';
+    $n = count(cms_capa_faltan());
+    $f = cms_data() . '/.paginas-buscadas';
+    return $n && is_file($f) && time() - (int) filemtime($f) < 3600 ? 0 : $n;
+}
+
 switch ($action) {
 
     /* lo que el panel necesita para arrancar */
@@ -159,16 +178,21 @@ switch ($action) {
             'base'    => cms_version_base(),
             'modulos' => cms_modulos_instalados(),
             'propios' => cms_modulos_propios(),
-            'secciones' => array_map(fn($x) => $x + ['link' => cms_marco_link($x)], cms_panel_secciones($user)),
+            'secciones' => secciones_para_panel($user),
             'editor'  => (cms_config()['editor'] ?? true) !== false,
+            'faltan'  => $isSuper ? paginas_faltan() : 0,
         ]);
 
     case 'scan':
         solo_super($isSuper);
         $GLOBALS['cms_what'] = 'escanear sitio';
+        @set_time_limit(180);
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); /* con muchas páginas tarda: que el resto del panel no espere */
+        @touch(cms_data() . '/.paginas-buscadas');
         $informe = cms_scan();
         try { cms_modulos_solos(); } catch (Throwable $e) { error_log('CMS módulos: ' . $e->getMessage()); }
-        out(true, ['report' => $informe, 'pages' => paginas_para($isSuper), 'globals' => globales_para_panel()]);
+        out(true, ['report' => $informe, 'pages' => paginas_para($isSuper), 'globals' => globales_para_panel(),
+            'secciones' => secciones_para_panel($user)]);
 
     case 'page':
         pagina_ok($page);

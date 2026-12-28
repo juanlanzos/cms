@@ -1009,7 +1009,8 @@ function cms_meta_poner(string $html, string $page): string
 /** Direccion publica de una pagina: "about-us/index.html" -> "/about-us/". */
 function cms_page_url(string $page): string
 {
-    $u = preg_replace('#(^|/)index\.html?$#i', '$1', $page);
+    /* páginas PHP: "faq/index.php" se ve en /faq/ y "nosotros.php" en /nosotros */
+    $u = preg_replace(['#(^|/)index\.(html?|php)$#i', '#\.php$#i'], ['$1', ''], $page);
     return cms_site_url() . $u;
 }
 

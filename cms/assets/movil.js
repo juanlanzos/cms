@@ -1,5 +1,5 @@
 /**
- * Panel en el celular (hasta 900 px): cabecera limpia (logo, buscar, tu cuenta), barra fija abajo y menú con buscador.
+ * Panel en el celular (hasta 900 px): cabecera limpia (nombre del sitio, buscar, tu cuenta), barra fija abajo y menú con buscador.
  * Igual que el Panel de las tiendas (habi-core, components/Panel/Celular). Sirve para el panel y para toda pantalla con
  * marco (cms/marco.php): no repite la lista de secciones, la lee del menú de la izquierda (.pmenu) y de la cabecera (.pcab).
  * Sin este archivo queda el menú de siempre (botón "Menú"). Doc: docs/MODULOS.md → "Panel en el celular".
@@ -162,9 +162,9 @@
   /* ===== cabecera y barra ===== */
   var logo = cab.querySelector('.pcab-logo img'), quien = cab.querySelector('.pcab-titulo p');
   var persona = ((quien ? quien.textContent : '').split(' · ').pop() || 'A').trim();
-  var nombre = el('b', { class: 'pm-nombre' });
+  var nombre = el('small', { class: 'pm-nombre' }), titulo = cab.querySelector('.pcab-titulo h1');
   var arriba = el('header', { class: 'pm-cab' }, [
-    el('div', { class: 'pm-izq' }, [logo ? el('img', { src: logo.getAttribute('src'), alt: logo.alt }) : null, nombre]),
+    el('div', { class: 'pm-izq' }, [logo ? el('img', { src: logo.getAttribute('src'), alt: '' }) : null, el('div', {}, [el('b', { class: 'pm-sitio' }, [titulo ? titulo.textContent : document.title.split(' · ').pop()]), nombre])]),
     el('button', { type: 'button', class: 'pm-ic', 'aria-label': 'Buscar en el panel', click: function () { abrirMenu(true); } }, [trazo(LUPA)]),
     el('button', { type: 'button', class: 'pm-ic', 'aria-label': 'Tu cuenta', click: abrirCuenta }, [el('span', { class: 'pm-av', 'aria-hidden': 'true' }, [persona.charAt(0).toUpperCase()])])
   ]);
@@ -172,7 +172,6 @@
   app.insertBefore(arriba, app.firstChild);
   app.appendChild(barra);
   app.classList.add('con-movil');
-  if (!logo) arriba.classList.add('sin-logo');
 
   function atajos(gr) {
     var t = todas(gr);
@@ -193,6 +192,4 @@
   /* el panel vuelve a dibujar el menú al cambiar de sección */
   new MutationObserver(pintarBarra).observe(menu, { childList: true });
   pintarBarra();
-  function bajo() { arriba.classList.toggle('bajo', window.scrollY > 90); }
-  window.addEventListener('scroll', bajo, { passive: true });
 })();

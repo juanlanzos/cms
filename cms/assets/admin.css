@@ -359,9 +359,9 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-ser
 .pcab-logo img{display:block;max-height:36px;max-width:100%;width:auto;height:auto;object-fit:contain}
 .pcab-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:#FEF3C7;color:#B45309;flex:none}
 .pcab-ic svg,.pic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.pcab h1{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcab-titulo>div{min-width:0}
+.pcab h1{margin:0;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcab p{margin:0;font-size:12px;color:var(--p-muted)}
-.pbadge{display:inline-block;margin-left:8px;vertical-align:middle;border-radius:99px;background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px}
 .pcab-acciones{display:flex;align-items:center;gap:8px;flex:none}
 .pcab-acciones form{margin:0}
 .pbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:12px;border:1px solid var(--p-line);background:#fff;color:var(--p-ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s}
@@ -432,7 +432,7 @@ a.pselector-it:hover{background:var(--p-azul-suave,#EAF4FB);color:var(--p-azul)}
 /* celular: menú arriba en una fila que se desliza */
 @media (max-width:900px){
   #app.panel{padding:8px;gap:8px;height:auto;min-height:100vh;overflow:visible}
-  .pcab{padding:10px 12px;flex-wrap:wrap}.pcab-logo{max-width:96px;height:34px}.pcab-logo img{max-height:26px}.pcab h1{font-size:15px}.pbadge{display:none}
+  .pcab{padding:10px 12px;flex-wrap:wrap}.pcab-logo{max-width:96px;height:34px}.pcab-logo img{max-height:26px}.pcab h1{font-size:19px}
   .pcab-titulo{flex:1 1 100%}
   .pcab-acciones{flex:1 1 100%;gap:6px}.pcab-acciones>*{flex:1 1 0;min-width:0}
   .pcab-acciones .pbtn{width:100%;justify-content:center;padding:0 8px;height:38px}
@@ -733,9 +733,12 @@ a.pnav-it{text-decoration:none}
   #app.panel.con-movil{padding:0 8px calc(76px + env(safe-area-inset-bottom))}
   .con-movil>.pcab,.con-movil .pmenu{display:none}
   .pm-cab{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:4px;height:56px;margin:0 -8px;padding:0 8px 0 16px;background:#fff;border-bottom:1px solid var(--p-line);flex:none}
-  .pm-izq{flex:1;min-width:0}.pm-izq img{display:block;max-width:170px;max-height:32px;object-fit:contain;object-position:left}
-  .pm-nombre{display:none;font-size:17px;font-weight:800;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pm-cab.bajo img{display:none}.pm-cab.bajo .pm-nombre,.pm-cab.sin-logo .pm-nombre{display:block}
+  /* el nombre del sitio siempre a la vista (los paneles son todos parecidos) y abajo, chica, la sección abierta */
+  .pm-izq{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+  .pm-izq img{display:block;width:auto;max-width:64px;max-height:30px;object-fit:contain;flex:none}
+  .pm-izq div{min-width:0}.pm-izq b,.pm-izq small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pm-sitio{font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
+  .pm-nombre{font-size:12px;line-height:1.3;color:var(--p-muted)}
   .pm-ic{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--p-ink);cursor:pointer;flex:none}
   .pm-ic .pic{width:22px;height:22px}
   .pm-av{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--p-azul);color:#fff;font-size:14px;font-weight:700}

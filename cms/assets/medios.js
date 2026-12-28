@@ -12,6 +12,8 @@
   var lista = null;
 
   function h() { return P.h.apply(null, arguments); }
+  /** Nombre del sitio, como está arriba del panel: los paneles se parecen y así se ve a cuál va cada foto. */
+  function sitio() { var t = document.querySelector('.pcab-titulo h1'); return t ? t.textContent.trim() : 'este sitio'; }
   function btn(txt, fn, cls, title) { return h('button', { type: 'button', class: 'btn' + (cls ? ' ' + cls : ''), title: title || null, on: { click: fn } }, [txt]); }
   function peso(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
   function mini(m) { return /\.svg$/i.test(m.ruta) ? m.url : 'mini.php?f=' + encodeURIComponent(m.ruta) + '&v=' + m.t + '-' + m.peso; }
@@ -188,7 +190,7 @@
             elegidas = o.varias ? elegidas.concat(bien) : [bien[bien.length - 1]]; actual = bien[bien.length - 1];
             pintarSeg(); pintar(); pintarDetalle(); avisar(); grilla.scrollTop = 0;
           }
-          decir((bien.length ? (bien.length === 1 ? 'Foto subida. Escribí qué se ve en ella.' : bien.length + ' fotos subidas.') : '') + (mal.length ? ' No se pudo: ' + mal.join('; ') : ''), !!mal.length);
+          decir((bien.length ? (bien.length === 1 ? 'Foto subida a ' + sitio() + '. Escribí qué se ve en ella.' : bien.length + ' fotos subidas a ' + sitio() + '.') : '') + (mal.length ? ' No se pudo: ' + mal.join('; ') : ''), !!mal.length);
           return;
         }
         decir('Subiendo ' + (total - cola.length) + ' de ' + total + '…');
@@ -200,7 +202,7 @@
     ['dragenter', 'dragover'].forEach(function (ev) { caja.addEventListener(ev, function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) { e.preventDefault(); caja.classList.add('soltar'); } }); });
     ['dragleave', 'drop'].forEach(function (ev) { caja.addEventListener(ev, function (e) { if (ev === 'drop' || !caja.contains(e.relatedTarget)) caja.classList.remove('soltar'); }); });
     caja.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); recibir(e.dataTransfer.files); } });
-    caja.appendChild(h('div', { class: 'md-barra' }, [h('label', { class: 'btn primary upload' }, [o.elegir && !o.varias ? 'Subir foto' : 'Subir fotos', file]), seg, buscar]));
+    caja.appendChild(h('div', { class: 'md-barra' }, [h('label', { class: 'btn primary upload' }, [(o.elegir && !o.varias ? 'Subir foto a ' : 'Subir fotos a ') + sitio(), file]), seg, buscar]));
     caja.appendChild(aviso);
     caja.appendChild(h('div', { class: 'md-cuerpo' }, [grilla, detalle]));
     grilla.appendChild(h('p', { class: 'muted', text: 'Cargando…' }));
@@ -325,7 +327,7 @@
 
   window.CMSMedios = {
     preparar: function (x) { P = x; },
-    subir: subir, elegir: elegir, editar: editarFoto, ventana: ventana, mini: mini,
+    subir: subir, sitio: sitio, elegir: elegir, editar: editarFoto, ventana: ventana, mini: mini,
     lista: function () { return traer(false); },
     /** La ficha de una foto por su dirección, si está en la biblioteca. */
     porUrl: function (u) { var r = ''; try { r = decodeURIComponent(new URL(u, location.href).pathname); } catch (e) { return null; } return (lista || []).filter(function (m) { return r === '/' + m.ruta || r.slice(-m.ruta.length - 1) === '/' + m.ruta; })[0] || null; },

@@ -732,14 +732,14 @@ a.pnav-it{text-decoration:none}
 @media (max-width:900px){
   #app.panel.con-movil{padding:0 8px calc(76px + env(safe-area-inset-bottom))}
   .con-movil>.pcab,.con-movil .pmenu{display:none}
-  .pm-cab{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:4px;height:56px;margin:0 -8px;padding:0 8px 0 16px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--p-line);flex:none}
+  .pm-cab{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:4px;height:56px;margin:0 -8px;padding:0 8px 0 16px;background:#fff;border-bottom:1px solid var(--p-line);flex:none}
   .pm-izq{flex:1;min-width:0}.pm-izq img{display:block;max-width:170px;max-height:32px;object-fit:contain;object-position:left}
   .pm-nombre{display:none;font-size:17px;font-weight:800;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pm-cab.bajo img{display:none}.pm-cab.bajo .pm-nombre,.pm-cab.sin-logo .pm-nombre{display:block}
   .pm-ic{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--p-ink);cursor:pointer;flex:none}
   .pm-ic .pic{width:22px;height:22px}
   .pm-av{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--p-azul);color:#fff;font-size:14px;font-weight:700}
-  .pm-barra{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;padding-bottom:env(safe-area-inset-bottom);background:rgba(255,255,255,.97);border-top:1px solid var(--p-line);box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  .pm-barra{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--p-line);box-shadow:0 -4px 16px rgba(0,0,0,.06)}
   .pm-barra button{flex:1 1 0;min-width:0;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px;border:0;background:transparent;color:var(--p-muted);font:inherit;font-size:11px;font-weight:600;cursor:pointer}
   .pm-barra i{display:grid;place-items:center;width:48px;height:32px;border-radius:16px}.pm-barra .pic{width:20px;height:20px}
   .pm-barra span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

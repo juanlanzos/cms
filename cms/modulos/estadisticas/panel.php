@@ -289,7 +289,7 @@ body { margin:0; background:#f3f6f8; font:15px/1.5 -apple-system,BlinkMacSystemF
 .st-card { background:#fff; border:1px solid #e3eaee; border-radius:12px; padding:16px 18px; margin:0 0 18px; }
 .st-card h2 { margin:0 0 4px; font-size:17px; color:#0B3C5D; }
 .st-card p.st-help { margin:0 0 12px; font-size:13px; color:#6b7a87; }
-.st-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.st-grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; }
 .st-grid2 > .st-card { margin:0 0 18px; }
 .st-scroll { overflow-x:auto; }
 .st-t { width:100%; border-collapse:collapse; font-size:13.5px; }
@@ -329,7 +329,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 .st-info { background:#fff; border:1px solid #e3eaee; border-radius:12px; padding:14px 18px; margin:0 0 18px; font-size:14px; color:#3c4c56; }
 .st-nav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px; font-size:13px; }
 .st-nav a { color:#0B3C5D; background:#fff; border:1px solid #e3eaee; border-radius:8px; padding:4px 10px; text-decoration:none; }
-@media (max-width:860px) { .st-grid2 { grid-template-columns:1fr; } .st-bar-top form { margin-left:0; flex-wrap:wrap; max-width:100%; } .st-bar-top input[type=date] { flex:1 1 130px; min-width:0; } }
+@media (max-width:860px) { .st-t th { font-size:10.5px; letter-spacing:0; white-space:normal; vertical-align:bottom; } .st-t th, .st-t td { padding-left:5px; padding-right:5px; } .st-t td:first-child { min-width:112px; } .st-bar { min-width:44px; } .st-f { word-break:normal; overflow-wrap:anywhere; } .st-wrap { padding:16px 10px 32px; } .st-card { padding:14px 12px; } .st-grid2 { grid-template-columns:minmax(0,1fr); gap:0; } .st-bar-top form { margin-left:0; flex-wrap:wrap; max-width:100%; } .st-bar-top input[type=date] { flex:1 1 130px; min-width:0; } }
 </style>
 </head>
 <body class="sba-admin">

@@ -19,6 +19,11 @@ declare(strict_types=1);
  * con PHP 8.
  */
 
+/* PHP 8.0 no trae array_is_list (es de 8.1) y todavia hay hostings con 8.0 */
+if (!function_exists('array_is_list')) {
+    function array_is_list(array $a): bool { return $a === [] || array_keys($a) === range(0, count($a) - 1); }
+}
+
 /* ───────────────────────── rutas y archivos ───────────────────────── */
 
 function cms_site_dir(): string { return dirname(__DIR__); }
@@ -491,6 +496,25 @@ function cms_blind(): array
 }
 
 /**
+ * Saca los <svg> del HTML y deja una marca en su lugar (cms_save_dom los devuelve).
+ * Los comentarios se saltean enteros: un <svg> dentro de un comentario queda como esta (si no, el comentario quedaba sin
+ * cerrar y la pagina se cortaba ahi). <style> y <script> se miran por separado: un "<svg>" nombrado en el CSS, sin
+ * cerrar, se llevaba todo hasta el primer </svg> de la pagina y el panel la veia vacia.
+ */
+function cms_svgs_afuera(string $html, array &$svgs): string
+{
+    $guardar = function (string $svg) use (&$svgs): string {
+        $svgs[] = $svg;
+        return '<!--cms-svg-' . (count($svgs) - 1) . '-->';
+    };
+    return (string) preg_replace_callback('#<!--.*?-->|<(style|script)\b.*?</\1\s*>|<svg\b.*?</svg>#is', function ($m) use ($guardar) {
+        if (strncmp($m[0], '<!--', 4) === 0) return $m[0];
+        if (!isset($m[1])) return $guardar($m[0]);
+        return (string) preg_replace_callback('#<svg\b.*?</svg>#is', fn($x) => $guardar($x[0]), $m[0]);
+    }, $html);
+}
+
+/**
  * Carga el molde de una pagina en un DOM.
  * Los <svg> se sacan antes (el parser les rompe el viewBox) y vuelven al final.
  */
@@ -507,13 +531,7 @@ function cms_load(string $page): ?array
     $crudo = $html;
 
     $svgs = [];
-    /* los comentarios se saltean enteros: un <svg> dentro de un comentario queda como esta
-       (si no, el comentario quedaba sin cerrar y la pagina se cortaba ahi) */
-    $html = (string) preg_replace_callback('#<!--.*?-->|<svg\b.*?</svg>#is', function ($m) use (&$svgs) {
-        if (strncmp($m[0], '<!--', 4) === 0) return $m[0];
-        $svgs[] = $m[0];
-        return '<!--cms-svg-' . (count($svgs) - 1) . '-->';
-    }, $html);
+    $html = cms_svgs_afuera($html, $svgs);
 
     $doc  = new DOMDocument();
     $prev = libxml_use_internal_errors(true);
@@ -1921,11 +1939,7 @@ function cms_insert_block(string $page, string $html, ?int $after, ?array $src, 
     if (!$cont) throw new RuntimeException('No encontré dónde agregar');
 
     /* los <svg> se guardan aparte, igual que al cargar el molde */
-    $html = (string) preg_replace_callback('#<!--.*?-->|<svg\b.*?</svg>#is', function ($m) use (&$dom) {
-        if (strncmp($m[0], '<!--', 4) === 0) return $m[0];
-        $dom['svgs'][] = $m[0];
-        return '<!--cms-svg-' . (count($dom['svgs']) - 1) . '-->';
-    }, $html);
+    $html = cms_svgs_afuera($html, $dom['svgs']);
     $tmp = new DOMDocument();
     $prev = libxml_use_internal_errors(true);
     $tmp->loadHTML('<?xml encoding="UTF-8"><div id="cms-nuevo">' . $html . '</div>', LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD);

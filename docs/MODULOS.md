@@ -112,6 +112,9 @@ Site Control manda `POST { "pase": "…" }`, con el mismo pase firmado que usan 
 `cms/data/users.json` se la suma sin clave propia (`central: true`, solo entra desde Site Control). Abre la sesión del
 panel (la misma que lee `cms/sesion-comun.php`, así las pantallas propias del sitio también la reconocen) y lleva a `/cms/`.
 
+**Sacar del panel** (`a: "desactivar"`, `e` = mail, POST): Site Control lo manda cuando a una persona se le saca el sitio,
+se la desactiva o se la borra. Borra su usuario solo si tiene `central: true` y su sesión deja de valer al instante.
+
 Para prenderlo, en `cms/config.php` **del servidor**: `central_id` (el id del sitio en Site Control) y
 `central_secreto` (el mismo `CENTRAL_SECRETO` de Site Control). Nunca va en el repositorio ni por chat.
 Sin secreto queda apagado.

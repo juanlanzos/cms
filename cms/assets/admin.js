@@ -1731,7 +1731,7 @@
         wrap.appendChild(thumb);
         wrap.appendChild(h('div', { class: 'row wrap' }, [
           h('button', { type: 'button', class: 'btn small', on: { click: function () { window.CMSMedios.elegir().then(function (l) { if (l[0]) { url.value = l[0].url; thumb.src = l[0].url; set(l[0].url); } }); } } }, ['Elegir de la biblioteca']),
-          h('label', { class: 'btn small upload' }, ['Subir foto', file])]));
+          h('label', { class: 'btn small upload', title: 'La foto se guarda en ' + window.CMSMedios.sitio() }, ['Subir foto', file])]));
         wrap.appendChild(url);
         break;
     }
@@ -2043,9 +2043,9 @@
     var file = h('input', { type: 'file', accept: 'image/*', on: { change: function () {
       if (!file.files[0]) return;
       toast('Subiendo…');
-      upload(file.files[0]).then(function (u) { url.value = u; ver(); toast('Foto lista ✔ (falta guardar)'); }).catch(function (e) { toast(e.message, true); });
+      upload(file.files[0]).then(function (u) { url.value = u; ver(); toast('Foto subida a ' + window.CMSMedios.sitio() + ' ✔ (falta guardar)'); }).catch(function (e) { toast(e.message, true); });
     } } });
-    card.appendChild(h('div', { class: 'field' }, [h('span', { text: etq }), img, h('label', { class: 'btn small upload' }, ['Subir foto', file]), url, ayuda ? h('small', { class: 'muted', text: ayuda }) : null]));
+    card.appendChild(h('div', { class: 'field' }, [h('span', { text: etq }), img, h('label', { class: 'btn small upload', title: 'La foto se guarda en ' + window.CMSMedios.sitio() }, ['Subir foto', file]), url, ayuda ? h('small', { class: 'muted', text: ayuda }) : null]));
     return url;
   }
 
@@ -2632,7 +2632,7 @@
 
   function renderInicio() {
     S.volverA = 'inicio';
-    side.appendChild(encabezado(S.name || 'Inicio', S.editor ? 'Elegí qué querés hacer. Todo está también en el menú.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.'));
+    side.appendChild(encabezado('Inicio', S.editor ? 'Elegí qué querés hacer. Todo está también en el menú.' : 'Las páginas de este sitio se arman con un programa, así que se cambian desde su repositorio. Acá está todo lo demás.'));
     if (window.CMSTablero) {
       var tablero = h('div');
       side.appendChild(tablero);
@@ -2654,7 +2654,7 @@
   }
 
   function renderMedios() {
-    side.appendChild(encabezado('Biblioteca de fotos', 'Todas las fotos del sitio. Lo que subís acá se puede usar en las notas y en las páginas.'));
+    side.appendChild(encabezado('Fotos de ' + window.CMSMedios.sitio(), 'Todas las fotos de este sitio. Lo que subís acá se puede usar en sus notas y páginas.'));
     window.CMSMedios.vista(side);
   }
 

@@ -56,6 +56,11 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.23.4: siempre se ve en qué sitio estás
+
+- El nombre del sitio es lo más grande de la cabecera, en compu y en celular; "Panel de administración" y tu usuario quedan chicos abajo. En el celular, debajo del nombre, va la sección abierta.
+- Al subir fotos se lee a qué sitio van: "Fotos de …", "Subir fotos a …" y el aviso "Foto subida a …".
+
 ## Novedades v0.23.3: páginas PHP en servidores que no llegan a su propio dominio
 
 - Al buscar páginas PHP, si el dominio no contesta desde el mismo servidor (pasó en San Blas), se las pide directo a sí mismo. Si igual falla, dice el motivo.

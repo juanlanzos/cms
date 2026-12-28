@@ -56,6 +56,12 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.23.2: las páginas PHP aparecen solas en el Editor visual
+
+- En un sitio con `paginas_php`, el Editor visual no salía en el menú hasta que alguien tocara **Configuración → Buscar páginas** (pasó en San Blas). Ahora el panel las busca solo la primera vez que entra el admin principal, y cada vez que se suma una dirección a `config.php`.
+- Si alguna página no contesta, el aviso dice cuál.
+- En un sitio que llama a la capa adentro de `<head>`, una página editada salía con el `<!DOCTYPE>` y el `<html>` repetidos. Arreglado.
+
 ## Novedades v0.23.1: Estadísticas y Robots sin cortes en el celular
 - Una tabla ancha se desliza dentro de su tarjeta; antes empujaba la tarjeta fuera de la pantalla. Los nombres ya no se parten al medio.
 - Las barras de arriba y de abajo son de color pleno: ya no se transparenta lo que pasa por detrás.

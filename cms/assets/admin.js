@@ -324,6 +324,25 @@
       fillPages(d.pages);
       /* el panel arranca en el Inicio, o en la sección del link (#robots, #editor…) */
       if (!vistaDelHash()) { S.view = 'inicio'; render(); }
+      if (d.faltan) buscarFaltantes(d.faltan);
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /** Páginas anotadas en config.php que el panel todavía no conoce: se buscan solas, y ahí aparece el Editor visual. */
+  function buscarFaltantes(n) {
+    toast('Preparando el editor: buscando ' + (n === 1 ? 'una página' : n + ' páginas') + '…');
+    api('scan').then(function (d) {
+      if (!d.report.nuevas.length) return;
+      S.globals = Array.isArray(d.globals) ? {} : (d.globals || {});
+      S.secciones = d.secciones || S.secciones;
+      if (Object.keys(S.pages).length) { S.pages = d.pages; pintarMenu(); } /* ya estaba editando: no se le cambia la página */
+      else {
+        var v = S.view;
+        fillPages(d.pages);
+        S.view = v;
+        render();
+      }
+      toast('Listo: ya podés editar ' + Object.keys(d.pages).length + ' páginas en Editor visual ✔');
     }).catch(function (e) { toast(e.message, true); });
   }
 
@@ -333,7 +352,7 @@
     var u = (p.url || k).replace(S.site, '/');
     var t = String(p.title || '').split(/\s[|\-–]\s/)[0];
     if (t.length > 45) t = t.slice(0, 45) + '…';
-    var n = /^index\.html?$/i.test(k) ? '🏠 Inicio' : (/^404/.test(k) ? '⚠ Página de error (404)' : u + (t ? '  ·  ' + t : ''));
+    var n = /^index\.(html?|php)$/i.test(k) ? '🏠 Inicio' : (/^404/.test(k) ? '⚠ Página de error (404)' : u + (t ? '  ·  ' + t : ''));
     return (p.locked ? '🔒 ' : '') + n + (p.draft ? '  — BORRADOR' : '');
   }
 
@@ -348,7 +367,7 @@
       return;
     }
     /* la home primero, despues por direccion, y la de error al final */
-    function orden(k) { return /^index\.html?$/i.test(k) ? '0' : (/^404/.test(k) ? '9' : '1' + (S.pages[k].url || k)); }
+    function orden(k) { return /^index\.(html?|php)$/i.test(k) ? '0' : (/^404/.test(k) ? '9' : '1' + (S.pages[k].url || k)); }
     keys.sort(function (a, b) { return orden(a) < orden(b) ? -1 : 1; });
     keys.forEach(function (k) {
       pageSel.appendChild(h('option', { value: k, text: pageName(k) }));
@@ -450,7 +469,9 @@
       var r = d.report;
       toast('Listo: ' + r.nuevas.length + ' nuevas, ' + r.actualizadas.length + ' actualizadas, ' + r.sin_cambios.length + ' sin cambios');
       S.globals = Array.isArray(d.globals) ? {} : (d.globals || {});
+      S.secciones = d.secciones || S.secciones;
       fillPages(d.pages);
+      if ((r.errores || []).length) toast('No contestaron: ' + r.errores.join(', '), true);
     }).catch(function (e) { toast(e.message, true); })
       .then(function () { btnScan.disabled = false; btnScan.textContent = '🔎 Buscar páginas nuevas o cambiadas'; });
   }
@@ -1241,7 +1262,7 @@
     }).catch(function (e) { toast(e.message, true); });
   }
 
-  function esFija(k) { return /^index\.html?$/i.test(k) || /^404/.test(k); }
+  function esFija(k) { return /^index\.(html?|php)$/i.test(k) || /^404/.test(k); }
 
   /** Cambia el estado de una pagina: 'draft' (borrador) o 'active' (publicada). */
   function setStatus(k, status) {

@@ -209,10 +209,14 @@ encabezado y el mismo menú** que el resto del panel, como una sección más.
 - Módulos propios con `grupo` van en ese grupo del menú (ej. Tasador: Tasaciones y Contactos en "Clientes").
 
 
-## Panel en el celular (0.15.1)
-- Arriba: título en una línea y los botones (← Site Control, Ver sitio, Cerrar sesión) abajo, a lo ancho, sin taparse.
-- El menú es un botón **Menú** que muestra la sección abierta; al tocarlo se despliega la lista entera por grupos.
-  Ya no se desliza de costado. En la compu se ve igual que antes.
+## Panel en el celular (0.23.0)
+Igual que el Panel de las tiendas. Lo arma `cms/assets/movil.js` (hasta 900 px) leyendo el menú y el encabezado que ya
+existen, así una sección nueva aparece sola. Sin ese archivo queda el menú de antes.
+- Arriba, fijo: logo (al bajar, el nombre de la sección), **lupa** y el círculo de **Tu cuenta** (ver sitio, otros paneles, salir).
+- Abajo, fijo: hasta 4 atajos y **Menú**, una hoja con buscador, "Últimas que usaste" y la lista por grupos.
+- "Atrás" del teléfono cierra la hoja o vuelve a la sección anterior.
+- Palabras del buscador: `PALABRAS` en `movil.js`. Nombres cortos de la barra: `CORTO`.
+- En el Editor visual, **Publicar** flota arriba de la barra cuando hay cambios.
 - Las pantallas con marco ocupan el ancho del celular (no quedan cortadas a la derecha).
 - El panel pide sus archivos con la fecha del archivo (`?v=`), así nadie se queda con una versión vieja guardada en el
   navegador después de una actualización (eso hacía que Estadísticas se viera "panel adentro del panel").

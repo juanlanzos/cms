@@ -256,7 +256,7 @@ function cms_marco_menu(array $user, string $activo): string
     foreach ($secs as $s) {
         if ($s['grupo'] !== $grupo) { if ($grupo !== null) $h .= '</ul>'; $grupo = $s['grupo']; $h .= '<button type="button" class="pgrupo" aria-expanded="' . ($grupo === $abierto ? 'true' : 'false') . '"><span>' . $e($grupo) . '</span><svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><ul>'; }
         $on = $s['id'] === $activo;
-        $h .= '<li><a class="pnav-it' . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . $e(cms_marco_link($s)) . '" title="' . $e($s['titulo'] . ': ' . $s['desc']) . '">'
+        $h .= '<li><a class="pnav-it' . ($on ? ' on' : '') . '"' . ($on ? ' aria-current="page"' : '') . ' data-id="' . $e($s['id']) . '" href="' . $e(cms_marco_link($s)) . '" title="' . $e($s['titulo'] . ': ' . $s['desc']) . '">'
             . cms_marco_icono($s['ic']) . '<span>' . $e($s['titulo']) . '</span></a></li>';
     }
     return $h . ($grupo !== null ? '</ul>' : '') . '</nav>';
@@ -312,7 +312,8 @@ function cms_marco_armar(string $html, string $titulo, string $activo, array $us
         . '<style>' . $estilos . ($ocultar !== '' ? '.pmarco-cont :is(' . $ocultar . '){display:none!important}' : '') . '</style>' . $scripts . '</head>'
         . '<body><div id="app" class="panel pmarco">' . cms_marco_cabecera($user, (string) ($o['csrf'] ?? ''), $cms, !empty($o['central']))
         . '<div class="pcuerpo">' . cms_marco_menu($user, $activo)
-        . '<section class="psec" aria-label="' . $e($titulo) . '"><div class="pmarco-cont' . $e($clase) . '">' . $b[2] . '</div></section></div></div></body></html>';
+        . '<section class="psec" aria-label="' . $e($titulo) . '"><div class="pmarco-cont' . $e($clase) . '">' . $b[2] . '</div></section></div></div>'
+        . '<script src="' . $e($cms) . '/assets/movil.js?v=' . @filemtime(__DIR__ . '/assets/movil.js') . '"></script></body></html>';
 }
 
 /**

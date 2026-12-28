@@ -48,6 +48,7 @@ body.entrada { display: grid; place-items: center; min-height: 100vh; }
 .filtros .periodo button { border: 1px solid var(--borde); background: #fff; border-radius: 999px; padding: 6px 11px; cursor: pointer; }
 .filtros .periodo button.activo { background: var(--texto); color: #fff; border-color: var(--texto); }
 .filtros .fechas { display: flex; gap: 6px; align-items: center; }
+@media (max-width: 700px) { .filtros { padding: 14px 16px; } .filtros label { max-width: 100%; } .filtros .fechas input { flex: 1 1 0; min-width: 0; width: 100%; padding: 8px; } .filtros select { max-width: 100%; } }
 .multi { position: relative; }
 .multi > button { min-width: 150px; text-align: left; border: 1px solid var(--borde); background: #fff; border-radius: 10px; padding: 8px 28px 8px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; position: relative; }
 .multi > button::after { content: "▾"; position: absolute; right: 10px; color: var(--suave); }

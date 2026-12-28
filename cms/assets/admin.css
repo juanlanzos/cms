@@ -97,7 +97,7 @@ h2,h3,h4{font-weight:600}
 .field{display:flex;flex-direction:column;gap:6px}
 .field>span{font-size:12px;color:#4a5058;font-weight:500}
 .field.changed>span::after{content:" •";color:var(--accent);font-weight:700}
-.field input[type=text],.field input[type=number],.field textarea,.field select,.card>input,.card>select{padding:7px 8px;border:1px solid #d5dadf;border-radius:var(--r);font:inherit;font-size:12px;width:100%;background:#fff;color:var(--ink)}
+.field input[type=text],.field input[type=email],.field input[type=password],.field input[type=tel],.field input[type=url],.field input[type=number],.field textarea,.field select,.card>input,.card>select{padding:7px 8px;border:1px solid #d5dadf;border-radius:var(--r);font:inherit;font-size:12px;width:100%;background:#fff;color:var(--ink)}
 .field input:focus,.field textarea:focus,.field select:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
 .field textarea{resize:vertical;min-height:70px}
 /* controles cortos: etiqueta a la izquierda, control a la derecha */
@@ -726,3 +726,58 @@ a.pnav-it{text-decoration:none}
 .mcp-con p{margin:4px 0 0}.mcp-ajustes{display:flex;flex-direction:column;gap:14px;padding-top:12px}.mcp-acc{display:flex;gap:8px;flex-wrap:wrap}
 .mcp-reg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}.mcp-reg li{display:grid;grid-template-columns:120px 1fr;gap:12px;overflow-wrap:anywhere}.mcp-reg .muted{font-size:13px}.mcp-mal{color:var(--red)}
 @media (max-width:560px){.mcp-reg li{grid-template-columns:1fr;gap:2px}}
+
+/* ===== Panel en el celular (assets/movil.js): cabecera limpia, barra abajo y hojas con el menú y la cuenta ===== */
+.pm-cab,.pm-barra,.pm-hoja{display:none}
+@media (max-width:900px){
+  #app.panel.con-movil{padding:0 8px calc(76px + env(safe-area-inset-bottom))}
+  .con-movil>.pcab,.con-movil .pmenu{display:none}
+  .pm-cab{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:4px;height:56px;margin:0 -8px;padding:0 8px 0 16px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--p-line);flex:none}
+  .pm-izq{flex:1;min-width:0}.pm-izq img{display:block;max-width:170px;max-height:32px;object-fit:contain;object-position:left}
+  .pm-nombre{display:none;font-size:17px;font-weight:800;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pm-cab.bajo img{display:none}.pm-cab.bajo .pm-nombre,.pm-cab.sin-logo .pm-nombre{display:block}
+  .pm-ic{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--p-ink);cursor:pointer;flex:none}
+  .pm-ic .pic{width:22px;height:22px}
+  .pm-av{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--p-azul);color:#fff;font-size:14px;font-weight:700}
+  .pm-barra{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;padding-bottom:env(safe-area-inset-bottom);background:rgba(255,255,255,.97);border-top:1px solid var(--p-line);box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  .pm-barra button{flex:1 1 0;min-width:0;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px;border:0;background:transparent;color:var(--p-muted);font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+  .pm-barra i{display:grid;place-items:center;width:48px;height:32px;border-radius:16px}.pm-barra .pic{width:20px;height:20px}
+  .pm-barra span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pm-barra .on{color:var(--p-azul)}.pm-barra .on i{background:var(--p-azul-suave)}
+  .con-movil .status{bottom:calc(64px + env(safe-area-inset-bottom))}
+  /* Publicar quedaba fuera de la pantalla: va flotando arriba de la barra */
+  .con-movil .btn.publish{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:55;height:48px;padding:0 22px;border-radius:24px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  .con-movil .btn.publish:disabled{display:none}
+  .pm-hoja{display:block}
+  .pm-hoja-abierta body{overflow:hidden}
+  .pm-fondo{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.4)}
+  .pm-caja{position:fixed;left:0;right:0;bottom:0;z-index:71;display:flex;flex-direction:column;max-width:576px;max-height:92vh;max-height:92dvh;margin:0 auto;background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(14,23,38,.25)}
+  .pm-caja.alta{height:80vh;height:80dvh}
+  .pm-g{scroll-margin-top:64px}
+  .pm-tit{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 4px 20px;flex:none}.pm-tit b{font-size:18px;font-weight:800}
+  .pm-cuerpo{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+  .pm-busca{position:sticky;top:0;z-index:1;padding:4px 0 8px;background:#fff}
+  .pm-busca .pic{position:absolute;left:14px;top:18px;width:20px;height:20px;color:var(--p-muted);pointer-events:none}
+  .pm-busca input{width:100%;height:48px;box-sizing:border-box;padding:0 12px 0 44px;border:1px solid var(--p-line);border-radius:12px;background:#fff;color:var(--p-ink);font:inherit;font-size:16px}
+  .pm-sub{margin:8px 0 6px;font-size:13px;font-weight:600;color:var(--p-muted)}.pm-sub.linea{margin-top:10px;padding-top:14px;border-top:1px solid var(--p-line)}
+  .pm-chips{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px}
+  .pm-chips button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--p-line);border-radius:20px;background:#fff;color:var(--p-ink);font:inherit;font-size:14px;font-weight:600}.pm-chips .pic{width:16px;height:16px}
+  .pm-g{border-top:1px solid var(--p-line)}.pm-g:last-child{border-bottom:1px solid var(--p-line)}
+  .pm-grupo,.pm-fila{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:8px 4px;border:0;background:transparent;color:var(--p-ink);font:inherit;font-size:15px;text-align:left;text-decoration:none;cursor:pointer}
+  .pm-grupo{min-height:58px}.pm-grupo>i{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--p-azul-suave);color:var(--p-azul-osc);flex:none}.pm-grupo>i.aca{background:var(--p-azul);color:#fff}
+  .pm-grupo .pic,.pm-fila .pic,.pm-fila svg{width:20px;height:20px;flex:none}
+  .pm-fila svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .pm-grupo>span,.pm-fila>span{flex:1;min-width:0}.pm-grupo b,.pm-fila b{display:block;font-weight:700}.pm-fila b{font-weight:600}
+  .pm-grupo small,.pm-fila small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:400;color:var(--p-muted)}
+  .pm-grupo>.pic{color:var(--p-muted);transition:transform .15s}.pm-grupo[aria-expanded=true]>.pic{transform:rotate(180deg)}.pm-grupo[aria-expanded=true] small{display:none}
+  .pm-dentro{padding:0 0 8px 8px}.pm-fila{min-height:48px;padding:6px 12px;border-radius:12px}.pm-fila.on{background:var(--p-azul-suave);color:var(--p-azul-osc)}.pm-fila.salir{color:#DC2626}.pm-fila.actual{opacity:.6}
+  .pm-paneles{display:grid;grid-template-columns:1fr 1fr;gap:0 4px;font-weight:600}.pm-paneles .principal{grid-column:1/-1}
+  .pm-quien,.pm-nada{margin:0 0 8px;font-size:14px;color:var(--p-muted)}.pm-quien{padding:0 4px}
+  /* Inicio: "Qué podés hacer" en filas, no en tarjetas altas */
+  .con-movil .side .tarjetas{grid-template-columns:1fr;gap:0}
+  .con-movil .side .tarjeta{display:grid;grid-template-columns:40px 1fr;gap:0 12px;padding:10px 0;border:0;border-top:1px solid var(--p-line);border-radius:0;box-shadow:none}
+  .con-movil .side .tarjeta:hover{transform:none}
+  .con-movil .side .tarjeta .tic{grid-row:span 2;align-self:center}
+  /* con letra menor a 16px el iPhone agranda la pantalla al tocar un campo */
+  #app.panel :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:16px}
+}

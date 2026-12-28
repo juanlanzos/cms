@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.23.3: páginas PHP en servidores que no llegan a su propio dominio
+
+- Al buscar páginas PHP, si el dominio no contesta desde el mismo servidor (pasó en San Blas), se las pide directo a sí mismo. Si igual falla, dice el motivo.
+
 ## Novedades v0.23.2: las páginas PHP aparecen solas en el Editor visual
 
 - En un sitio con `paginas_php`, el Editor visual no salía en el menú hasta que alguien tocara **Configuración → Buscar páginas** (pasó en San Blas). Ahora el panel las busca solo la primera vez que entra el admin principal, y cada vez que se suma una dirección a `config.php`.

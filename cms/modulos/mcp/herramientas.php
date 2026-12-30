@@ -147,7 +147,7 @@ function cms_mcp_herramientas(): array
             return ['action' => 'modulo_cambiar', 'id' => $a['modulo'], 'instalar' => $a['instalar']];
         }];
 
-    $editor = (cms_config()['editor'] ?? true) !== false;
+    $editor = cms_editor_prendido();
     $hay = $editor && (bool) cms_pages();
     return array_filter($t, fn($x) => (!isset($x['modulo']) || cms_modulo_instalado($x['modulo'])) && (($x['grupo'] ?? '') !== 'paginas' || $hay) && (($x['grupo'] ?? '') !== 'editor' || $editor));
 }

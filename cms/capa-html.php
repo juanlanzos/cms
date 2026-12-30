@@ -56,8 +56,8 @@ try {
     // sin marca: la página sale con sus colores de siempre
 }
 try {
-    require_once __DIR__ . '/capa.php';
-    cms_capa_empezar();
+    /* con el editor que escribe en el archivo ('editor_html') no hay capa: acá se llega solo por la Marca */
+    if (empty(cms_config()['editor_html'])) { require_once __DIR__ . '/capa.php'; cms_capa_empezar(); }
 } catch (Throwable $e) {
     // sin capa: sale el archivo tal cual
 }

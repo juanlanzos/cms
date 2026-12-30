@@ -41,7 +41,7 @@ function cms_git_conf(): ?array
 /** Pedido a la API de GitHub. Devuelve [codigo, json]. */
 function cms_gh(array $g, string $method, string $path, ?array $body = null): array
 {
-    $url = 'https://api.github.com/repos/' . $g['repo'] . $path;
+    $url = rtrim((string) (cms_config()['git_api'] ?? 'https://api.github.com'), '/') . '/repos/' . $g['repo'] . $path;
     $headers = ['User-Agent: cms-html', 'Accept: application/vnd.github+json', 'Authorization: Bearer ' . $g['token'],
                 'X-GitHub-Api-Version: 2022-11-28'];
     if ($body !== null) $headers[] = 'Content-Type: application/json';
@@ -77,6 +77,8 @@ function cms_gh_ok(array $r, string $que): array
  */
 function cms_git_flush(string $who, string $what): ?array
 {
+    /* editor literal con GitHub: el cambio ya se guardo ahi (cms_lit_git); los datos del panel no van al repo */
+    if (cms_literal() === 'git') { $GLOBALS['cms_touched'] = []; return $GLOBALS['cms_lit_git'] ?? null; }
     $files = array_keys($GLOBALS['cms_touched'] ?? []);
     $GLOBALS['cms_touched'] = [];
     if (!$files) return null;

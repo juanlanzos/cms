@@ -43,9 +43,10 @@ function cms_panel_secciones(?array $user = null): array
     };
     $sum('General', 'inicio', 'inicio', 'Inicio', 'Todo lo que tiene este sitio.', ['vista' => 'inicio']);
     if (in_array('estadisticas', $mods, true)) $sum('General', 'estadisticas', 'estadisticas', 'Estadísticas', 'Quién visita el sitio, qué mira y de dónde viene.', ['href' => 'modulos/estadisticas/panel.php']);
-    if ($editor && $hay) $sum('Sitio', 'editor', 'editor', 'Editor visual', "Cambiá textos, fotos y links de las $hay páginas, viendo la página.", ['vista' => 'main']);
+    $visual = $editor && in_array('editorVisual', $mods, true);
+    if ($visual && $hay) $sum('Sitio', 'editor', 'editor', 'Editor visual', "Cambiá textos, fotos y links de las $hay páginas, viendo la página.", ['vista' => 'main']);
     if (in_array('marca', $mods, true)) $sum('Sitio', 'marca', 'marca', 'Marca', 'Los logos, los colores y la forma de hablar de la marca.', ['href' => 'modulos/marca/panel.php']);
-    if ($editor && $hay) $sum('Sitio', 'paginas', 'paginas', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ['vista' => 'pages']);
+    if ($visual && $hay) $sum('Sitio', 'paginas', 'paginas', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ['vista' => 'pages']);
     if (in_array('variables', $mods, true) && $editor) $sum('Sitio', 'variables', 'variables', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ['vista' => 'variables']);
     if (in_array('blog', $mods, true)) $sum('Sitio', 'blog', 'blog', 'Blog', 'Escribir y publicar notas.', ['vista' => 'blog']);
     if (($editor && $hay) || in_array('blog', $mods, true)) $sum('Sitio', 'medios', 'medios', 'Biblioteca de fotos', 'Todas las fotos del sitio: subir, recortar, describir y volver a usar.', ['vista' => 'medios']);

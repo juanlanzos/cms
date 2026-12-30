@@ -1,0 +1,59 @@
+.integra{max-width:1040px;padding:4px}
+.integra h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.integra .caja{background:#fff;border:1px solid #E3E7EE;border-radius:16px;box-shadow:0 1px 2px rgba(14,23,38,.04),0 2px 8px -2px rgba(14,23,38,.06);padding:22px;margin-bottom:16px}
+.integra .cabeza{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.integra .cabeza p,.integra .nota{margin:4px 0 0;color:#5A6475;font-size:14px;line-height:1.5}
+.integra button{font:inherit;cursor:pointer}
+.integra .b{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:12px;border:1px solid #D5DBE5;background:#fff;color:#0E1726;font-size:14px;font-weight:700;white-space:nowrap}
+.integra .b:hover{border-color:#0077C0;color:#0077C0}
+.integra .b.azul{background:#0077C0;border-color:#0077C0;color:#fff}.integra .b.azul:hover{background:#005E99}
+.integra .b.texto{border-color:transparent;color:#B42318;padding:0 8px}
+.integra :is(button,input,select):focus-visible{outline:3px solid rgba(0,119,192,.4);outline-offset:2px}
+.integra .lista{list-style:none;margin:0;padding:0}
+.integra .lista>li{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #EDF0F5}
+.integra .lista>li:first-child{border-top:0}
+.integra .logo{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:#fff;font-size:13px;font-weight:800}
+.integra .logo.chico{width:22px;height:22px;border-radius:6px;font-size:8.5px}
+.integra .que{flex:1;min-width:0}.integra .que b{display:block;font-size:15px}
+.integra .que small{display:block;color:#5A6475;font-size:13px;overflow-wrap:anywhere}
+.integra .ok{display:inline-flex;align-items:center;gap:6px;color:#157347;background:#E7F6EC;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+.integra .ok::before{content:"";width:8px;height:8px;border-radius:50%;background:#1E9E57}
+.integra .vacio{border:1.5px dashed #CBD3DF;border-radius:12px;padding:22px;text-align:center;color:#5A6475;font-size:14px}
+.integra .a{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.integra .a span{display:inline-flex;align-items:center;gap:6px;border:1px solid #E3E7EE;border-radius:8px;padding:3px 9px 3px 4px;font-size:13px}
+.integra .a em{font-style:normal;color:#5A6475}
+.integra .llave{position:relative;flex:none;width:46px;height:26px;border:0;border-radius:99px;background:#AEB7C4;padding:0}
+.integra .llave::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.integra .llave[aria-checked=true]{background:#1E9E57}.integra .llave[aria-checked=true]::after{left:23px}
+.integra dialog{border:0;border-radius:20px;padding:0;width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:0 24px 70px rgba(14,23,38,.35);color:#0E1726}
+.integra dialog::backdrop{background:rgba(14,23,38,.5)}
+.integra .dentro{padding:24px}
+.integra .dentro .cabeza{margin-bottom:10px}
+.integra .cerrar{border:0;background:#F4F6F9;width:40px;height:40px;border-radius:12px;font-size:20px;line-height:1;flex:none}
+.integra h3{margin:18px 0 4px;font-size:13px;font-weight:700;color:#5A6475}
+.integra .opcion{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1px solid #E3E7EE;border-radius:14px;padding:11px 14px;margin-top:8px;color:inherit}
+.integra .opcion:hover{border-color:#0077C0}
+.integra .opcion.si{background:#F1FAF4;border-color:#B7E1C6}
+.integra .opcion .mas{color:#0077C0;font-weight:700;font-size:14px;white-space:nowrap}
+.integra .campo{display:block;margin-top:16px}
+.integra .campo>b{display:block;font-size:14px;margin-bottom:6px}
+.integra :is(input[type=text],input[type=password],select){width:100%;height:44px;border:1px solid #C9D1DD;border-radius:12px;padding:0 12px;font:inherit;font-size:15px;background:#fff;color:#0E1726}
+.integra .campo small{display:block;margin-top:6px;color:#5A6475;font-size:13px;line-height:1.45}
+.integra .destino{border:1px solid #E3E7EE;border-radius:14px;padding:12px 14px;margin-top:8px}
+.integra .destino>label{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;cursor:pointer}
+.integra .destino input[type=checkbox]{width:20px;height:20px;accent-color:#0077C0;flex:none}
+.integra .destino.puesto{border-color:#0077C0}
+.integra .destino.ya{background:#F1FAF4;border-color:#B7E1C6}.integra .destino.ya>label{cursor:default}
+.integra .destino .codigo{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;margin:10px 0 0 32px;font-size:14px}
+.integra .destino p{margin:6px 0 0 32px;font-size:13px;color:#157347}
+.integra .pie{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.integra .pie .texto{margin-right:auto}
+.integra .error{background:#FDECEA;color:#B42318;border-radius:12px;padding:11px 14px;margin-top:16px;font-size:14px}
+@media (max-width:640px){
+  .integra .caja{padding:16px}
+  .integra .cabeza{flex-wrap:wrap}.integra .caja>.cabeza .b{width:100%}
+  .integra .dentro .cabeza{flex-wrap:nowrap}
+  .integra .lista>li{flex-wrap:wrap}.integra .conex .que{flex:1 1 calc(100% - 140px)}.integra .conex .ok{order:3;margin:-6px 0 0 54px}
+  .integra .lista>li>.llave+.que{flex:1 1 calc(100% - 60px)}.integra .lista>li>.llave+.que+.b{margin-left:60px}
+  .integra .dentro{padding:18px}.integra .destino .codigo{grid-template-columns:1fr;gap:6px}
+}

@@ -1,0 +1,7 @@
+{
+  "id": "marca",
+  "nombre": "Marca",
+  "descripcion": "Los logos, los colores y la forma de hablar de la marca. Se cargan en Site Control y desde ahí cambian los colores principales del sitio. Mientras no se publique ningún cambio, el sitio se ve exactamente igual.",
+  "version": "1.0.0",
+  "datos": ["marca.json", "marca-prueba.json"]
+}

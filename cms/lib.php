@@ -2059,6 +2059,10 @@ function cms_inject_code(string $html): string
         require_once __DIR__ . '/modulos/estadisticas/instalar.php';
         $html = cms_estadisticas_poner($html);
     }
+    if (function_exists('cms_modulo_instalado') && cms_modulo_instalado('integraciones')) {
+        require_once __DIR__ . '/modulos/integraciones/instalar.php';
+        $html = cms_integraciones_poner($html);
+    }
     if (trim($c['head']) !== '') {
         $html = (string) preg_replace_callback('#<head\b[^>]*>#i', fn($m) => $m[0] . "\n<!-- cms:codigo-head -->\n" . $c['head'] . "\n<!-- /cms:codigo-head -->", $html, 1);
     }

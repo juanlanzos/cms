@@ -1,0 +1,7 @@
+{
+  "id": "integraciones",
+  "nombre": "Integraciones y conversiones",
+  "descripcion": "Conectás WhatsApp, Meta, Google, Clarity o ChatGPT con el botón \"Agregar integración\", y elegís qué cuenta como conversión y a quién se le avisa. Reconoce lo que ya está en Tag Manager para no contar dos veces.",
+  "version": "1.0.0",
+  "datos": ["integraciones.json", "integraciones-claves.json", "integraciones-topes.json"]
+}

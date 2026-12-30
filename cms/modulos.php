@@ -137,6 +137,16 @@ function cms_modulo_gancho(string $id, string $que): string
     return function_exists($fn) ? (string) $fn() : '';
 }
 
+/** Variables que ofrece un módulo a los textos del sitio: cms_modulo_<id>_variables() en su instalar.php. */
+function cms_modulo_variables_de(string $id): array
+{
+    $f = __DIR__ . '/modulos/' . $id . '/instalar.php';
+    if (!is_file($f)) return [];
+    require_once $f;
+    $fn = 'cms_modulo_' . $id . '_variables';
+    return function_exists($fn) ? (array) $fn() : [];
+}
+
 /** Resumen de un módulo instalado (Estadísticas, Robots…) para el panel y Site Control; null si no tiene. */
 function cms_modulo_resumen(string $id, int $dias = 30): ?array
 {

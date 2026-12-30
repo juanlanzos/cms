@@ -22,6 +22,14 @@ header('X-Robots-Tag: noindex');
 require_once dirname(__DIR__, 2) . '/marco.php';
 cms_marco_envolver('Estadísticas', 'estadisticas', ['ocultar' => '.sba-topbar']);
 
+/* Segunda pestaña: publicidad y buscadores, con lo que manda Site Control. Solo Admin principal y si ya llegó algo. */
+require_once __DIR__ . '/numeros.php';
+$conNumeros = (cms_user()['role'] ?? '') === 'super' ? cms_numeros_leer() : null;
+if ($conNumeros && ($_GET['ver'] ?? '') === 'publicidad') {
+    require __DIR__ . '/publicidad.php';
+    exit;
+}
+
 /* Ventas de Rezdy: solo en los sitios que las usan (config 'ventas_rezdy' => true, o si ya llegó alguna). */
 $conVentas = !empty(cms_config()['ventas_rezdy']) || (is_file(CMS_EST_VENTAS) && filesize(CMS_EST_VENTAS) > 0);
 /* El informe está escrito en inglés; se muestra en castellano salvo que la ficha diga 'idioma_panel' => 'en'. */
@@ -268,6 +276,7 @@ body { margin:0; background:#f3f6f8; font:15px/1.5 -apple-system,BlinkMacSystemF
 </style>
 <script>try { localStorage.setItem('cms_nostats', '1'); } catch (e) {} /* el que usa el panel no cuenta como visita */</script>
 <style>
+<?php if ($conNumeros) echo CMS_NUMEROS_SOLAPAS_CSS; ?>
 .st-wrap { max-width:1200px; margin:0 auto; padding:24px 20px 60px; }
 .st-bar-top { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 14px; }
 .st-bar-top a.st-r { padding:6px 12px; border-radius:999px; background:#fff; border:1px solid #d3dce3; color:#0B3C5D; text-decoration:none; font-size:13px; font-weight:600; }
@@ -341,6 +350,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 </header>
 
 <main class="st-wrap">
+  <?php if ($conNumeros) echo cms_numeros_solapas('visitas'); ?>
   <div class="sba-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
     <h1 style="margin:0 0 12px">Statistics <small style="font-size:15px;color:#6b7a87;font-weight:400"><?php echo $e($titulo); ?></small></h1>
     <span class="st-live"><?php echo (int) $ahora['visitas']; ?> on the site right now</span>

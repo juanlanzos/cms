@@ -24,6 +24,7 @@ function cms_int_cambiar(callable $fn): array
         $d = cms_int_leer();
         $fn($d);
         cms_write_json(cms_int_archivo(), $d);
+        unset($GLOBALS['cms_int_lista']);
         return $d;
     } finally { flock($l, LOCK_UN); fclose($l); }
 }
@@ -87,13 +88,16 @@ function cms_int_doble(array $d, string $cuando, string $destino): bool
     return in_array($cuando, $d['tag_manager']['mide'], true) && (isset($d['tag_manager']['tiene'][$destino]) || $destino === 'gtm');
 }
 
+function cms_int_valor_texto(string $v): string { return trim(mb_substr(trim((string) preg_replace('/\s+/', ' ', strip_tags($v))), 0, 120)); }
+
 function cms_int_conversion_guardar(array $in, string $quien): void
 {
     $dis = cms_int_disparadores()[(string) ($in['cuando'] ?? '')] ?? null;
     if (!$dis) throw new InvalidArgumentException('Elegí qué tiene que pasar');
     $cuando = (string) $in['cuando'];
-    $valor = mb_substr(trim(strip_tags((string) ($in['valor'] ?? ''))), 0, 120);
-    if (isset($dis['valor']) && mb_strlen($valor) < 2) throw new InvalidArgumentException('Falta: ' . $dis['valor']);
+    if (isset($dis['k']) && !cms_modulo_instalado('estadisticas')) throw new InvalidArgumentException('Para medir eso hace falta el módulo Estadísticas');
+    $valor = cms_int_valor_texto((string) ($in['valor'] ?? ''));
+    if (isset($dis['valor']) && !(!empty($dis['opcional']) && $valor === '') && mb_strlen($valor) < 2) throw new InvalidArgumentException('Falta: ' . $dis['valor']);
     if (!isset($dis['valor'])) $valor = '';
     $d = cms_int_leer();
     $activas = cms_int_activas($d);
@@ -108,7 +112,8 @@ function cms_int_conversion_guardar(array $in, string $quien): void
         if (isset($c['opciones']) ? !isset($c['opciones'][$codigo]) : !preg_match($c['patron'], $codigo)) throw new InvalidArgumentException($nombre . ' → ' . $c['etiqueta'] . ($codigo === '' ? ': falta completar' : ': no es válido'));
         $avisar[$dest] = $codigo;
     }
-    if (!$avisar) throw new InvalidArgumentException('Elegí al menos una plataforma a la que avisar');
+    /* sin plataforma se cuenta solo en Estadísticas */
+    if (!$avisar && !cms_modulo_instalado('estadisticas')) throw new InvalidArgumentException('Elegí al menos una plataforma a la que avisar');
     $id = preg_match('/^[a-f0-9]{8}$/', (string) ($in['id'] ?? '')) ? (string) $in['id'] : bin2hex(random_bytes(4));
     cms_int_cambiar(function (array &$d) use ($id, $cuando, $valor, $avisar, $quien) {
         foreach ($d['conversiones'] as $k => $c) {
@@ -179,10 +184,80 @@ function cms_int_estado(): array
             'clave' => $clave === '' ? '' : '•••• ' . substr($clave, -4), 'destino' => !empty($c['destino'])] + array_intersect_key($c, array_flip(['nombre', 'grupo', 'color', 'letra', 'para']));
     }
     $dis = [];
-    foreach (cms_int_disparadores() as $k => $x) { unset($x['gtm']); $dis[$k] = $x + ['doble' => array_values(array_filter(array_keys($activas), fn($p) => cms_int_doble($d, $k, $p)))]; }
+    foreach (cms_int_disparadores() as $k => $x) {
+        if (isset($x['k']) && !cms_modulo_instalado('estadisticas')) continue;
+        unset($x['gtm'], $x['k']); $dis[$k] = $x + ['doble' => array_values(array_filter(array_keys($activas), fn($p) => cms_int_doble($d, $k, $p)))]; }
     $cod = [];
     foreach (cms_int_codigos() as $k => $x) { unset($x['patron']); $cod[$k] = $x; }
-    return ['catalogo' => $cat, 'disparadores' => $dis, 'codigos' => $cod, 'conversiones' => (object) $d['conversiones'], 'tag_manager' => ['id' => $d['tag_manager']['id'], 'cuando' => $d['tag_manager']['cuando']]];
+    return ['catalogo' => $cat, 'disparadores' => $dis, 'codigos' => $cod, 'conversiones' => (object) $d['conversiones'], 'estadisticas' => cms_modulo_instalado('estadisticas'), 'tag_manager' => ['id' => $d['tag_manager']['id'], 'cuando' => $d['tag_manager']['cuando']]];
+}
+
+/* ── Para Estadísticas: la lista de conversiones del sitio es una sola y vive acá ── */
+
+/** Conversiones prendidas: [['id', 'nombre', 'cuando', 'valor'], …] */
+function cms_int_conversiones(): array
+{
+    $o = [];
+    foreach (cms_int_leer()['conversiones'] as $id => $c) {
+        $x = cms_int_disparadores()[$c['cuando']] ?? null;
+        if ($x && !empty($c['activa'])) $o[] = ['id' => (string) $id, 'nombre' => $x['nombre'] . ($c['valor'] !== '' ? ': ' . $c['valor'] : ''), 'cuando' => $c['cuando'], 'valor' => $c['valor']];
+    }
+    return $o;
+}
+
+function cms_int_llano(string $s): string
+{
+    return trim((string) preg_replace('/\s+/', ' ', strtr(mb_strtolower($s), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n'])));
+}
+
+/** Cómo se llama acá cada tipo de evento de contar.js ('pv' = página vista). Un link se reconoce igual que un botón: por su texto. */
+function cms_int_tipo(string $k): string
+{
+    foreach (cms_int_disparadores() as $id => $x) if (($x['k'] ?? '') === $k) return $id;
+    return ['pv' => 'pagina', 'phone' => 'telefono', 'email' => 'mail', 'form' => 'formulario', 'whatsapp' => 'whatsapp', 'instagram' => 'instagram', 'boton' => 'boton', 'link' => 'boton'][$k] ?? '';
+}
+
+/** Qué conversión cumple algo que anotó Estadísticas, o ''. $k: tipo de evento, $h: su dato, $p: la página. */
+function cms_int_conversion_de(string $k, string $h, string $p): string
+{
+    $lista = $GLOBALS['cms_int_lista'] ??= array_map(fn($c) => $c + ['llano' => cms_int_llano($c['valor'])], cms_int_conversiones());
+    $tipo = $lista ? cms_int_tipo($k) : '';
+    if ($tipo === '') return '';
+    $ruta = fn(string $x) => '/' . trim((string) preg_replace('~^https?://[^/]+|[?#].*$~i', '', $x), '/');
+    foreach ($lista as $c) {
+        /* un botón se elige por su texto o por parte de su link, igual que en avisar.js */
+        $va = $c['cuando'] === $tipo || $c['cuando'] === 'boton' && in_array($tipo, ['whatsapp', 'instagram', 'telefono', 'mail', 'descarga', 'reserva', 'calendario', 'salida'], true);
+        if (!$va) continue;
+        if ($c['cuando'] === 'pagina' ? $ruta($c['valor']) !== $ruta($p) : $c['llano'] !== '' && !str_contains(cms_int_llano($h), $c['llano'])) continue;
+        return $c['id'];
+    }
+    return '';
+}
+
+/**
+ * Marcar o desmarcar un evento como conversión desde Estadísticas (quien llama ya comprobó que es el Admin principal).
+ * WhatsApp, Instagram, teléfono, mail, formulario, reserva, calendario y scroll se marcan enteros: ahí $h no se usa.
+ */
+function cms_int_conversion_marcar(string $k, string $h, bool $si, string $quien): void
+{
+    $tipo = cms_int_tipo($k);
+    if ($tipo === '') throw new InvalidArgumentException('Ese evento no se puede contar como conversión');
+    $valor = isset(cms_int_disparadores()[$tipo]['valor']) ? cms_int_valor_texto($h) : '';
+    foreach (cms_int_leer()['conversiones'] as $id => $c) {
+        if ($c['cuando'] !== $tipo || cms_int_llano($c['valor']) !== cms_int_llano($valor)) continue;
+        if (!$si && $c['avisar']) throw new InvalidArgumentException('Esa conversión también avisa a otras plataformas: apagala en Integraciones y conversiones.');
+        cms_int_cambiar(function (array &$d) use ($id, $si) { if ($si) $d['conversiones'][$id]['activa'] = true; else unset($d['conversiones'][$id]); });
+        return;
+    }
+    if ($si) cms_int_conversion_guardar(['cuando' => $tipo, 'valor' => $valor, 'avisar' => []], $quien);
+}
+
+/** Al instalar: lo que ya se había marcado en Estadísticas pasa a esta lista. */
+function cms_int_importar_estadisticas(): void
+{
+    foreach ((array) (cms_read_json(cms_data() . '/estadisticas-conversiones.json', [])['eventos'] ?? []) as $e) {
+        try { cms_int_conversion_marcar((string) ($e['k'] ?? ''), (string) ($e['h'] ?? ''), true, 'Estadísticas'); } catch (InvalidArgumentException $x) { }
+    }
 }
 
 /** Lo que recibe el visitante: los códigos públicos y las reglas prendidas. Nunca una clave. */

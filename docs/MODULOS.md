@@ -28,6 +28,10 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 - **Conversiones**: "cuando pase esto" (tocan WhatsApp, teléfono, mail, un botón; envían un formulario; llegan a una página) "avisale a" las
   plataformas elegidas, cada una con su código. "Envían un formulario" cuenta el envío, no si el mensaje llegó: si el sitio tiene
   página de gracias, conviene "Llegan a una página".
+- **Una sola lista de conversiones**: vive acá y Estadísticas la lee (`cms_int_conversiones()` y `cms_int_conversion_de($tipo, $dato, $pagina)` en `datos.php`).
+  Con Estadísticas instalado, una conversión puede no avisar a ninguna plataforma. Estadísticas la marca con `cms_int_conversion_marcar()`, y
+  `panel.php?nueva=boton&dato=Pedir turno` abre el formulario ya completo. Al instalar se importa `cms/data/estadisticas-conversiones.json`.
+  Descargas, videos, scroll, reservas y salidas los reconoce `contar.js` y los anuncia con el evento `cms:evento` (`{k, h}`); `avisar.js` lo escucha.
 - **No contar dos veces**: lee la portada y el contenedor de Tag Manager. Lo que Tag Manager ya carga no se vuelve a cargar, y lo que ya
   mide no se puede sumar. Ante la duda frena. Es una lectura por palabras: antes de prender un sitio, mirar el contenedor a mano.
 - **Claves**: aparte, permiso 600, `cms/data` cerrada a la web, fuera de la copia de GitHub y de la IA (MCP). El panel ve los últimos 4

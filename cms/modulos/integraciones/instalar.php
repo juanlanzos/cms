@@ -24,6 +24,8 @@ function cms_integraciones_paginas(callable $fn): int
 
 function cms_modulo_integraciones_instalar(): string
 {
+    require_once __DIR__ . '/datos.php';
+    cms_int_importar_estadisticas();
     if (cms_sitio_desde_repo()) return 'Este sitio se publica desde GitHub: la etiqueta de Integraciones va en las páginas de su repo.';
     return cms_integraciones_paginas('cms_integraciones_poner') ? '' : 'En un sitio en PHP, sumar ' . CMS_INTEGRACIONES_TAG . ' antes de </body> en el pie común.';
 }

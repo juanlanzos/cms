@@ -60,8 +60,8 @@
   };
 
   /* ── Conversión: cuando pase esto, avisale a estos ── */
-  var conversion = function (id) {
-    var c = id ? E.conversiones[id] : { cuando: 'whatsapp', valor: '', avisar: {} }, err = h('div'), dest = h('div'), caja = h('div'), ent = {}, valor = null, b = null;
+  var conversion = function (id, cuando, dato) {
+    var c = id ? E.conversiones[id] : { cuando: cuando || 'whatsapp', valor: dato || '', avisar: {} }, err = h('div'), dest = h('div'), caja = h('div'), ent = {}, valor = null, b = null;
     var sel = h('select', { on: { change: function () { pintar(true); } } }, Object.keys(E.disparadores).map(function (k) { return h('option', { value: k, selected: k === c.cuando }, E.disparadores[k].nombre); }));
     var pintar = function (cambio) {
       var d = E.disparadores[sel.value];
@@ -87,8 +87,9 @@
         ch.checked = puesto; ch.dispatchEvent(new Event('change'));
         ent[p] = [ch, campo]; dest.append(cj);
       });
-      if (b) b.style.display = Object.keys(ent).length ? '' : 'none';
-      if (!hay) dest.append(h('p', { class: 'nota' }, 'Primero conectá una plataforma con "Agregar integración".'));
+      if (b) b.style.display = Object.keys(ent).length || E.estadisticas ? '' : 'none';
+      if (E.estadisticas) dest.prepend(h('div', { class: 'destino ya' }, h('label', {}, 'Estadísticas de este panel'), h('p', {}, 'Siempre la cuenta. Si no marcás nada más, queda solo acá.')));
+      if (!hay) dest.append(h('p', { class: 'nota' }, 'Para avisar a otra plataforma, conectala con "Agregar integración".'));
     };
     b = h('button', { class: 'b azul', on: { click: function () {
       var a = {}; for (var p in ent) if (ent[p][0].checked) a[p] = ent[p][1].value;
@@ -116,12 +117,22 @@
         conv.length ? h('ul', { class: 'lista' }, conv.map(function (id) {
           var c = E.conversiones[id];
           return h('li', {}, h('button', { class: 'llave', role: 'switch', 'aria-checked': String(!!c.activa), 'aria-label': 'Medir: ' + frase(c), on: { click: function () { pedir({ a: 'prender', id: id, si: !c.activa }); } } }),
-            h('span', { class: 'que' }, h('b', {}, frase(c)), h('span', { class: 'a' }, Object.keys(c.avisar).map(function (p) { return h('span', {}, logo(E.catalogo[p], true), E.catalogo[p].nombre, h('em', {}, codigo(p, c.avisar[p]))); }))),
+            h('span', { class: 'que' }, h('b', {}, frase(c)), h('span', { class: 'a' }, !Object.keys(c.avisar).length && 'Solo en Estadísticas', Object.keys(c.avisar).map(function (p) { return h('span', {}, logo(E.catalogo[p], true), E.catalogo[p].nombre, h('em', {}, codigo(p, c.avisar[p]))); }))),
             h('button', { class: 'b', 'aria-label': 'Editar ' + frase(c), on: { click: function () { conversion(id); } } }, 'Editar'));
         })) : h('div', { class: 'vacio' }, 'Todavía no hay conversiones acá. Por ejemplo: cuando tocan WhatsApp, avisale a Meta.')),
       h('p', { class: 'nota' }, E.tag_manager.id ? 'Este sitio usa Tag Manager (' + E.tag_manager.id + '). Lo que ya mide ahí se reconoce y no se cuenta de nuevo. ' : '',
         h('button', { class: 'b', on: { click: function () { var b = this; b.disabled = true; b.textContent = 'Revisando…'; pedir({ a: 'revisar' }).catch(function (e) { alerta(e.message); b.disabled = false; b.textContent = 'Revisar el sitio de nuevo'; }); } } }, 'Revisar el sitio de nuevo')));
   };
   var alerta = function (t) { raiz.prepend(h('div', { class: 'error', role: 'alert' }, t)); };
-  pedir().then(function () { if (!E.tag_manager.cuando) return pedir({ a: 'revisar' }); }).catch(function (e) { alerta(e.message); });
+  /* desde Estadísticas: ?nueva=whatsapp abre la conversión con eso ya elegido (o la que ya existe) */
+  var pedida = function () {
+    var q = new URLSearchParams(location.search), k = q.get('nueva'), dato = q.get('dato') || '';
+    k = { phone: 'telefono', email: 'mail', form: 'formulario', pv: 'pagina', link: 'boton', outbound: 'salida', booking: 'reserva', calendar: 'calendario' }[k] || k;
+    if (!k || !E.disparadores[k]) return;
+    history.replaceState(null, '', location.pathname);
+    var igual = function (t) { return t.trim().toLowerCase(); };
+    if (!E.disparadores[k].valor) dato = '';
+    conversion(Object.keys(E.conversiones).filter(function (i) { return E.conversiones[i].cuando === k && igual(E.conversiones[i].valor) === igual(dato); })[0], k, dato);
+  };
+  pedir().then(function () { if (!E.tag_manager.cuando) return pedir({ a: 'revisar' }).catch(function (e) { alerta(e.message); }); }).then(pedida).catch(function (e) { alerta(e.message); });
 })();

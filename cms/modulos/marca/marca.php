@@ -217,7 +217,13 @@ function cms_marca_poner(string $html, array $m): string
         foreach ($conf['logos'][$l] ?? [] as $viejo) {
             $cola = ltrim((string) preg_replace('#^/+#', '', $viejo), './');
             $salida = (string) preg_replace_callback('#<img\b[^>]*\bsrc="(?:https?://[^/"]+)?(?:/|(?:\.\./)*)' . preg_quote($cola, '#') . '(?:\?[^"]*)?"[^>]*>#i', static function ($x) use ($url) {
-                $t = (string) preg_replace('/\s(?:srcset|sizes|width|height)="[^"]*"/i', '', $x[0]);
+                $t = (string) preg_replace('/\s(?:srcset|sizes)="[^"]*"/i', '', $x[0]);
+                /* mismo lugar que el logo de antes, sin deformarse: así la cabecera y el pie no se mueven */
+                if (preg_match('/\sheight="(\d+)"/i', $t, $alto) && preg_match('/\swidth="\d+"/i', $t) && !preg_match('/\sstyle=/i', $t)) {
+                    $t = (string) preg_replace('/^<img\b/i', '<img style="height:' . $alto[1] . 'px;object-fit:contain;object-position:left center"', $t);
+                } else {
+                    $t = (string) preg_replace('/\s(?:width|height)="[^"]*"/i', '', $t);
+                }
                 return (string) preg_replace('/\bsrc="[^"]*"/i', 'src="' . $url . '"', $t, 1);
             }, $salida);
         }

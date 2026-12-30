@@ -21,6 +21,27 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 | `robots` | Robots de Google, Bing y las IA que leen el sitio, qué páginas y qué errores; y personas que llegan desde una IA o un buscador. | carpeta `robots/` (un archivo por día) |
 | `variables` | `{{nombre}}` en cualquier texto se cambia por su valor al publicar (también dentro de links, ej. `tel:{{telefono}}`). Un valor puede usar otra variable; lo que no existe queda a la vista. Guardar vuelve a publicar todas las páginas. Cualquier usuario del panel las puede cambiar. | `variables.json` |
 
+| `editorVisual` | Editar las páginas viéndolas. Desde el CMS 0.25.0 es un módulo: se saca y las páginas quedan como están. Los sitios que ya lo usaban lo tienen instalado. | ninguno |
+
+### Editor visual que escribe el HTML (`modulos/editorVisual/literal.php`)
+Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (molde + `cms/data`, o capa).
+- `'editor_html' => true`: escribe el `.html` del servidor. Para sitios que NO se publican desde GitHub.
+- `'editor_html' => 'git'`: guarda cada cambio como un commit en `git_repo` / `git_branch` (`git_path` si el sitio vive en una
+  subcarpeta) y la publicación de siempre lo trae. Nunca escribe en el servidor: el `git pull` siguiente se trabaría. Pide
+  una llave (fine-grained token, solo ese repo, Contents: Read and write): se pega en el Panel → Configuración → Copia en GitHub
+  (se prueba y queda en `cms/data/git.llave`), o va como `git_token` en `config.local.php`. Sin llave avisa y no cambia nada.
+- Cambia solo el pedacito tocado; el resto del archivo queda letra por letra igual. El archivo es la única verdad: no hay
+  contenido guardado aparte. Los estilos van en `<style id="editor-css">` y se enganchan con `data-e`.
+- Las fotos usadas pasan de `cms/uploads` a `assets/subidas` (config `fotos_carpeta`): nada de la página depende de `cms/`.
+- Si alguien publicó otra cosa mientras se editaba, el cambio se aplica sobre lo último. Si tocaron la misma parte, avisa y no pisa.
+- Versiones anteriores: 30 por página, en `cms/data/backups/`. Con GitHub, además, el historial del repo.
+- Variables: `{{precio}}` se escribe con su valor y una marca (`data-v`); al cambiar el valor se actualiza en todas las páginas.
+- Pasar un sitio que usaba el editor anterior: prender la opción, sacar `capa_html` y su regla del `.htaccess`, y Configuración →
+  Buscar páginas: lo guardado en `cms/data` se escribe en las páginas una sola vez (copia en `data/backups/editor-anterior`).
+- Si un programa vuelve a armar las páginas del sitio, tiene que respetar lo editado (ejemplo: `tools/respetar.py` de habi_site).
+- No sirve para páginas PHP (`paginas_php`): esas siguen en capa.
+- Pruebas: `php herramientas/prueba-editor/probar.php` y `php herramientas/prueba-editor/probar.php git`.
+
 ### Estadísticas
 - Al instalar pone `<script src="/cms/modulos/estadisticas/contar.js" defer>` antes de `</body>` en las páginas `.html`
   (y el CMS lo suma al publicar). Desinstalar lo saca. Sitios en PHP o publicados desde GitHub: la etiqueta va en su repo.

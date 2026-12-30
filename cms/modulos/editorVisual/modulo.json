@@ -1,0 +1,7 @@
+{
+  "id": "editorVisual",
+  "nombre": "Editor visual",
+  "descripcion": "Cambiar textos, fotos, links, colores y secciones viendo la página. En los sitios con páginas fijas escribe el cambio adentro del archivo de la página: si se saca el editor, la página queda igual.",
+  "version": "2.0.0",
+  "datos": []
+}

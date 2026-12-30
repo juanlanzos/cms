@@ -28,7 +28,8 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
 - `'editor_html' => true`: escribe el `.html` del servidor. Para sitios que NO se publican desde GitHub.
 - `'editor_html' => 'git'`: guarda cada cambio como un commit en `git_repo` / `git_branch` (`git_path` si el sitio vive en una
   subcarpeta) y la publicación de siempre lo trae. Nunca escribe en el servidor: el `git pull` siguiente se trabaría. Pide
-  `git_token` con permiso de escribir contenido, en `config.local.php`. Sin llave avisa y no cambia nada.
+  una llave (fine-grained token, solo ese repo, Contents: Read and write): se pega en el Panel → Configuración → Copia en GitHub
+  (se prueba y queda en `cms/data/git.llave`), o va como `git_token` en `config.local.php`. Sin llave avisa y no cambia nada.
 - Cambia solo el pedacito tocado; el resto del archivo queda letra por letra igual. El archivo es la única verdad: no hay
   contenido guardado aparte. Los estilos van en `<style id="editor-css">` y se enganchan con `data-e`.
 - Las fotos usadas pasan de `cms/uploads` a `assets/subidas` (config `fotos_carpeta`): nada de la página depende de `cms/`.

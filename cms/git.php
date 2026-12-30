@@ -20,15 +20,37 @@ if (!function_exists('cms_config')) require __DIR__ . '/lib.php';
 function cms_touch(string $rel): void
 {
     $rel = ltrim(str_replace('\\', '/', $rel), '/');
-    if ($rel === '' || str_ends_with($rel, 'users.json') || str_contains($rel, 'data/mcp') || str_contains($rel, '/backups/')) return;
+    if ($rel === '' || str_ends_with($rel, 'users.json') || str_ends_with($rel, 'git.llave') || str_contains($rel, 'data/mcp') || str_contains($rel, '/backups/')) return;
     $GLOBALS['cms_touched'][$rel] = 1;
+}
+
+/** La llave de GitHub pegada en Configuración. Vive en cms/data (no se ve desde la web) y nunca se manda al navegador. */
+function cms_git_llave(): string
+{
+    return trim((string) @file_get_contents(cms_data() . '/git.llave'));
+}
+
+/** Prueba la llave contra GitHub y, si puede escribir en este repo, la guarda. Vacía = se saca. Sube un texto suelto que no queda en ningún lado. */
+function cms_git_guardar_llave(string $llave): void
+{
+    $f = cms_data() . '/git.llave';
+    if ($llave === '') { if (is_file($f)) unlink($f); return; }
+    if (!preg_match('/^(github_pat_|gh[a-z]_)[A-Za-z0-9_]{20,300}$/', $llave)) throw new RuntimeException('Eso no parece una llave de GitHub: empieza con github_pat_. Copiala entera');
+    $repo = trim((string) (cms_config()['git_repo'] ?? ''));
+    if ($repo === '') throw new RuntimeException('Este sitio no tiene un repositorio configurado');
+    $g = ['repo' => $repo, 'token' => $llave];
+    cms_gh_ok(cms_gh($g, 'POST', '/git/blobs', ['content' => base64_encode('prueba de la llave'), 'encoding' => 'base64']), 'probar la llave');
+    $t = $f . '.' . bin2hex(random_bytes(4));
+    if (@file_put_contents($t, $llave) === false) throw new RuntimeException('No se pudo guardar la llave en el servidor');
+    @chmod($t, 0600);
+    rename($t, $f);
 }
 
 function cms_git_conf(): ?array
 {
     $c = cms_config();
     $repo  = trim((string) ($c['git_repo'] ?? ''));
-    $token = trim((string) ($c['git_token'] ?? ''));
+    $token = trim((string) ($c['git_token'] ?? '')) ?: cms_git_llave();
     if ($repo === '' || $token === '' || !preg_match('~^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$~', $repo)) return null;
     return [
         'repo'   => $repo,

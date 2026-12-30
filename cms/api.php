@@ -455,6 +455,12 @@ switch ($action) {
         out(true, ['pages' => $o, 'globals' => $gs]);
 
     /* codigo en todas las paginas (Analytics, Tag Manager…) */
+    case 'git_llave':
+        solo_super($isSuper);
+        try { cms_git_guardar_llave(trim((string) ($in['llave'] ?? ''))); } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        $g = cms_git_conf();
+        out(true, ['git' => $g ? ['repo' => $g['repo'], 'branch' => $g['branch']] : null]);
+
     case 'site_code':
         solo_super($isSuper);
         out(true, cms_site_code());

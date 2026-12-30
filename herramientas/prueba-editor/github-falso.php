@@ -12,7 +12,7 @@ $fuera = function ($x) { header('Content-Type: application/json'); echo json_enc
 $u = explode('?', $_SERVER['REQUEST_URI'])[0];
 $m = $_SERVER['REQUEST_METHOD'];
 $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
-if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer llave-de-prueba') { http_response_code(401); $fuera(['message' => 'Bad credentials']); }
+if (!in_array($_SERVER['HTTP_AUTHORIZATION'] ?? '', ['Bearer llave-de-prueba', 'Bearer github_pat_de_mentira_para_probar_1'], true)) { http_response_code(401); $fuera(['message' => 'Bad credentials']); }
 $u = preg_replace('#^/repos/[^/]+/[^/]+#', '', $u);
 if ($m === 'GET' && preg_match('#^/git/ref/heads/(.+)$#', $u, $x)) $fuera(['object' => ['sha' => trim($git('rev-parse --verify refs/heads/' . escapeshellarg($x[1])))]]);
 if ($m === 'GET' && preg_match('#^/git/commits/(\w+)$#', $u, $x)) $fuera(['tree' => ['sha' => trim($git('rev-parse ' . $x[1] . '^{tree}'))]]);

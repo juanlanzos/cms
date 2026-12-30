@@ -703,7 +703,7 @@ function cms_lit_volver(string $p, string $id, string $quien): void
 function cms_lit_git(array $paginas, string $quien, array $fotos): array
 {
     $g = cms_git_conf();
-    if (!$g) throw new RuntimeException('Falta la llave de GitHub de este sitio: sin ella no se puede guardar. No se cambió nada');
+    if (!$g) throw new RuntimeException('Este sitio todavía no puede guardar en GitHub: prendelo en Site Control o pegá una llave en Configuración. No se cambió nada');
     $ruta = fn(string $r) => ($g['path'] !== '' ? $g['path'] . '/' : '') . $r;
     for ($v = 1; ; $v++) {
         $punta = (string) cms_gh_ok(cms_gh($g, 'GET', '/git/ref/heads/' . $g['branch']), 'leer la rama ' . $g['branch'])['object']['sha'];

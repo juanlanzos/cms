@@ -22,6 +22,10 @@ if ($m === 'GET' && preg_match('#^/git/trees/(\w+)$#', $u, $x)) {
     $fuera(['tree' => $t, 'truncated' => false]);
 }
 if ($m === 'GET' && preg_match('#^/git/blobs/(\w+)$#', $u, $x)) $fuera(['content' => base64_encode($git('cat-file blob ' . $x[1]))]);
+if ($m === 'GET' && preg_match('#^/compare/(.+)\.\.\.(\w+)$#', $u, $x)) {
+    $r = 'refs/heads/' . rawurldecode($x[1]); $punta = trim($git('rev-parse ' . escapeshellarg($r))); $base = trim($git('merge-base ' . $punta . ' ' . $x[2]));
+    $fuera(['status' => $base === $punta ? ($punta === $x[2] ? 'identical' : 'ahead') : 'diverged', 'files' => array_map(fn($f) => ['filename' => $f], array_filter(explode("\0", $git('diff --name-only --no-renames -z ' . $base . ' ' . $x[2]))))]);
+}
 if ($m === 'POST' && $u === '/git/blobs') $fuera(['sha' => trim($git('hash-object -w --stdin', base64_decode($b['content'])))]);
 if ($m === 'POST' && $u === '/git/trees') {
     $env = ['GIT_INDEX_FILE' => sys_get_temp_dir() . '/gf-' . bin2hex(random_bytes(5))];

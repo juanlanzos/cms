@@ -81,6 +81,13 @@ $ok($leer('assets/subidas/foto.jpg') === 'FOTO', 'la foto está en la carpeta de
 
 echo "Estilos\n";
 $a = $leer();
+$antesAncho = $leer();
+$guardar(['0.0.0' => ['ancho' => '940px']]);
+$ok(str_contains($leer(), '{width:940px !important;max-width:100% !important}'), 'un ancho fijo no se sale de la pantalla en el celular');
+$guardar(['0.0.0' => ['ancho' => '940px', 'ancho_max' => '500px']]);
+$ok(str_contains($leer(), 'max-width:500px !important') && !str_contains($leer(), 'max-width:100%'), 'si se elige un ancho máximo, manda ese');
+$guardar(['0.0.0' => []]);
+$ok($leer() === $antesAncho, 'al sacar el ancho, la página queda como estaba');
 $guardar(['0.0.0' => ['color' => '#ff0000', '@m' => ['tamano_letra' => 20]], '0.2' => ['visible' => false, 'animacion' => 'up', 'fondo_imagen' => '/x*/y</style>.jpg']]);
 $b = $leer();
 $ok(preg_match('#<h1 data-e="(\w+)">#', $b, $m) && str_contains($b, '[data-e="' . $m[1] . '"]{color:#ff0000 !important}') && str_contains($b, '@media (max-width:767px)'), 'color y tamaño en celular quedan en la página');

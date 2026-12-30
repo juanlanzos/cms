@@ -10,6 +10,7 @@
 
   var me = document.currentScript;
   var todo = !!me && me.hasAttribute('data-todo'); /* el dueño: se puede elegir cualquier parte */
+  var literal = !!me && me.hasAttribute('data-literal'); /* editor que escribe el HTML */
   var MOBILE_MAX = 767, TABLET_MAX = 1024;
   /* dispositivo elegido en el panel (d, t, m): en el editor los estilos siguen a ese boton,
      no al ancho del marco (que en una pantalla chica puede ser menor a 1024) */
@@ -474,6 +475,7 @@
     if (v.alineacion) c.push('text-align:' + v.alineacion);
     if (v.ancho) c.push('width:' + v.ancho);
     if (v.ancho_max) c.push('max-width:' + v.ancho_max);
+    else if (v.ancho && literal) c.push('max-width:100%'); /* igual que cms_css (lib.php) */
     if (v.alto) c.push('height:' + v.alto);
     else if (v.ancho && tipo === 'imagen') c.push('height:auto');
     if (v.ajuste) c.push('object-fit:' + v.ajuste);

@@ -105,6 +105,7 @@
 .ex-calc .f span { background:#e6f0fb; border-radius:6px; padding:3px 8px; } .ex-calc .f em { font-style:normal; font-weight:700; padding:0 2px; }
 .ex-calc input[type=text], .ex-calc input[type=number], .ex-busca { border:1px solid #d3dce3; border-radius:8px; padding:6px 10px; font-size:13.5px; min-height:34px; box-sizing:border-box; max-width:100%; background:#fff; }
 .ex-tec { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.ex-tec label { font-size:13px; }
 .ex-tec .ex-btn { min-width:36px; }
 @media (max-width:700px) {
   .ex-dos { grid-template-columns:minmax(0,1fr); }

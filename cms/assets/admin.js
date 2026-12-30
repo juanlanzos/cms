@@ -2264,21 +2264,37 @@
 
       /* 4. GitHub */
       var llave = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', placeholder: 'github_pat_…' });
+      var dondeLl = h('input', { type: 'text', spellcheck: 'false', placeholder: S.git ? S.git.repo + '#' + S.git.branch : 'usuario/repositorio#main' });
+      var central = S.git && S.git.central;
       var bLlave = h('button', { class: 'btn primary', on: { click: function () {
         if (!llave.value.trim()) { toast('Pegá la llave primero', true); return; }
         bLlave.disabled = true; toast('Probando la llave con GitHub…');
-        api('git_llave', { llave: llave.value }).then(function (r) { llave.value = ''; S.git = r.git; done('Llave guardada: ya se puede editar ✔'); render(); })
+        api('git_llave', { llave: llave.value, donde: dondeLl.value }).then(function (r) { llave.value = ''; S.git = r.git; done('Llave guardada: ya se puede editar ✔'); render(); })
           .catch(function (e) { toast(e.message, true); }).then(function () { bLlave.disabled = false; });
       } } }, ['Guardar llave']);
+      var cambiar = function (accion, datos, ok) {
+        api(accion, datos).then(function (r) { S.git = r.git; done(ok); render(); }).catch(function (e) { toast(e.message, true); render(); });
+      };
+      var elegir = central && S.git.destinos.length > 1 ? h('select', { on: { change: function () { cambiar('git_donde', { donde: elegir.value }, 'Desde ahora se guarda ahí ✔'); } } },
+        S.git.destinos.map(function (d) { var o = h('option', { value: d, text: d.replace('#', ' · rama ') }); o.selected = d === S.git.repo + '#' + S.git.branch; return o; })) : null;
+      var bSacar = h('button', { class: 'btn', on: { click: function () {
+        if (confirm('¿Sacar la llave propia? El sitio pasa a guardar con la de Site Control, si está prendido ahí.')) cambiar('git_llave', { llave: '' }, 'Llave sacada ✔');
+      } } }, ['Sacar la llave propia']);
       side.appendChild(h('div', { class: 'card' }, [
         h('h4', { text: '4. Copia en GitHub' }),
         S.literal === 'git'
-          ? h('p', { class: 'muted', text: S.git ? 'Cada cambio del editor se guarda en ' + S.git.repo + ' (rama ' + S.git.branch + ') y la publicación de siempre lo trae al sitio.' : 'Falta la llave de GitHub de este sitio: sin ella el editor no puede guardar.' })
+          ? h('p', { class: 'muted', text: S.git ? 'Cada cambio del editor se guarda en ' + S.git.repo + ' (rama ' + S.git.branch + ') ' + (central ? 'con la llave de Site Control' : 'con una llave propia de este sitio') + ', y la publicación de siempre lo trae al sitio.' : 'El editor todavía no puede guardar. Prendelo en Site Control → este sitio → Guardar en GitHub, o pegá acá una llave propia.' })
           : S.git
           ? h('p', { class: 'muted', text: 'Cada vez que se guarda se hace un commit en ' + S.git.repo + ' (rama ' + S.git.branch + ').' })
           : h('p', { class: 'muted', html: 'Desactivado. Para activarlo, completá <code>git_repo</code> y <code>git_token</code> en <code>cms/config.php</code> del servidor.' }),
-        S.literal === 'git' ? h('label', { class: 'field' }, [h('span', { text: S.git ? 'Cambiar la llave' : 'Llave de GitHub' }), llave]) : null,
-        S.literal === 'git' ? bLlave : null
+        elegir ? h('label', { class: 'field' }, [h('span', { text: 'Dónde se guarda' }), elegir]) : null,
+        S.literal === 'git' ? h('details', { open: S.git ? null : 'open' }, [
+          h('summary', { class: 'muted', text: S.git && !central ? 'Cambiar o sacar la llave propia' : 'Usar una llave propia (opcional)' }),
+          h('p', { class: 'muted', text: 'Solo si este sitio tiene que guardar con otra llave o en otro repositorio. Tiene que ser el repositorio desde donde se publica el sitio: si no, los cambios no se ven.' }),
+          h('label', { class: 'field' }, [h('span', { text: 'Repositorio y rama (vacío = el de siempre)' }), dondeLl]),
+          h('label', { class: 'field' }, [h('span', { text: 'Llave de GitHub' }), llave]),
+          h('div', { class: 'row' }, [bLlave, S.git && !central ? bSacar : null])
+        ]) : null
       ]));
 
       /* 5. usuarios y mantenimiento */

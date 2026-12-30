@@ -180,7 +180,7 @@ switch ($action) {
             'types'   => $types,
             'site'    => cms_site_url(),
             'name'    => cms_config()['site_name'],
-            'git'     => cms_git_conf() ? ['repo' => cms_git_conf()['repo'], 'branch' => cms_git_conf()['branch']] : null,
+            'git'     => cms_git_panel(),
             'version' => cms_read_json(cms_data() . '/version.json', ['sha' => '', 'date' => '', 'message' => '']),
             'base'    => cms_version_base(),
             'modulos' => cms_modulos_instalados(),
@@ -457,9 +457,16 @@ switch ($action) {
     /* codigo en todas las paginas (Analytics, Tag Manager…) */
     case 'git_llave':
         solo_super($isSuper);
-        try { cms_git_guardar_llave(trim((string) ($in['llave'] ?? ''))); } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
-        $g = cms_git_conf();
-        out(true, ['git' => $g ? ['repo' => $g['repo'], 'branch' => $g['branch']] : null]);
+        try { cms_git_guardar_llave(trim((string) ($in['llave'] ?? '')), trim((string) ($in['donde'] ?? ''))); } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['git' => cms_git_panel()]);
+
+    /* repositorio donde se guarda, entre los que permite Site Control */
+    case 'git_donde':
+        solo_super($isSuper);
+        $x = trim((string) ($in['donde'] ?? ''));
+        if (!in_array($x, cms_git_destinos(true), true)) out(false, 'Site Control no permite guardar en ese repositorio', 422);
+        cms_git_elegir($x);
+        out(true, ['git' => cms_git_panel()]);
 
     case 'site_code':
         solo_super($isSuper);

@@ -109,7 +109,7 @@ function cms_marco_icono(string $id): string
 function cms_central_url(): string
 {
     $u = trim((string) (cms_config()['central_url'] ?? ''));
-    return preg_match('#^https://[^\s"\'<>]+$#', $u) ? rtrim($u, '/') : 'https://sites-control.habi.ar';
+    return preg_match('#^(https://[^\s"\'<>]+|http://127\.0\.0\.1:\d+)$#', $u) ? rtrim($u, '/') : 'https://sites-control.habi.ar';
 }
 
 /**

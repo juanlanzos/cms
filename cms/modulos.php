@@ -46,6 +46,12 @@ function cms_modulos_instalados(): array
         cms_write_json(cms_modulos_archivo(), ['instalados' => $ya, 'historial' => $ya ? [['fecha' => date('c'), 'quien' => 'automático', 'accion' => 'ya tenía datos: ' . implode(', ', $ya)]] : []]);
     }
     $d = cms_read_json(cms_modulos_archivo(), ['instalados' => []]);
+    /* El editor visual pasó a ser un módulo (CMS 0.24.0): los sitios que ya lo usaban lo tienen instalado. Una sola vez. */
+    if (empty($d['editor_visto']) && isset($disp['editorVisual'])) {
+        $d['editor_visto'] = 1;
+        if ((cms_config()['editor'] ?? true) !== false && !in_array('editorVisual', (array) ($d['instalados'] ?? []), true)) $d['instalados'][] = 'editorVisual';
+        cms_write_json(cms_modulos_archivo(), $d);
+    }
     return array_values(array_filter(array_map('strval', (array) ($d['instalados'] ?? [])), fn($id) => isset($disp[$id])));
 }
 
@@ -76,6 +82,12 @@ function cms_modulos_propios(): array
     }
     usort($o, fn($a, $b) => strcmp($a['nombre'], $b['nombre']));
     return $o;
+}
+
+/** ¿Se puede usar el editor visual? Tiene que estar instalado y el sitio tiene que tener páginas editables. */
+function cms_editor_prendido(): bool
+{
+    return (cms_config()['editor'] ?? true) !== false && cms_modulo_instalado('editorVisual');
 }
 
 /** Lo que ven el panel y Site Control: cada módulo con si está instalado. */
@@ -117,7 +129,7 @@ function cms_modulo_cambiar(string $id, bool $instalar, string $quien): array
     }
     $hist = cms_read_json(cms_modulos_archivo(), [])['historial'] ?? [];
     $hist[] = ['fecha' => date('c'), 'quien' => $quien, 'modulo' => $id, 'accion' => $instalar ? 'instalar' : 'desinstalar'] + ($copia ? ['copia' => $copia] : []);
-    cms_write_json(cms_modulos_archivo(), ['instalados' => array_values(array_unique($inst)), 'historial' => array_slice($hist, -50)]);
+    cms_write_json(cms_modulos_archivo(), ['instalados' => array_values(array_unique($inst)), 'historial' => array_slice($hist, -50), 'editor_visto' => 1]);
     return ['modulos' => cms_modulos_estado(), 'copia' => $copia] + ($aviso !== '' ? ['aviso' => $aviso] : []);
 }
 

@@ -79,7 +79,8 @@ function datos_pagina(string $page): array
     } else {
         $sc = cms_schema_limitado($guardado);
     }
-    return ['schema' => $sc, 'content' => $content, 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page), 'sections' => cms_sections_key($page)];
+    $marca = cms_literal() !== '' ? cms_lit_marca($page) : '';
+    return ['marca' => $marca, 'schema' => $sc, 'content' => $content, 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page), 'sections' => cms_sections_key($page)];
 }
 
 /** "https://dominio.com", para que la foto al compartir lleve la direccion completa. */
@@ -154,6 +155,12 @@ function paginas_faltan(): int
     return $n && is_file($f) && time() - (int) filemtime($f) < 3600 ? 0 : $n;
 }
 
+/* módulo Editor visual sin instalar: el panel sigue con todo lo demás */
+if (!cms_editor_prendido() && in_array($action, ['page', 'save_content', 'make_global', 'suggest_globals', 'module_pages', 'rename_global', 'remove_global',
+    'create_page', 'set_status', 'sections_enable', 'library', 'insert_block', 'delete_page', 'enable_all', 'disable_all', 'pagina_versiones', 'pagina_volver'], true)) {
+    out(false, 'El Editor visual no está instalado en este sitio (Módulos → Editor visual)', 404);
+}
+
 switch ($action) {
 
     /* lo que el panel necesita para arrancar */
@@ -179,7 +186,8 @@ switch ($action) {
             'modulos' => cms_modulos_instalados(),
             'propios' => cms_modulos_propios(),
             'secciones' => secciones_para_panel($user),
-            'editor'  => (cms_config()['editor'] ?? true) !== false,
+            'editor'  => cms_editor_prendido(),
+            'literal' => cms_literal(),
             'faltan'  => $isSuper ? paginas_faltan() : 0,
         ]);
 
@@ -190,6 +198,7 @@ switch ($action) {
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); /* con muchas páginas tarda: que el resto del panel no espere */
         @touch(cms_data() . '/.paginas-buscadas');
         $informe = cms_scan();
+        if (cms_literal() !== '') { try { $informe['pasadas'] = cms_lit_pasar_viejo($who); } catch (Throwable $e) { out(false, $e->getMessage(), 422); } }
         try { cms_modulos_solos(); } catch (Throwable $e) { error_log('CMS módulos: ' . $e->getMessage()); }
         out(true, ['report' => $informe, 'pages' => paginas_para($isSuper), 'globals' => globales_para_panel(),
             'secciones' => secciones_para_panel($user)]);
@@ -217,6 +226,12 @@ switch ($action) {
         };
         if ($isSuper) cms_schema_anotar($page, $schema, array_keys($limpio));
         $limpio = $conservar($limpio);
+        /* editor literal: se escribe adentro del archivo de la pagina */
+        if (cms_literal() !== '') {
+            try { $otras = cms_lit_guardar_contenido($page, $limpio, (string) ($in['marca'] ?? ''), $who); }
+            catch (Throwable $e) { out(false, $e->getMessage(), $e instanceof CmsConflicto ? 409 : 422); }
+            out(true, datos_pagina($page) + ['others' => $otras]);
+        }
         /* lo que el panel tenia al abrir: un modulo (menu, pie) que este panel no toco no pisa
            lo que otra persona guardo mientras tanto desde otra pagina */
         $porGAntes = null;
@@ -256,6 +271,10 @@ switch ($action) {
         $sitio = meta_para_panel($page)['sitio'];
         /* igual a lo que ya dice el sitio: no se guarda, asi sigue al sitio si despues cambia */
         $v = array_filter(meta_limpiar($m, CMS_META), fn($x, $c) => $x !== $sitio[$c], ARRAY_FILTER_USE_BOTH);
+        if (cms_literal() !== '') {
+            try { cms_lit_meta([$page => $v], $who); } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+            out(true, meta_para_panel($page) + ['general' => (object) cms_meta('*')]);
+        }
         foreach (['titulo_solo', 'descripcion_sumar'] as $o) if (!empty($m[$o])) $v[$o] = 1;
         cms_meta_guardar($page, $v);
         cms_publish($page, $who);
@@ -269,8 +288,23 @@ switch ($action) {
         $v = meta_limpiar((array) ($in['meta'] ?? []), ['title' => 80, 'description' => 500, 'og_image' => 500, 'site_name' => 80]);
         /* la foto general reemplaza a la que hoy usa el Inicio (la de siempre del sitio) */
         if (isset($v['og_image'])) $v['og_image_antes'] = meta_para_panel(pagina_inicio(), false)['sitio']['og_image'];
-        cms_meta_guardar('*', $v);
         @set_time_limit(180);
+        if (cms_literal() !== '') {
+            /* se escribe en cada pagina; lo general anterior se saca primero, asi la marca no queda dos veces */
+            $viejo = cms_meta('*');
+            $porPag = [];
+            foreach (array_keys(cms_pages()) as $p) {
+                $s = cms_meta_leer(cms_lit_leer((string) $p));
+                $fin = ' | ' . (string) ($viejo['title'] ?? '');
+                if (isset($viejo['title']) && str_ends_with($s['title'], $fin)) $s['title'] = substr($s['title'], 0, -strlen($fin));
+                if (isset($viejo['description']) && $s['description'] === $viejo['description']) $s['description'] = '';
+                $porPag[(string) $p] = cms_meta_resolver($s, $v, []);
+            }
+            try { $n = cms_lit_meta($porPag, $who); } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+            cms_meta_guardar('*', $v);
+            out(true, meta_todo() + ['cambiaron' => $n]);
+        }
+        cms_meta_guardar('*', $v);
         $r = meta_todo();
         $n = 0;
         foreach ($r['paginas'] as $p => $x) if ($x['final'] !== $antes[$p]) { cms_publish((string) $p, $who); $n++; }
@@ -332,7 +366,7 @@ switch ($action) {
         pagina_ok((string) ($in['from'] ?? ''));
         $GLOBALS['cms_what'] = 'nueva página ' . mb_substr((string) ($in['title'] ?? ''), 0, 60);
         try {
-            $nueva = cms_create_page((string) $in['from'], (string) ($in['title'] ?? ''), (string) ($in['slug'] ?? ''), $who);
+            $nueva = cms_create_page((string) $in['from'], (string) ($in['title'] ?? ''), (string) ($in['slug'] ?? ''), $who, !empty($in['draft']));
             if (!empty($in['draft'])) cms_set_draft($nueva, true, $who);
         }
         catch (Throwable $e) { out(false, $e->getMessage(), 422); }
@@ -386,12 +420,25 @@ switch ($action) {
         } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
         out(true, ['k' => $k] + datos_pagina($page));
 
+    /* editor literal: como era la pagina antes de cada cambio */
+    case 'pagina_versiones':
+        pagina_ok($page);
+        out(true, cms_literal() !== '' ? cms_lit_versiones($page) : []);
+
+    case 'pagina_volver':
+        pagina_ok($page);
+        if (cms_literal() === '') out(false, 'Este sitio no usa el editor nuevo', 422);
+        $GLOBALS['cms_what'] = 'volver atrás ' . titulo($page);
+        try { cms_lit_volver($page, (string) ($in['version'] ?? ''), $who); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, datos_pagina($page));
+
     case 'delete_page':
         pagina_ok($page);
         /* las paginas del sitio original solo las borra el admin principal */
         if (!$isSuper && empty(cms_pages()[$page]['created'])) out(false, 'Solo el admin principal puede borrar páginas del sitio original', 403);
         $GLOBALS['cms_what'] = 'borrar página ' . titulo($page);
-        try { cms_delete_page($page); }
+        try { cms_delete_page($page, $who); }
         catch (Throwable $e) { out(false, $e->getMessage(), 422); }
         out(true, ['pages' => paginas_para($isSuper)]);
 
@@ -417,6 +464,7 @@ switch ($action) {
         $GLOBALS['cms_what'] = 'código del sitio (analytics / tag manager)';
         cms_save_site_code((string) ($in['head'] ?? ''), (string) ($in['body'] ?? ''));
         @set_time_limit(180);
+        if (cms_literal() !== '') { try { out(true, ['pages' => cms_lit_codigo($who)]); } catch (Throwable $e) { out(false, $e->getMessage(), 422); } }
         $n = 0;
         foreach (array_keys(cms_pages()) as $p) { cms_publish((string) $p, $who); $n++; }
         out(true, ['pages' => $n]);

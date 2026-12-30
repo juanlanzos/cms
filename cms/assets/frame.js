@@ -40,6 +40,15 @@
     return t.length > 50 ? t.slice(0, 50) + '…' : t;
   }
 
+  /** El texto como esta escrito. Si el sitio lo muestra en mayusculas por estilo, innerText las devuelve asi y se guardarian. */
+  function escrito(el) {
+    var may = [el].concat(Array.prototype.slice.call(el.querySelectorAll('*'))).some(function (x) { return getComputedStyle(x).textTransform !== 'none'; });
+    if (!may) return '';
+    var c = el.cloneNode(true);
+    Array.prototype.forEach.call(c.querySelectorAll('br'), function (b) { b.replaceWith('\u0001'); });
+    return c.textContent.replace(/\s+/g, ' ').replace(/ ?\u0001 ?/g, '\n').trim();
+  }
+
   function info(el) {
     var cs = getComputedStyle(el);
     var tag = el.tagName.toLowerCase();
@@ -65,7 +74,7 @@
       item: item,
       now: {
         /* innerText viene vacio si la parte esta escondida (menu cerrado): ahi se usa textContent */
-        texto: tag === 'img' ? '' : (el.innerText || el.textContent.replace(/\s+/g, ' ') || '').replace(/\n{3,}/g, '\n\n').trim(),
+        texto: tag === 'img' ? '' : (escrito(el) || el.innerText || el.textContent.replace(/\s+/g, ' ') || '').replace(/\n{3,}/g, '\n\n').trim(),
         enlace: el.getAttribute('href') || '',
         imagen: img ? (img.currentSrc || img.getAttribute('src') || '') : '',
         alt: img ? (img.getAttribute('alt') || '') : '',

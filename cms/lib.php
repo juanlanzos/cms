@@ -1504,7 +1504,8 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null,
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=23');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=24');
+        if (cms_literal() !== '') $js->setAttribute('data-literal', '1');
         if (cms_literal() !== '') cms_lit_fotos_pendientes($doc);
         if ($todo !== null) $js->setAttribute('data-todo', '1');
         $dom['body']->appendChild($js);
@@ -1608,6 +1609,7 @@ function cms_css(array $v, bool $ocultoEnCompu = false, string $tipo = ''): stri
     if (!empty($v['alineacion']))   $c[] = 'text-align:' . $v['alineacion'];
     if (!empty($v['ancho']))        $c[] = 'width:' . $v['ancho'];
     if (!empty($v['ancho_max']))    $c[] = 'max-width:' . $v['ancho_max'];
+    elseif (!empty($v['ancho']) && cms_literal() !== '') $c[] = 'max-width:100%'; /* un ancho fijo no se sale de la pantalla en el celular */
     if (!empty($v['alto']))         $c[] = 'height:' . $v['alto'];
     elseif (!empty($v['ancho']) && $tipo === 'imagen') $c[] = 'height:auto'; /* que no se deforme */
     if (!empty($v['ajuste']))       $c[] = 'object-fit:' . $v['ajuste'];

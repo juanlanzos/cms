@@ -18,7 +18,7 @@ $central = rtrim((string) (cms_config()['central_url'] ?? 'https://sites-control
 $nombres = ['principal' => 'Principal', 'secundario' => 'Secundario', 'texto' => 'Texto', 'textoSuave' => 'Texto suave', 'fondo' => 'Fondo'];
 $preguntas = ['frase' => 'Frase de la marca', 'queHace' => 'Qué hace', 'aQuien' => 'A quién le habla', 'tono' => 'Cómo habla', 'trato' => 'Trato', 'palabrasSi' => 'Palabras que usa', 'palabrasNo' => 'Palabras que evita', 'letras' => 'Tipografías', 'notas' => 'Notas'];
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><title>Marca</title><style>
-.mk{max-width:900px;color:#0E1726}.mk h2{font-size:16px;margin:24px 0 10px}.mk p{color:#5A6475;margin:0 0 12px}
+.mk{max-width:900px;padding:24px;color:#0E1726}.mk h2{font-size:16px;margin:24px 0 10px}.mk p{color:#5A6475;margin:0 0 12px}
 .mk-c{display:flex;flex-wrap:wrap;gap:12px}.mk-i{width:140px;border:1px solid #E3E7EE;border-radius:12px;overflow:hidden;background:#fff;font-size:13px}
 .mk-i i{display:block;height:64px;border-bottom:1px solid #E3E7EE}.mk-i span{display:block;padding:8px 10px}.mk-i b{display:block}
 .mk-l{height:96px;width:240px;display:grid;place-items:center;border:1px solid #E3E7EE;border-radius:12px;padding:16px;background:#fff}.mk-l.osc{background:#1b2430}.mk-l img{max-width:100%;max-height:60px}

@@ -2181,6 +2181,7 @@
     side.appendChild(box);
     side.appendChild(siteCodeCard());
     api('overview').then(function (d) {
+      if (!box.isConnected) return;   /* la pantalla se volvió a armar mientras tanto */
       box.innerHTML = '';
       var pages = Array.isArray(d.pages) ? {} : d.pages;
       var chk = {};
@@ -2262,13 +2263,22 @@
       side.appendChild(gbox);
 
       /* 4. GitHub */
+      var llave = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', placeholder: 'github_pat_…' });
+      var bLlave = h('button', { class: 'btn primary', on: { click: function () {
+        if (!llave.value.trim()) { toast('Pegá la llave primero', true); return; }
+        bLlave.disabled = true; toast('Probando la llave con GitHub…');
+        api('git_llave', { llave: llave.value }).then(function (r) { llave.value = ''; S.git = r.git; done('Llave guardada: ya se puede editar ✔'); render(); })
+          .catch(function (e) { toast(e.message, true); }).then(function () { bLlave.disabled = false; });
+      } } }, ['Guardar llave']);
       side.appendChild(h('div', { class: 'card' }, [
         h('h4', { text: '4. Copia en GitHub' }),
         S.literal === 'git'
           ? h('p', { class: 'muted', text: S.git ? 'Cada cambio del editor se guarda en ' + S.git.repo + ' (rama ' + S.git.branch + ') y la publicación de siempre lo trae al sitio.' : 'Falta la llave de GitHub de este sitio: sin ella el editor no puede guardar.' })
           : S.git
           ? h('p', { class: 'muted', text: 'Cada vez que se guarda se hace un commit en ' + S.git.repo + ' (rama ' + S.git.branch + ').' })
-          : h('p', { class: 'muted', html: 'Desactivado. Para activarlo, completá <code>git_repo</code> y <code>git_token</code> en <code>cms/config.php</code> del servidor.' })
+          : h('p', { class: 'muted', html: 'Desactivado. Para activarlo, completá <code>git_repo</code> y <code>git_token</code> en <code>cms/config.php</code> del servidor.' }),
+        S.literal === 'git' ? h('label', { class: 'field' }, [h('span', { text: S.git ? 'Cambiar la llave' : 'Llave de GitHub' }), llave]) : null,
+        S.literal === 'git' ? bLlave : null
       ]));
 
       /* 5. usuarios y mantenimiento */

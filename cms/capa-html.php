@@ -49,10 +49,17 @@ if ($estado === 404) {
 }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
 try {
+    require_once __DIR__ . '/lib.php';
+    require_once __DIR__ . '/modulos.php';
+    if (cms_modulo_instalado('marca')) { require_once __DIR__ . '/modulos/marca/marca.php'; cms_marca_empezar(); }
+} catch (Throwable $e) {
+    // sin marca: la página sale con sus colores de siempre
+}
+try {
     require_once __DIR__ . '/capa.php';
     cms_capa_empezar();
 } catch (Throwable $e) {
     // sin capa: sale el archivo tal cual
 }
-header('Cache-Control: no-cache');
+if (empty($GLOBALS['cms_marca_puesta']['prueba'])) header('Cache-Control: no-cache');
 readfile($archivo);

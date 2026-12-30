@@ -44,6 +44,7 @@ function cms_panel_secciones(?array $user = null): array
     $sum('General', 'inicio', 'inicio', 'Inicio', 'Todo lo que tiene este sitio.', ['vista' => 'inicio']);
     if (in_array('estadisticas', $mods, true)) $sum('General', 'estadisticas', 'estadisticas', 'Estadísticas', 'Quién visita el sitio, qué mira y de dónde viene.', ['href' => 'modulos/estadisticas/panel.php']);
     if ($editor && $hay) $sum('Sitio', 'editor', 'editor', 'Editor visual', "Cambiá textos, fotos y links de las $hay páginas, viendo la página.", ['vista' => 'main']);
+    if (in_array('marca', $mods, true)) $sum('Sitio', 'marca', 'marca', 'Marca', 'Los logos, los colores y la forma de hablar de la marca.', ['href' => 'modulos/marca/panel.php']);
     if ($editor && $hay) $sum('Sitio', 'paginas', 'paginas', 'Páginas', 'Crear, pasar a borrador o borrar páginas.', ['vista' => 'pages']);
     if (in_array('variables', $mods, true) && $editor) $sum('Sitio', 'variables', 'variables', 'Variables', 'Precios, teléfonos y datos que se repiten, en un solo lugar.', ['vista' => 'variables']);
     if (in_array('blog', $mods, true)) $sum('Sitio', 'blog', 'blog', 'Blog', 'Escribir y publicar notas.', ['vista' => 'blog']);
@@ -83,6 +84,7 @@ function cms_marco_icono(string $id): string
         'inicio' => 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6',
         'editor' => 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
         'paginas' => 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+        'marca' => 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.7-1.3-.7-2.3c0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01',
         'estadisticas' => 'M4 20V10M10 20V4M16 20v-7M22 20H2',
         'robots' => 'M12 4v3M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 12h.01M15 12h.01M9 16h6',
         'blog' => 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4',

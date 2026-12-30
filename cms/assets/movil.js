@@ -16,6 +16,7 @@
   var CORTO = { form: 'Mensajes', editor: 'Editor', robots: 'Robots', medios: 'Fotos' };
   /* otras formas de buscar cada sección */
   var PALABRAS = {
+    marca: 'logo colores color identidad tono',
     estadisticas: 'visitas personas trafico analytics numeros', editor: 'texto foto pagina cambiar link imagen', paginas: 'nueva borrar borrador',
     variables: 'precio telefono direccion horario whatsapp dato', blog: 'nota articulo escribir publicar', medios: 'imagen foto subir galeria',
     form: 'mensaje consulta contacto mail correo recibidos', metadatos: 'google titulo descripcion seo compartir', robots: 'google bing ia chatgpt posicionamiento seo',

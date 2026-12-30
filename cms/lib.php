@@ -202,7 +202,8 @@ function cms_pages(): array { return cms_read_json(cms_data() . '/pages.json', [
 
 function cms_page_ok(string $page): bool { return $page !== '' && isset(cms_pages()[$page]); }
 
-function cms_original_file(string $page): string { return cms_data('originals') . '/' . cms_fname($page); }
+/** El molde de la pagina. Con el editor literal (modulos/editorVisual/literal.php) es el propio archivo del sitio. */
+function cms_original_file(string $page): string { return cms_literal() !== '' ? cms_lit_archivo($page) : cms_data('originals') . '/' . cms_fname($page); }
 
 /**
  * Escanea el sitio. Para cada .html:
@@ -215,6 +216,7 @@ function cms_scan(): array
     $pages  = cms_pages();
     $report = ['nuevas' => [], 'actualizadas' => [], 'sin_cambios' => [], 'borradas' => []];
     $found  = cms_find_html();
+    $literal = cms_literal() !== '';   /* el molde es el archivo: no se copia a ningun lado */
 
     foreach ($found as $rel) {
         $live = cms_site_dir() . '/' . $rel;
@@ -223,13 +225,12 @@ function cms_scan(): array
         $orig = cms_original_file($rel);
 
         if (!isset($pages[$rel]) || !is_file($orig)) {
-            file_put_contents($orig, $html);
-            cms_touch_abs($orig);
+            if (!$literal) { file_put_contents($orig, $html); cms_touch_abs($orig); }
             $pages[$rel] = ['title' => cms_title($html, $rel), 'published' => $hash, 'scanned' => gmdate('c')];
             $report['nuevas'][] = $rel;
         } elseif ($hash !== ($pages[$rel]['published'] ?? '')) {
-            file_put_contents($orig, $html);
-            cms_touch_abs($orig);
+            if (!$literal) { file_put_contents($orig, $html); cms_touch_abs($orig); }
+            else unset($pages[$rel]['php'], $pages[$rel]['url'], $pages[$rel]['draft']);
             $pages[$rel]['title']     = cms_title($html, $rel);
             $pages[$rel]['published'] = $hash;
             $pages[$rel]['scanned']   = gmdate('c');
@@ -242,7 +243,7 @@ function cms_scan(): array
     /* capa HTML (config 'capa_html' => true): las páginas .html no se reescriben al publicar; los cambios se ponen al
        vuelo en cada visita (cms/capa-html.php). Para sitios que se publican desde GitHub o se arman con un programa:
        al volver a publicar el sitio, los cambios del panel no se pierden. */
-    if (!empty(cms_config()['capa_html'])) {
+    if (!$literal && !empty(cms_config()['capa_html'])) {
         foreach ($found as $rel) {
             $pages[$rel]['php'] = true;
             $pages[$rel]['url'] = '/' . preg_replace('#(^|/)index\.html?$#', '$1', $rel);
@@ -255,6 +256,7 @@ function cms_scan(): array
         cms_capa_escanear($pages, $report);
         foreach ($pages as $rel => $p) if (!empty($p['php'])) { $found[] = $rel; $pages[$rel]['count'] = cms_count_parts($rel); }
     }
+    if ($literal) foreach (cms_lit_pendientes() as $rel) if (!in_array($rel, $found, true)) $found[] = $rel;   /* recien creada: todavia no llego */
     foreach (array_keys($pages) as $rel) {
         /* una pagina en borrador no tiene archivo publicado: no se da por borrada */
         if (!in_array($rel, $found, true) && empty($pages[$rel]['draft'])) { unset($pages[$rel]); $report['borradas'][] = $rel; }
@@ -527,7 +529,15 @@ function cms_load(string $page): ?array
         $f = cms_original_file($page);
         if (!is_file($f)) return null;
         $html = (string) file_get_contents($f);
+        /* editor literal: en el panel los estilos se vuelven a armar desde lo que se esta editando */
+        if (cms_literal() !== '') $html = (string) preg_replace([CMS_LIT_CSS_RE, CMS_LIT_ANIM_RE], '', $html);
     }
+    return cms_load_html($html);
+}
+
+/** Lo mismo, desde el HTML. */
+function cms_load_html(string $html): ?array
+{
     $crudo = $html;
 
     $svgs = [];
@@ -593,7 +603,7 @@ function cms_type(DOMElement $el): string
 /* ───────────────────────── armado de la pagina ───────────────────────── */
 
 function cms_schema(string $page): array  { return cms_read_json(cms_data('schema') . '/' . cms_fname($page) . '.json', []); }
-function cms_content(string $page): array { return cms_read_json(cms_data('content') . '/' . cms_fname($page) . '.json', []); }
+function cms_content(string $page): array { if (cms_literal() !== '') return cms_split(cms_lit_contenido(cms_lit_leer($page)))[0]; return cms_read_json(cms_data('content') . '/' . cms_fname($page) . '.json', []); }
 
 /**
  * Direccion "de molde" de una parte. Las copias de un bloque se llaman como el
@@ -694,6 +704,7 @@ function cms_schema_all(string $page, ?array $ids = null): array
 
 function cms_content_all(string $page, ?array $ids = null): array
 {
+    if (cms_literal() !== '') return cms_lit_contenido(cms_lit_leer($page));   /* lo que ya esta escrito en el archivo */
     $out = cms_content($page);
     $gl  = cms_globals();
     foreach ($ids ?? cms_page_globals($page) as $id) $out += (array) ($gl[$id]['content'] ?? []);
@@ -811,7 +822,7 @@ function cms_make_global(string $page, string $k, string $label): string
     /* lo que la pagina tenia habilitado ahi adentro ya no aplica */
     $quitar = fn(array $a) => array_filter($a, fn($x) => (string) $x !== $k && !str_starts_with(cms_base_key((string) $x), $k . '.'), ARRAY_FILTER_USE_KEY);
     cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $quitar(cms_schema($page)));
-    cms_write_json(cms_data('content') . '/' . cms_fname($page) . '.json', $quitar(cms_content($page)));
+    if (cms_literal() === '') cms_write_json(cms_data('content') . '/' . cms_fname($page) . '.json', $quitar(cms_content($page)));
     return $id;
 }
 
@@ -970,12 +981,18 @@ function cms_meta_leer(string $html): array
 /** Pone los metadatos en el <head>. Solo toca los que cambian; si no cambia ninguno, devuelve el HTML igual. */
 function cms_meta_poner(string $html, string $page): string
 {
-    $corte = cms_meta_corte($html);
     $gen = cms_meta('*');
     $pag = cms_meta($page);
-    if ((!$gen && !$pag) || !$corte) return $html;
-    $sitio = cms_meta_leer($html);
-    $v = array_diff_assoc(cms_meta_resolver($sitio, $gen, $pag), $sitio);
+    if (!$gen && !$pag) return $html;
+    return cms_meta_cambiar($html, cms_meta_resolver(cms_meta_leer($html), $gen, $pag));
+}
+
+/** Escribe en el <head> los metadatos que sean distintos de los que ya tiene. */
+function cms_meta_cambiar(string $html, array $v): string
+{
+    $corte = cms_meta_corte($html);
+    if (!$corte) return $html;
+    $v = array_diff_assoc($v, cms_meta_leer($html));
     if (!$v) return $html;
     $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     $quien = [];
@@ -1030,7 +1047,7 @@ function cms_slug(string $s): string
  * Crea una pagina nueva copiando otra: mismo diseño, mismas partes
  * habilitadas y mismos contenidos. Despues se cambia lo que haga falta.
  */
-function cms_create_page(string $from, string $title, string $slug, string $who): string
+function cms_create_page(string $from, string $title, string $slug, string $who, bool $borrador = false): string
 {
     if (!cms_page_ok($from)) throw new RuntimeException('Elegí la página de base');
     $title = trim(mb_substr($title, 0, 120));
@@ -1061,6 +1078,26 @@ function cms_create_page(string $from, string $title, string $slug, string $who)
         return $m[1] . $origen . '/' . $url;
     }, $html, 1);
 
+    if (cms_literal() !== '') {
+        cms_write_json(cms_data('schema') . '/' . cms_fname($dest) . '.json', cms_schema($from));
+        $pages = cms_pages();
+        $pages[$dest] = ['title' => $title, 'scanned' => gmdate('c'), 'created' => gmdate('c'), 'created_by' => $who, 'from' => $from] + ($borrador ? ['draft' => true] : []);
+        ksort($pages);
+        cms_write_json(cms_data() . '/pages.json', $pages);
+        try {
+            if ($borrador) cms_lit_poner(cms_lit_archivo($dest), $html);
+            else cms_lit_guardar([$dest => fn(string $hoy): string => $hoy === '' ? $html : throw new RuntimeException('Ya existe una página en /' . $slug . '/')], $who);
+        } catch (Throwable $e) {
+            unset($pages[$dest]);
+            cms_write_json(cms_data() . '/pages.json', $pages);
+            throw $e;
+        }
+        $pages = cms_pages();
+        $pages[$dest]['count'] = cms_count_parts($dest);
+        cms_write_json(cms_data() . '/pages.json', $pages);
+        return $dest;
+    }
+
     $live = cms_site_dir() . '/' . $dest;
     if (!is_dir(dirname($live))) mkdir(dirname($live), 0755, true);
     file_put_contents(cms_original_file($dest), $html);
@@ -1087,12 +1124,21 @@ function cms_create_page(string $from, string $title, string $slug, string $who)
 }
 
 /** Borra una pagina creada desde el panel. Las del sitio original no se borran. */
-function cms_delete_page(string $page): void
+function cms_delete_page(string $page, string $who = ''): void
 {
     $pages = cms_pages();
     if (!isset($pages[$page])) throw new RuntimeException('Página desconocida');
     if (cms_is_home($page) || preg_match('#^404\.html?$#i', $page)) throw new RuntimeException('La página de inicio y la de error no se pueden borrar');
     if (!empty($pages[$page]['php'])) throw new RuntimeException('Las páginas PHP se sacan de la lista en config.php (paginas_php); el CMS no borra archivos PHP');
+    if (cms_literal() !== '') {
+        cms_lit_guardar([$page => null], $who);
+        $f = cms_data('schema') . '/' . cms_fname($page) . '.json';
+        if (is_file($f)) unlink($f);
+        $pages = cms_pages();
+        unset($pages[$page]);
+        cms_write_json(cms_data() . '/pages.json', $pages);
+        return;
+    }
     $live = cms_site_dir() . '/' . $page;
     $bdir = cms_data('backups/' . cms_fname($page));
     if (is_file($live)) { copy($live, $bdir . '/' . gmdate('Ymd-His') . '-borrada.html'); unlink($live); cms_touch_abs($live); }
@@ -1458,7 +1504,8 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null,
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=22');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=23');
+        if (cms_literal() !== '') cms_lit_fotos_pendientes($doc);
         if ($todo !== null) $js->setAttribute('data-todo', '1');
         $dom['body']->appendChild($js);
     }
@@ -1472,6 +1519,11 @@ function cms_apply_list(DOMElement $list, string $k, ?array $items, bool $marcar
     if ($items === null) {
         $items = [];
         foreach (array_keys($kids) as $i) $items[] = ['src' => $i, 'id' => ''];
+    }
+    /* mismo orden de siempre: no se mueve nada (si hay texto suelto entre los bloques, "Inicio / Servicios", se desarmaba) */
+    if (array_map(fn($it) => [(int) ($it['src'] ?? -1), (string) ($it['id'] ?? '')], $items) === array_map(fn($i) => [$i, ''], array_keys($kids))) {
+        if ($marcar) foreach (array_values($kids) as $pos => $n) { $n->setAttribute('data-cms-list', $k); $n->setAttribute('data-cms-item', (string) $pos); }
+        return;
     }
     $usados = [];
     $nuevos = [];
@@ -1651,6 +1703,8 @@ const CMS_KEYFRAMES = '@keyframes cms-a-fade{from{opacity:0}to{opacity:1}}'
 /** Escribe el HTML final encima del archivo del sitio, con copia de seguridad. */
 function cms_publish(string $page, string $who): void
 {
+    /* editor literal: cada cambio ya se escribio en el archivo (cms_lit_guardar) */
+    if (cms_literal() !== '') return;
     /* en borrador se guarda todo pero no se escribe el archivo publico */
     if (!empty(cms_pages()[$page]['draft'])) return;
     /* página PHP: no hay archivo que escribir, los cambios se ponen en cada visita (cms/capa.php) */
@@ -1690,6 +1744,7 @@ function cms_touch_abs(string $abs): void
 
 require_once __DIR__ . '/git.php';
 require_once __DIR__ . '/modulos.php';
+require_once __DIR__ . '/modulos/editorVisual/literal.php';
 
 /* ───────────────────────── borrador / activa ───────────────────────── */
 
@@ -1708,6 +1763,24 @@ function cms_set_draft(string $page, bool $draft, string $who): void
         throw new RuntimeException('La página de inicio y la de error no pueden pasar a borrador');
     }
     if (!empty($pages[$page]['php'])) throw new RuntimeException('Las páginas PHP no pasan a borrador desde el CMS');
+    if (cms_literal() !== '') {
+        if ($draft === !empty($pages[$page]['draft'])) return;
+        $html = cms_lit_leer($page);
+        if ($draft) {
+            cms_lit_guardar([$page => null], $who);
+            $pages = cms_pages();
+            $pages[$page]['draft'] = true;
+            cms_write_json(cms_data() . '/pages.json', $pages);
+            cms_lit_poner(cms_lit_archivo($page), $html);
+        } else {
+            unset($pages[$page]['draft']);
+            cms_write_json(cms_data() . '/pages.json', $pages);
+            try { cms_lit_guardar([$page => fn() => $html], $who); }
+            catch (Throwable $e) { $pages[$page]['draft'] = true; cms_write_json(cms_data() . '/pages.json', $pages); throw $e; }
+            @unlink(cms_data('originals') . '/' . cms_fname($page));
+        }
+        return;
+    }
     $live = cms_site_dir() . '/' . $page;
     if ($draft) {
         if (is_file($live)) {
@@ -1732,6 +1805,12 @@ function cms_set_draft(string $page, bool $draft, string $who): void
 /** Que modulos estan apagados en una pagina. */
 function cms_hidden_modules(string $page): array
 {
+    if (cms_literal() !== '') {
+        /* escrito en la pagina: la parte comun con "Mostrar" apagado */
+        $o = [];
+        foreach (cms_lit_contenido(cms_lit_leer($page)) as $k => $v) if (($v['visible'] ?? true) === false && preg_match('#^g-([a-z0-9]+)/0$#', (string) $k, $m)) $o[] = $m[1];
+        return $o;
+    }
     $h = cms_pages()[$page]['hide'] ?? [];
     return is_array($h) ? array_values(array_map('strval', $h)) : [];
 }
@@ -1740,6 +1819,19 @@ function cms_hidden_modules(string $page): array
 function cms_set_module_pages(string $id, array $usar, string $who): int
 {
     if (!isset(cms_globals()[$id])) throw new RuntimeException('No existe ese módulo');
+    if (cms_literal() !== '') {
+        $k = 'g-' . $id . '/0';
+        $todo = [];
+        foreach ($usar as $p => $on) $todo[(string) $p] = function (string $h) use ($k, $on): string {
+            if (!isset(cms_lit_abrir($h)['map'][$k])) return $h;
+            $v = cms_lit_contenido($h)[$k] ?? [];
+            if ($on === (($v['visible'] ?? true) !== false)) return $h;
+            unset($v['visible']);
+            if (!$on) $v['visible'] = false;
+            return cms_lit_escribir($h, [$k => ['est' => $v ?: null]]);
+        };
+        return count(cms_lit_guardar($todo, $who));
+    }
     $pages = cms_pages();
     $cambio = [];
     foreach ($usar as $p => $on) {
@@ -1803,7 +1895,8 @@ function cms_sections_key(string $page): string
         if (substr_count($k, '.') > 1 || $n < 3) continue;
         $bloques = 0;
         foreach (cms_children($el) as $c) if (in_array(strtolower($c->tagName), ['section', 'article', 'div'], true)) $bloques++;
-        if ($bloques >= 3 && $bloques > $max) { $max = $bloques; $mejor = $k; }
+        /* que sea el cuerpo de la pagina y no un adorno con muchas cajas (el fondo del encabezado) */
+        if ($bloques >= 3 && $bloques > $max && strlen(trim($el->textContent)) * 3 > strlen(trim($dom['body']->textContent))) { $max = $bloques; $mejor = $k; }
     }
     return $mejor;
 }
@@ -1934,6 +2027,7 @@ function cms_part_html(string $page, string $k): string
  */
 function cms_insert_block(string $page, string $html, ?int $after, ?array $src, string $who, ?array $afterItem = null): string
 {
+    if (cms_literal() !== '') return cms_lit_insertar($page, $html, $after, $src, $who, $afterItem);
     $L = cms_enable_sections($page);
     $dom = cms_load($page);
     $cont = cms_keymap($dom)[$L] ?? null;

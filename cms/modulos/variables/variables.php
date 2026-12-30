@@ -97,6 +97,8 @@ function cms_variables_usos(): array
     $usos = [];
     foreach (array_keys(cms_pages()) as $p) {
         $c = json_encode(cms_content_all($p, null), JSON_UNESCAPED_UNICODE) . (string) @file_get_contents(cms_original_file($p));
+        /* editor literal: el valor ya está escrito, con su marca */
+        if (preg_match_all('/data-v="([a-z0-9_-]+)"/', (string) $c, $mv)) foreach (array_unique($mv[1]) as $n) $usos[$n][] = $p;
         if (preg_match_all('/\{\{\s*([a-z0-9_-]+)\s*\}\}/i', (string) $c, $mm)) {
             foreach (array_unique(array_map('strtolower', $mm[1])) as $n) $usos[$n][] = $p;
         }
@@ -107,6 +109,7 @@ function cms_variables_usos(): array
 /** Vuelve a publicar todas las páginas del CMS (después de cambiar un valor). */
 function cms_variables_republicar(string $quien): int
 {
+    if (cms_literal() !== '') return cms_lit_variables_todas($quien);
     $n = 0;
     foreach (array_keys(cms_pages()) as $p) { cms_publish($p, $quien); $n++; }
     return $n;

@@ -320,6 +320,7 @@
       S.user = d.user; S.name = d.name; S.catalog = d.catalog; S.types = d.types; S.site = d.site; S.version = d.version;
       S.globals = Array.isArray(d.globals) ? {} : (d.globals || {}); S.git = d.git; S.modulos = d.modulos || []; S.propios = d.propios || []; S.secciones = d.secciones || null;
       S.editor = d.editor !== false;
+      S.literal = d.literal || '';   /* editor nuevo: cada cambio se escribe en el archivo de la página */
       if (!S.editor) document.getElementById('app').classList.add('sin-editor');
       fillPages(d.pages);
       /* el panel arranca en el Inicio, o en la sección del link (#robots, #editor…) */
@@ -397,6 +398,7 @@
       S.pageGlobals = d.globals || [];
       S.hidden = d.hidden || [];
       S.sectionsKey = d.sections || '';
+      S.marca = d.marca || '';
       if (Array.isArray(S.schema)) S.schema = {};
       if (Array.isArray(S.content)) S.content = {};
       if (Array.isArray(S.lists)) S.lists = {};
@@ -418,7 +420,7 @@
     if (!S.page) return;
     try {
       if (!S.dirty) { localStorage.removeItem(draftKey()); return; }
-      localStorage.setItem(draftKey(), JSON.stringify({ t: Date.now(), base: hash(S.savedContent), schema: S.schema, content: S.content }));
+      localStorage.setItem(draftKey(), JSON.stringify({ t: Date.now(), base: hash(S.savedContent), marca: S.marca, schema: S.schema, content: S.content }));
     } catch (e) { /* sin almacenamiento o lleno: no se guarda */ }
   }
   function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (e) { /* sin almacenamiento */ } }
@@ -448,6 +450,7 @@
       h('div', { class: 'row2' }, [
         h('button', { class: 'btn primary small', on: { click: function () {
           S.schema = Object.assign({}, d.schema, S.schema); S.content = d.content; S.draft = null;
+          if (S.literal && d.marca) S.marca = d.marca;
           S.sel = null;
           setDirty(true);
           refresh();
@@ -784,6 +787,34 @@
     if (dc) side.insertBefore(dc, side.firstChild);
     var st = pageStatus();
     if (st) side.insertBefore(st, bar);
+    if (S.literal) side.insertBefore(cardVersiones(), st || bar);
+  }
+
+  /** Editor nuevo: la página como era antes de cada cambio, para volver atrás. */
+  function cardVersiones() {
+    var box = h('div', { class: 'card' });
+    var btn = h('button', { class: 'btn', on: { click: function () {
+      btn.disabled = true;
+      api('pagina_versiones').then(function (l) {
+        box.innerHTML = '';
+        box.appendChild(h('h4', { text: 'Versiones anteriores' }));
+        if (!l.length) { box.appendChild(h('p', { class: 'muted', text: 'Todavía no hay cambios hechos desde el editor en esta página.' })); return; }
+        box.appendChild(h('p', { class: 'muted small', text: 'Cómo era la página antes de cada cambio. La de ahora también queda guardada.' }));
+        l.slice(0, 15).forEach(function (v) {
+          box.appendChild(h('div', { class: 'urow' }, [
+            h('span', { text: new Date(v.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) + (v.quien ? ' · ' + v.quien : '') }),
+            h('button', { class: 'btn small', on: { click: function (e) {
+              if (!confirm((S.dirty ? 'Lo que cambiaste y no publicaste se pierde.\n\n' : '') + '¿Volver la página a como era antes de ese cambio?')) return;
+              e.target.disabled = true;
+              api('pagina_volver', { version: v.id }).then(function () { done('La página volvió a esa versión ✔'); clearDraft(); loadPage(); })
+                .catch(function (er) { toast(er.message, true); e.target.disabled = false; });
+            } } }, ['Volver a esta'])
+          ]));
+        });
+      }).catch(function (e) { toast(e.message, true); btn.disabled = false; });
+    } } }, ['Versiones anteriores']);
+    box.appendChild(btn);
+    return box;
   }
 
   /** Encabezado de la columna del editor. volver = que hace la flecha (si hay a donde volver). */
@@ -1015,9 +1046,15 @@
     S.saving = true;
     topButtons();
     var orig = S.savedContent ? JSON.parse(S.savedContent) : null;
-    api('save_content', { content: JSON.parse(con), orig: orig, schema: partesNuevas() }).then(function (d) {
+    api('save_content', { content: JSON.parse(con), orig: orig, schema: partesNuevas(), marca: S.marca }).then(function (d) {
+      S.marca = d.marca || '';
       var nuevo = Array.isArray(d.content) ? {} : d.content;
       S.lists = Array.isArray(d.lists) ? {} : (d.lists || {});
+      if (S.literal && JSON.stringify(S.content) !== con && con.indexOf('"_items"') >= 0) {
+        /* se movieron secciones: las partes ya tienen otro lugar, así que se vuelve a leer la página */
+        toast('Publicado lo anterior ✔ Lo último que tocaste mientras se guardaba hay que hacerlo de nuevo', true);
+        clearDraft(); loadPage(); return;
+      }
       if (JSON.stringify(S.content) !== con) {
         /* se siguio editando mientras se guardaba: lo guardado queda como base y lo nuevo sigue pendiente */
         S.savedContent = JSON.stringify(nuevo);
@@ -1084,6 +1121,7 @@
         var Lk = d.sections || S.sectionsKey;
         var src = parseInt(String(d.k).split('.').pop(), 10);
         var its = (d.content && d.content[Lk] && d.content[Lk]._items) || [];
+        if (!its.length) its = (d.lists && d.lists[Lk]) || [];
         var pos = its.findIndex(function (x) { return x.src === src && !x.id; });
         S.insertAfter = null;
         S.scrollItem = { list: Lk, pos: pos };
@@ -2143,6 +2181,7 @@
     side.appendChild(box);
     side.appendChild(siteCodeCard());
     api('overview').then(function (d) {
+      if (!box.isConnected) return;   /* la pantalla se volvió a armar mientras tanto */
       box.innerHTML = '';
       var pages = Array.isArray(d.pages) ? {} : d.pages;
       var chk = {};
@@ -2224,11 +2263,22 @@
       side.appendChild(gbox);
 
       /* 4. GitHub */
+      var llave = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', placeholder: 'github_pat_…' });
+      var bLlave = h('button', { class: 'btn primary', on: { click: function () {
+        if (!llave.value.trim()) { toast('Pegá la llave primero', true); return; }
+        bLlave.disabled = true; toast('Probando la llave con GitHub…');
+        api('git_llave', { llave: llave.value }).then(function (r) { llave.value = ''; S.git = r.git; done('Llave guardada: ya se puede editar ✔'); render(); })
+          .catch(function (e) { toast(e.message, true); }).then(function () { bLlave.disabled = false; });
+      } } }, ['Guardar llave']);
       side.appendChild(h('div', { class: 'card' }, [
         h('h4', { text: '4. Copia en GitHub' }),
-        S.git
+        S.literal === 'git'
+          ? h('p', { class: 'muted', text: S.git ? 'Cada cambio del editor se guarda en ' + S.git.repo + ' (rama ' + S.git.branch + ') y la publicación de siempre lo trae al sitio.' : 'Falta la llave de GitHub de este sitio: sin ella el editor no puede guardar.' })
+          : S.git
           ? h('p', { class: 'muted', text: 'Cada vez que se guarda se hace un commit en ' + S.git.repo + ' (rama ' + S.git.branch + ').' })
-          : h('p', { class: 'muted', html: 'Desactivado. Para activarlo, completá <code>git_repo</code> y <code>git_token</code> en <code>cms/config.php</code> del servidor.' })
+          : h('p', { class: 'muted', html: 'Desactivado. Para activarlo, completá <code>git_repo</code> y <code>git_token</code> en <code>cms/config.php</code> del servidor.' }),
+        S.literal === 'git' ? h('label', { class: 'field' }, [h('span', { text: S.git ? 'Cambiar la llave' : 'Llave de GitHub' }), llave]) : null,
+        S.literal === 'git' ? bLlave : null
       ]));
 
       /* 5. usuarios y mantenimiento */
@@ -2542,6 +2592,7 @@
     inicio: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6',
     editor: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
     paginas: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+    marca: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.7-1.3-.7-2.3c0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01',
     estadisticas: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     robots: 'M12 4v3M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 12h.01M15 12h.01M9 16h6',
     blog: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4',

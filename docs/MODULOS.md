@@ -38,6 +38,27 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 - `{{whatsapp}}` toma el número cargado (hace falta el módulo Variables). Los links escritos a mano no cambian solos.
 - Sitios en PHP o publicados desde GitHub: sumar `CMS_INTEGRACIONES_TAG` (`instalar.php`) antes de `</body>`.
 
+| `editorVisual` | Editar las páginas viéndolas. Desde el CMS 0.25.0 es un módulo: se saca y las páginas quedan como están. Los sitios que ya lo usaban lo tienen instalado. | ninguno |
+
+### Editor visual que escribe el HTML (`modulos/editorVisual/literal.php`)
+Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (molde + `cms/data`, o capa).
+- `'editor_html' => true`: escribe el `.html` del servidor. Para sitios que NO se publican desde GitHub.
+- `'editor_html' => 'git'`: guarda cada cambio como un commit en `git_repo` / `git_branch` (`git_path` si el sitio vive en una
+  subcarpeta) y la publicación de siempre lo trae. Nunca escribe en el servidor: el `git pull` siguiente se trabaría. Pide
+  una llave (fine-grained token, solo ese repo, Contents: Read and write): se pega en el Panel → Configuración → Copia en GitHub
+  (se prueba y queda en `cms/data/git.llave`), o va como `git_token` en `config.local.php`. Sin llave avisa y no cambia nada.
+- Cambia solo el pedacito tocado; el resto del archivo queda letra por letra igual. El archivo es la única verdad: no hay
+  contenido guardado aparte. Los estilos van en `<style id="editor-css">` y se enganchan con `data-e`.
+- Las fotos usadas pasan de `cms/uploads` a `assets/subidas` (config `fotos_carpeta`): nada de la página depende de `cms/`.
+- Si alguien publicó otra cosa mientras se editaba, el cambio se aplica sobre lo último. Si tocaron la misma parte, avisa y no pisa.
+- Versiones anteriores: 30 por página, en `cms/data/backups/`. Con GitHub, además, el historial del repo.
+- Variables: `{{precio}}` se escribe con su valor y una marca (`data-v`); al cambiar el valor se actualiza en todas las páginas.
+- Pasar un sitio que usaba el editor anterior: prender la opción, sacar `capa_html` y su regla del `.htaccess`, y Configuración →
+  Buscar páginas: lo guardado en `cms/data` se escribe en las páginas una sola vez (copia en `data/backups/editor-anterior`).
+- Si un programa vuelve a armar las páginas del sitio, tiene que respetar lo editado (ejemplo: `tools/respetar.py` de habi_site).
+- No sirve para páginas PHP (`paginas_php`): esas siguen en capa.
+- Pruebas: `php herramientas/prueba-editor/probar.php` y `php herramientas/prueba-editor/probar.php git`.
+
 ### Estadísticas
 - Al instalar pone `<script src="/cms/modulos/estadisticas/contar.js" defer>` antes de `</body>` en las páginas `.html`
   (y el CMS lo suma al publicar). Desinstalar lo saca. Sitios en PHP o publicados desde GitHub: la etiqueta va en su repo.
@@ -261,3 +282,43 @@ panel con los permisos de la persona.
 El encabezado del panel muestra el logo del sitio (en vez del ícono genérico); tocarlo abre el sitio.
 Se elige en `cms/config.php` con `'logo' => '/ruta/al/logo.svg'` (desde la raíz del sitio, versión para fondo claro).
 Si no está, el panel busca `logo.svg|png|webp` en la raíz, `assets/`, `assets/img/`, `img/` e `images/`; si no encuentra nada, queda el ícono de siempre.
+
+## Marca (0.26.0)
+
+Los logos, los colores y la forma de hablar de cada sitio. **Se carga en un solo lugar: Site Control → Marca.** En el Panel del
+sitio se ve, y el botón lleva a Site Control: así nunca hay dos versiones que se pisen.
+
+- **Instalarlo no cambia nada.** Sin una marca publicada la página sale igual, byte por byte.
+- Site Control manda la marca firmada (`central.php`, acción `marca`: leer, probar, publicar, quitar). El sitio guarda su copia en
+  `cms/data/marca.json` y los logos en `cms/uploads/marca/`. En las visitas no se le pregunta nada a Site Control.
+- Al salir la página se agrega una hoja mínima, `<style id="marca">:root{…}</style>`, solo con los colores cambiados. No es un
+  archivo más para bajar. No toca títulos, textos ni datos para Google. Si algo falla, sale la página como siempre.
+- **Probar**: deja una versión que ve solo quien tiene el link (`?marca_prueba=…`, 24 horas, los buscadores no la guardan).
+- **Desinstalar**: la marca y los logos van a la copia y el sitio vuelve a su hoja de estilos.
+- Otros módulos leen la marca con `cms_marca_leer()` (`colores`, `logos`, `datos`: frase, tono, trato, palabras…).
+
+Para sumarlo a un sitio, en su `cms/config.php` se dice qué variable de su hoja de estilos es cada color:
+
+```php
+'marca' => [
+    'css'       => 'css/styles.css',
+    'variables' => ['--primary' => 'principal', '--primary-dark' => 'principal:-15', '--primary-rgb' => 'principal:rgb', '--ink' => 'texto'],
+    'logos'     => ['claro' => ['/assets/img/logo-color.svg'], 'oscuro' => ['/assets/img/logo-blanco.svg']],
+    'pares'     => [['#FFFFFF', 'principal'], ['texto', 'fondo']],
+],
+```
+
+`pares` dice qué color va arriba de cuál: Site Control avisa si no se lee. Un sitio con los colores escritos a mano en su hoja
+primero los pasa a variables con el mismo valor (se tiene que ver igual). El sitio tiene que usar la capa (`capa-html.php`) o el puente (`puente.php`).
+
+Si las páginas salen directo del archivo (config `'editor_html'`, como Habi), al final del `.htaccess` va esta regla. Sin una
+marca publicada no hace nada y la página sale del archivo; al quitar la marca o desinstalar el módulo se apaga sola:
+
+```apache
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{REQUEST_URI} !^/(cms|panel)/
+RewriteCond %{REQUEST_URI} (/|\.html)$
+RewriteCond %{DOCUMENT_ROOT}/cms/data/marca.json -f [OR]
+RewriteCond %{QUERY_STRING} (^|&)marca_prueba=
+RewriteRule ^ /cms/capa-html.php [L]
+```

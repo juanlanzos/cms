@@ -51,6 +51,9 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
   como imagen; el informe muestra el código para pegar (Rezdy) y une cada venta con la visita que la trajo.
 - Lo viejo sigue: los días con el contador anterior (`.json`) se suman igual en el resumen, y si llega un aviso del
   `contar.js` viejo (página en caché) se cuenta como antes (`viejo.php`).
+- **Publicidad y buscadores** (segunda pestaña del informe, solo Admin principal, CMS 0.24.0): inversión, ventas, contactos, campañas, visitas de
+  Analytics, clics y búsquedas de Google. Lo manda Site Control (`central.php`, acción `numeros`) ya filtrado para este sitio; acá no hay claves.
+  Se guarda en `cms/data/numeros.json` (no se sube a GitHub). Sin cuentas asignadas en Site Control, la pestaña no aparece.
 - San Blas: `config.php` → `'estadisticas_traer' => 'stats/data'` hace que al instalar se copien una vez sus datos (mismo formato) y el navegador pasa sus
   `sba_v/sba_s` a `cms_v/cms_s`, así nadie cuenta como persona nueva.
 
@@ -121,6 +124,7 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 Site Control manda `POST { "pase": "…" }`, con el mismo pase firmado que usan las tiendas
 (HMAC-SHA256 con el secreto, vence en 60 s, sirve una sola vez). Acciones:
 - `estado`: versión del CMS, si hay una nueva y los módulos.
+- `numeros`: guarda la publicidad y los buscadores del sitio (campo `datos`; el pase lleva `h`, su sha256).
 - `actualizar`: baja la última versión (igual que el botón ⟳ Actualizar).
 - `modulo`: instala (`i: true`) o desinstala (`i: false`) el módulo `m`.
 

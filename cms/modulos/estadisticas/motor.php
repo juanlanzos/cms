@@ -9,7 +9,7 @@
  * Cada renglon de cms/data/estadisticas/AAAA-MM-DD.jsonl es un aviso:
  *   t=pv  pagina vista (con fuente, utm, pais, dispositivo...)
  *   t=end tiempo que la pagina estuvo visible (ms)
- *   t=ev  clic de contacto (whatsapp, instagram, phone, email, booking, form, outbound)
+ *   t=ev  algo que hizo la persona (CMS_EST_EVENTOS): k = qué, h = detalle (texto del botón, link, archivo…)
  * v = visitante (numero al azar del navegador), s = visita, n = numero de pagina en la visita.
  */
 declare(strict_types=1);
@@ -27,6 +27,11 @@ define('CMS_EST_DIR', dirname(__DIR__, 2) . '/data/estadisticas');
 })();
 const CMS_EST_MAX_DIA  = 50 * 1024 * 1024;   // tope por dia, por si alguien abusa del contador
 const CMS_EST_GUARDAR  = 400;                 // dias que se guardan los archivos
+/* Lo que contar.js puede avisar. Los primeros ocho existen desde siempre; el resto, desde la versión 1.3. */
+const CMS_EST_EVENTOS = ['whatsapp', 'instagram', 'phone', 'email', 'form', 'booking', 'calendar', 'outbound',
+                         'boton', 'link', 'descarga', 'video', 'scroll', 'busqueda'];
+/* Los de antes: solo estos hacen que una visita de una página no sea rebote, para que el número siga siendo comparable. */
+const CMS_EST_EVENTOS_CLASICOS = ['whatsapp', 'instagram', 'phone', 'email', 'form', 'booking', 'calendar', 'outbound'];
 
 date_default_timezone_set(CMS_EST_TZ);
 if (!is_dir(CMS_EST_DIR)) @mkdir(CMS_EST_DIR, 0755, true);
@@ -97,7 +102,7 @@ function cms_est_limpiar(array $in, string $ua, string $paisCf): ?array
         $h['d'] = max(0, min(3600000, (int) ($in['d'] ?? 0)));
     } else {
         $k = (string) ($in['k'] ?? '');
-        if (!in_array($k, ['whatsapp', 'instagram', 'phone', 'email', 'booking', 'calendar', 'form', 'outbound'], true)) {
+        if (!in_array($k, CMS_EST_EVENTOS, true)) {
             return null;
         }
         $h['k'] = $k;
@@ -535,26 +540,37 @@ function cms_est_visitas(string $desde, string $hasta): array
         $out[] = [
             'id' => $sid, 'v' => $p0['v'], 'ts' => $p0['ts'], 'dia' => date('Y-m-d', $p0['ts']), 'hora' => (int) date('G', $p0['ts']),
             'nuevo' => (int) ($p0['nv'] ?? 0), 'canal' => $canal, 'fuente' => $fuente, 'medio' => $medio,
-            'campana' => (string) ($p0['u']['utm_campaign'] ?? ''), 'ref' => (string) ($p0['r'] ?? ''),
+            'campana' => (string) ($p0['u']['utm_campaign'] ?? ''), 'anuncio' => (string) ($p0['u']['utm_content'] ?? ''),
+            'palabra' => (string) ($p0['u']['utm_term'] ?? ''), 'fm' => $fuente . ' / ' . $medio, 'refpag' => cms_est_ref_pagina((string) ($p0['r'] ?? '')), 'dsem' => date('N', $p0['ts']), 'ref' => (string) ($p0['r'] ?? ''),
             'pais' => (string) ($p0['c'] ?? ''), 'disp' => (string) ($p0['dv'] ?? ''), 'nav' => (string) ($p0['br'] ?? ''),
             'so' => (string) ($p0['os'] ?? ''), 'idioma' => strtolower(substr((string) ($p0['l'] ?? ''), 0, 2)),
             'entrada' => $p0['p'], 'salida' => $pvs[count($pvs) - 1]['p'], 'paginas' => $pages, 'dur' => $dur,
             'eventos' => $evs, 'tipos' => $tipos, 'contacto' => $contacto, 'ga' => array_keys($ga),
-
-            'rebote' => count($pvs) === 1 && !$evs && $dur < 10,
+            'rebote' => count($pvs) === 1 && $dur < 10 && !array_intersect(array_keys($tipos), CMS_EST_EVENTOS_CLASICOS),
         ];
     }
     usort($out, fn($a, $b) => $b['ts'] <=> $a['ts']);
     return $out;
 }
 
-/** Filtros que se pueden aplicar desde el panel (clic en una fila). */
-function cms_est_filtros(): array
+/** Página que tenía el link (sin www ni parámetros), o vacío. */
+function cms_est_ref_pagina(string $ref): string
 {
-    return ['canal' => 'Channel', 'fuente' => 'Source', 'campana' => 'Campaign', 'pais' => 'Country', 'disp' => 'Device',
-            'entrada' => 'Landing page', 'pagina' => 'Visited page', 'nuevo' => 'Visitor type'];
+    if ($ref === '') return '';
+    $u = parse_url($ref);
+    return preg_replace('/^www\./', '', (string) ($u['host'] ?? '')) . rtrim((string) ($u['path'] ?? ''), '/');
 }
 
+/** Datos por los que se puede ver y filtrar el informe (Ver por…). 'pagina' = pasó por esa página. */
+function cms_est_filtros(): array
+{
+    return ['canal' => 'Channel', 'fm' => 'Source / medium', 'fuente' => 'Source', 'medio' => 'Medium', 'campana' => 'Campaign',
+            'anuncio' => 'Ad', 'palabra' => 'Keyword', 'refpag' => 'Page with the link', 'entrada' => 'Landing page', 'salida' => 'Last page',
+            'pagina' => 'Visited page', 'pais' => 'Country', 'disp' => 'Device', 'nav' => 'Browser', 'so' => 'System', 'idioma' => 'Language',
+            'nuevo' => 'Visitor type', 'dsem' => 'Day of the week', 'hora' => 'Hour'];
+}
+
+/** $f = [campo => valor o lista de valores]. Dentro de un campo alcanza con uno; entre campos tienen que cumplirse todos. */
 function cms_est_filtrar(array $visitas, array $f): array
 {
     if (!$f) {
@@ -562,11 +578,9 @@ function cms_est_filtrar(array $visitas, array $f): array
     }
     return array_values(array_filter($visitas, function ($s) use ($f) {
         foreach ($f as $k => $val) {
-            if ($k === 'pagina') {
-                if (!in_array($val, array_column($s['paginas'], 'p'), true)) {
-                    return false;
-                }
-            } elseif ((string) ($s[$k] ?? '') !== (string) $val) {
+            $quiero = array_map('strval', (array) $val);
+            $tiene = $k === 'pagina' ? array_column($s['paginas'], 'p') : [(string) ($s[$k] ?? '')];
+            if (!array_intersect($tiene, $quiero)) {
                 return false;
             }
         }
@@ -604,52 +618,7 @@ function cms_est_resumen(array $visitas): array
     ];
 }
 
-/**
- * Agrupa visitas por un campo: visitas, %, paginas/visita, tiempo, rebote, contactos.
- * $unidas (de cms_est_unir_ventas) suma ventas e ingresos a cada grupo segun la
- * visita que origino la venta; $sinVisita = nombre del grupo para las ventas sin visita.
- */
-function cms_est_por(array $visitas, callable $clave, int $max = 50, array $unidas = [], ?string $sinVisita = null): array
-{
-    $g = [];
-    foreach ($visitas as $s) {
-        $k = (string) $clave($s);
-        $g[$k][] = $s;
-    }
-    $tot = max(1, count($visitas));
-    $filas = [];
-    foreach ($g as $k => $grupo) {
-        $r = cms_est_resumen($grupo);
-        $r['nombre'] = (string) $k;
-        $r['pct'] = round($r['visitas'] * 100 / $tot, 1);
-        $filas[$r['nombre']] = $r;
-    }
-    foreach ($filas as &$r) {
-        $r['ventas'] = 0;
-        $r['ingresos'] = 0.0;
-    }
-    unset($r);
-    foreach ($unidas as $u) {
-        if ($u['visita'] === null && $sinVisita === null) {
-            continue;
-        }
-        $k = $u['visita'] === null ? $sinVisita : (string) $clave($u['visita']);
-        if (!isset($filas[$k])) {
-            $filas[$k] = cms_est_resumen([]) + ['nombre' => $k, 'pct' => 0];
-        }
-        $filas[$k]['ventas']++;
-        $filas[$k]['ingresos'] = round($filas[$k]['ingresos'] + $u['venta']['total'], 2);
-    }
-    foreach ($filas as &$r) {
-        $r['conversion'] = $r['visitas'] ? round($r['ventas'] * 100 / $r['visitas'], 2) : 0;
-    }
-    unset($r);
-    $filas = array_values($filas);
-    usort($filas, fn($a, $b) => [$b['visitas'], $b['ventas']] <=> [$a['visitas'], $a['ventas']]);
-    return array_slice($filas, 0, $max);
-}
-
-/** Paginas: vistas, visitas que la vieron, tiempo promedio, entradas, salidas, contactos hechos desde ahi. */
+/** Paginas: vistas, visitas que la vieron, tiempo promedio, entradas, salidas y conversiones hechas ahi (las visitas tienen que venir de cms_est_con_eventos). */
 function cms_est_paginas(array $visitas, int $max = 60): array
 {
     $g = [];
@@ -657,7 +626,7 @@ function cms_est_paginas(array $visitas, int $max = 60): array
         $vistas = [];
         foreach ($s['paginas'] as $pg) {
             $p = $pg['p'];
-            $g[$p] ??= ['nombre' => $p, 'titulo' => $pg['ti'], 'vistas' => 0, 'unicas' => 0, 'seg' => 0, 'segN' => 0, 'entradas' => 0, 'salidas' => 0, 'contactos' => 0];
+            $g[$p] ??= ['nombre' => $p, 'titulo' => $pg['ti'], 'vistas' => 0, 'unicas' => 0, 'seg' => 0, 'segN' => 0, 'entradas' => 0, 'salidas' => 0, 'conv' => 0];
             $g[$p]['vistas']++;
             if ($pg['seg'] !== null) {
                 $g[$p]['seg'] += $pg['seg'];
@@ -670,9 +639,9 @@ function cms_est_paginas(array $visitas, int $max = 60): array
         }
         $g[$s['entrada']]['entradas']++;
         $g[$s['salida']]['salidas']++;
-        foreach ($s['eventos'] as $e) {
-            if (in_array($e['k'], ['whatsapp', 'instagram', 'phone', 'email', 'form'], true) && isset($g[$e['p']])) {
-                $g[$e['p']]['contactos']++;
+        foreach ($s['convPag'] ?? [] as $p => $n) {
+            if (isset($g[$p])) {
+                $g[$p]['conv'] += $n;
             }
         }
     }
@@ -701,9 +670,9 @@ function cms_est_recorridos(array $visitas, int $max = 25): array
         }
         $corto = array_slice($camino, 0, 4);
         $k = implode(' > ', $corto) . (count($camino) > 4 ? ' > ...' : '');
-        $g[$k] ??= ['pasos' => $corto, 'mas' => count($camino) > 4, 'visitas' => 0, 'contactos' => 0];
+        $g[$k] ??= ['pasos' => $corto, 'mas' => count($camino) > 4, 'visitas' => 0, 'conv' => 0];
         $g[$k]['visitas']++;
-        $g[$k]['contactos'] += $s['contacto'] ? 1 : 0;
+        $g[$k]['conv'] += empty($s['conv']) ? 0 : 1;
     }
     usort($g, fn($a, $b) => $b['visitas'] <=> $a['visitas']);
     return array_slice(array_values($g), 0, $max);
@@ -730,51 +699,6 @@ function cms_est_siguientes(array $visitas, int $max = 20): array
     }
     usort($filas, fn($a, $b) => $b['total'] <=> $a['total']);
     return array_slice($filas, 0, $max);
-}
-
-/** Clics de contacto por tipo. */
-function cms_est_eventos(array $visitas): array
-{
-    $g = [];
-    foreach ($visitas as $s) {
-        foreach ($s['eventos'] as $e) {
-            $g[$e['k']] ??= ['nombre' => $e['k'], 'clics' => 0, 'visitas' => []];
-            $g[$e['k']]['clics']++;
-            $g[$e['k']]['visitas'][$s['id']] = 1;
-        }
-    }
-    foreach ($g as &$r) {
-        $r['visitas'] = count($r['visitas']);
-    }
-    unset($r);
-    usort($g, fn($a, $b) => $b['clics'] <=> $a['clics']);
-    return array_values($g);
-}
-
-/** Visitas por dia (o por hora si el periodo es un solo dia). */
-function cms_est_serie(array $visitas, string $desde, string $hasta): array
-{
-    $porHora = $desde === $hasta;
-    $serie = [];
-    if ($porHora) {
-        for ($h = 0; $h < 24; $h++) {
-            $serie[sprintf('%02d:00', $h)] = ['visitas' => 0, 'paginas' => 0, 'contactos' => 0];
-        }
-    } else {
-        for ($d = strtotime($desde), $i = 0; $d <= strtotime($hasta) && $i < 400; $d = strtotime('+1 day', $d), $i++) {
-            $serie[date('Y-m-d', $d)] = ['visitas' => 0, 'paginas' => 0, 'contactos' => 0];
-        }
-    }
-    foreach ($visitas as $s) {
-        $k = $porHora ? sprintf('%02d:00', $s['hora']) : $s['dia'];
-        if (!isset($serie[$k])) {
-            continue;
-        }
-        $serie[$k]['visitas']++;
-        $serie[$k]['paginas'] += count($s['paginas']);
-        $serie[$k]['contactos'] += $s['contacto'] ? 1 : 0;
-    }
-    return $serie;
 }
 
 /** Cuantas visitas hay ahora (ultimos 5 minutos). */

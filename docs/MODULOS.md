@@ -73,8 +73,19 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
   Instagram, teléfono, mail, formulario, reservar) y de dónde vino (utm, gclid, buscador, red social) se anotan en
   `cms/data/estadisticas/AAAA-MM-DD.jsonl` (`motor.php`). La persona se reconoce con un número al azar en su navegador
   (localStorage, sin cookies); no se guarda la IP.
-- Informe completo: `cms/modulos/estadisticas/panel.php` (botón "Informe completo" en 📊 Estadísticas): visitas,
-  fuentes, páginas, recorridos, contactos, ventas, audiencia y visita por visita. Pide estar logueado en el CMS.
+- Informe completo: `cms/modulos/estadisticas/panel.php` (botón "Informe completo" en 📊 Estadísticas): explorador,
+  eventos y conversiones, páginas, recorridos, ventas y visita por visita. Pide estar logueado en el CMS.
+- **Explorador** (1.3, CMS 0.32.0; `explorar.js`, `explorar.css`, `explorar.php`): tarjetas a elección (hasta 4 van al gráfico), gráfico de línea,
+  barras, torta o ranking por día, semana o mes, separado por el dato elegido y comparado con el período anterior; cuadro "Ver por" (canal,
+  fuente, campaña, anuncio, página, país, dispositivo, día, hora…) con columnas a elección y **columnas calculadas**, y descarga en CSV. Tildar
+  filas filtra todo el informe. Cada usuario guarda su vista en `cms/data/estadisticas-vistas.json`. El servidor manda números crudos por
+  grupo y las cuentas se hacen en el navegador; las fórmulas son una lista de piezas, nunca se ejecuta código.
+- **Eventos** (`CMS_EST_EVENTOS` en `motor.php`): además de los contactos, `contar.js` anota botones y links (por su texto, o `data-evento="Nombre"`),
+  descargas, videos, búsquedas y si leyeron el 75 % de la página. Se anotan desde que el sitio recibe esta versión; antes no hay. Cada
+  evento sale también como `cms:evento` en la página, para Integraciones. El rebote sigue contándose igual que antes.
+- **Conversiones**: el Admin principal prende en el informe qué eventos cuentan (cada uno, una vez por visita) y se recalcula también para atrás.
+  Una sola lista: la de Integraciones si está instalado; si no, `cms/data/estadisticas-conversiones.json`. Hasta que alguien elige, cuentan
+  WhatsApp, Instagram, teléfono, mail y formulario. "Contactos" del Inicio y de Site Control sigue siendo eso, no cambia.
 - Ventas (opcional): el sistema de cobro o reservas llama a `venta.php?o=<orden>&t=<total>&d=<pagado>&p=<personas>`
   como imagen; el informe muestra el código para pegar (Rezdy) y une cada venta con la visita que la trajo.
 - Lo viejo sigue: los días con el contador anterior (`.json`) se suman igual en el resumen, y si llega un aviso del

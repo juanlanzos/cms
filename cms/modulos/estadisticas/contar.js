@@ -39,8 +39,18 @@
     send({ t: 'pv', nv: nuevo, ti: (D.title || '').slice(0, 120), r: ref.slice(0, 300), u: q,
            w: screen.width || 0, l: (navigator.language || '').slice(0, 10), tz: tz, g: ga });
 
+    /* Todo lo que hace la persona pasa por acá. El mismo toque dos veces en menos de un segundo cuenta una.
+       "cms:evento" lo escucha el módulo Integraciones, para avisar a Google, Meta y demás. */
+    var ultimo = '', cuando = 0;
+    var evento = function (k, h) {
+      h = String(h || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      var t = Date.now(); if (ultimo === k + h && t - cuando < 800) return;
+      ultimo = k + h; cuando = t;
+      send({ t: 'ev', k: k, h: h, g: ga });
+      try { D.dispatchEvent(new CustomEvent('cms:evento', { detail: { k: k, h: h } })); } catch (e) {}
+    };
     /* el calendario abre Rezdy con window.open: avisa con esto (calendar/assets/calendar.js) */
-    W.cmsEstadistica = W.sbaStatsEvent = function (k, h) { send({ t: 'ev', k: k, h: String(h || '').slice(0, 200), g: ga }); };
+    W.cmsEstadistica = W.sbaStatsEvent = evento;
 
     /* tiempo mirando la pagina (solo cuenta con la pestana visible) */
     var visible = 0, desde = D.visibilityState === 'visible' ? Date.now() : 0, enviado = 0;
@@ -53,9 +63,14 @@
     });
     W.addEventListener('pagehide', fin);
 
-    /* clics de contacto y de reserva */
+    /* texto del botón o link: data-evento (si el sitio quiere ponerle nombre), lo que dice, o la foto que tiene adentro */
+    var texto = function (el) {
+      var img = el.querySelector && el.querySelector('img[alt]');
+      return (el.getAttribute('data-evento') || (el.innerText || '').trim() || el.getAttribute('aria-label') || el.getAttribute('title')
+        || (/^(submit|button)$/.test(el.type) && el.value) || (img && img.alt) || '').slice(0, 80);
+    };
     D.addEventListener('click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a[href],button,[role="button"],input[type="submit"],input[type="button"],[data-evento]') : null;
       if (!a) return;
       var h = a.getAttribute('href') || '', k = '';
       if (/wa\.me|whatsapp\.com/i.test(h)) k = 'whatsapp';
@@ -63,12 +78,27 @@
       else if (/^tel:/i.test(h)) k = 'phone';
       else if (/^mailto:/i.test(h)) k = 'email';
       else if (/rezdy\.com/i.test(h)) k = 'booking';
+      else if (/\.(pdf|docx?|xlsx?|pptx?|zip|rar|csv|dwg|skp)(\?|#|$)/i.test(h)) { k = 'descarga'; h = h.split(/[?#]/)[0].split('/').pop(); }
       else if (/book-calendar|calendar/i.test(h)) k = 'calendar';
       else if (/^https?:/i.test(h) && a.host !== location.host) k = 'outbound';
-      if (k) send({ t: 'ev', k: k, h: h.slice(0, 200), g: ga });
+      else { k = h && !/^(#|javascript:)/i.test(h) ? 'link' : 'boton'; h = texto(a); if (!h) return; }
+      evento(k, h);
     }, true);
     D.addEventListener('submit', function (e) {
-      var f = e.target; send({ t: 'ev', k: 'form', h: (f && f.getAttribute('action') || '').slice(0, 200) });
+      var f = e.target, b = f && f.querySelector && f.querySelector('input[type="search"],input[name="q"],input[name="s"],input[name="buscar"]');
+      if (b) evento('busqueda', String(b.value || '').toLowerCase().slice(0, 80));   /* un buscador no es un formulario de contacto */
+      else evento('form', f && f.getAttribute('action'));
     }, true);
+    D.addEventListener('play', function (e) {
+      var x = e.target; if (!x || x.tagName !== 'VIDEO' || x.autoplay || x.cmsVisto) return;   /* los videos de fondo no cuentan */
+      x.cmsVisto = 1; evento('video', (x.currentSrc || '').split(/[?#]/)[0].split('/').pop());
+    }, true);
+    /* llegó al 75 % de la página (solo si hay que bajar para verlo) */
+    var bajo = 0;
+    W.addEventListener('scroll', function () {
+      if (bajo) return;
+      var alto = D.documentElement.scrollHeight, vista = W.innerHeight;
+      if (alto > vista * 1.5 && (W.scrollY || 0) + vista >= alto * 0.75) { bajo = 1; evento('scroll', ''); }
+    }, { passive: true });
   } catch (e) {}
 })();

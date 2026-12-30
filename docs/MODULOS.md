@@ -20,6 +20,23 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 | `estadisticas` | Personas que visitan, páginas vistas, de dónde vienen, celular o compu. Sin cookies y sin Google; los robots no cuentan. | carpeta `estadisticas/` (un archivo por día) |
 | `robots` | Robots de Google, Bing y las IA que leen el sitio, qué páginas y qué errores; y personas que llegan desde una IA o un buscador. | carpeta `robots/` (un archivo por día) |
 | `variables` | `{{nombre}}` en cualquier texto se cambia por su valor al publicar (también dentro de links, ej. `tel:{{telefono}}`). Un valor puede usar otra variable; lo que no existe queda a la vista. Guardar vuelve a publicar todas las páginas. Cualquier usuario del panel las puede cambiar. | `variables.json` |
+| `integraciones` | Panel → Sistema → **Integraciones y conversiones**: qué está conectado y qué cuenta como conversión. | `integraciones.json`, `integraciones-claves.json` (secretas), `integraciones-topes.json` |
+
+### Integraciones y conversiones
+- **Agregar integración** abre la lista (WhatsApp, Analytics, Clarity, Hotjar, Tag Manager, Meta, Google Ads, ChatGPT Ads, Reddit Ads): lo conectado
+  en verde. Se puede pegar el código entero: se guarda solo el identificador, nunca se guarda ni se corre código pegado.
+- **Conversiones**: "cuando pase esto" (tocan WhatsApp, teléfono, mail, un botón; envían un formulario; llegan a una página) "avisale a" las
+  plataformas elegidas, cada una con su código. "Envían un formulario" cuenta el envío, no si el mensaje llegó: si el sitio tiene
+  página de gracias, conviene "Llegan a una página".
+- **No contar dos veces**: lee la portada y el contenedor de Tag Manager. Lo que Tag Manager ya carga no se vuelve a cargar, y lo que ya
+  mide no se puede sumar. Ante la duda frena. Es una lectura por palabras: antes de prender un sitio, mirar el contenedor a mano.
+- **Claves**: aparte, permiso 600, `cms/data` cerrada a la web, fuera de la copia de GitHub y de la IA (MCP). El panel ve los últimos 4
+  caracteres. Entran en la copia cifrada de Site Control. Solo las ve y cambia el Admin principal.
+- **Velocidad**: un archivo de unos 8 KB, y las plataformas recién 2 segundos después de cargar la página o al primer toque.
+- **Cookies**: si el sitio usa el modo de consentimiento de Google (o `{event:'consent_update', consent:'all'}`) espera el permiso.
+- Con la clave de Meta, `servidor.php` avisa también desde el servidor con el mismo `event_id` (Meta cuenta uno). Tope: 20 por hora por persona.
+- `{{whatsapp}}` toma el número cargado (hace falta el módulo Variables). Los links escritos a mano no cambian solos.
+- Sitios en PHP o publicados desde GitHub: sumar `CMS_INTEGRACIONES_TAG` (`instalar.php`) antes de `</body>`.
 
 | `editorVisual` | Editar las páginas viéndolas. Desde el CMS 0.25.0 es un módulo: se saca y las páginas quedan como están. Los sitios que ya lo usaban lo tienen instalado. | ninguno |
 

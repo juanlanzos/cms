@@ -23,7 +23,7 @@ if (!function_exists('cms_config')) require __DIR__ . '/lib.php';
 function cms_touch(string $rel): void
 {
     $rel = ltrim(str_replace('\\', '/', $rel), '/');
-    if ($rel === '' || str_ends_with($rel, 'users.json') || str_ends_with($rel, 'git.llave') || str_contains($rel, 'data/git.json') || str_contains($rel, 'data/git-central.json') || str_contains($rel, 'data/mcp') || str_contains($rel, '/backups/')) return;
+    if ($rel === '' || str_ends_with($rel, 'users.json') || str_ends_with($rel, 'git.llave') || str_contains($rel, 'data/git.json') || str_contains($rel, 'data/git-central.json') || str_contains($rel, 'data/mcp') || str_contains($rel, 'data/integraciones') || str_contains($rel, '/backups/')) return;
     $GLOBALS['cms_touched'][$rel] = 1;
 }
 

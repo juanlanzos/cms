@@ -57,6 +57,8 @@ function cms_variables_mapa(): array
     static $cache = null;
     if ($cache !== null) return $cache;
     $m = [];
+    /* las que ofrece otro módulo (ej. {{whatsapp}} de Integraciones); una cargada a mano con el mismo nombre gana */
+    foreach (cms_modulos_instalados() as $mod) $m = (array) cms_modulo_variables_de($mod) + $m;
     foreach (cms_variables_leer() as $v) $m[$v['nombre']] = $v['valor'];
     for ($i = 0; $i < 3; $i++) {
         foreach ($m as $k => $val) {

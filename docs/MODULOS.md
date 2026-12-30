@@ -21,7 +21,7 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 | `robots` | Robots de Google, Bing y las IA que leen el sitio, qué páginas y qué errores; y personas que llegan desde una IA o un buscador. | carpeta `robots/` (un archivo por día) |
 | `variables` | `{{nombre}}` en cualquier texto se cambia por su valor al publicar (también dentro de links, ej. `tel:{{telefono}}`). Un valor puede usar otra variable; lo que no existe queda a la vista. Guardar vuelve a publicar todas las páginas. Cualquier usuario del panel las puede cambiar. | `variables.json` |
 
-| `editorVisual` | Editar las páginas viéndolas. Desde el CMS 0.24.0 es un módulo: se saca y las páginas quedan como están. Los sitios que ya lo usaban lo tienen instalado. | ninguno |
+| `editorVisual` | Editar las páginas viéndolas. Desde el CMS 0.25.0 es un módulo: se saca y las páginas quedan como están. Los sitios que ya lo usaban lo tienen instalado. | ninguno |
 
 ### Editor visual que escribe el HTML (`modulos/editorVisual/literal.php`)
 Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (molde + `cms/data`, o capa).

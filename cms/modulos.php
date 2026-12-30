@@ -46,7 +46,7 @@ function cms_modulos_instalados(): array
         cms_write_json(cms_modulos_archivo(), ['instalados' => $ya, 'historial' => $ya ? [['fecha' => date('c'), 'quien' => 'automático', 'accion' => 'ya tenía datos: ' . implode(', ', $ya)]] : []]);
     }
     $d = cms_read_json(cms_modulos_archivo(), ['instalados' => []]);
-    /* El editor visual pasó a ser un módulo (CMS 0.24.0): los sitios que ya lo usaban lo tienen instalado. Una sola vez. */
+    /* El editor visual pasó a ser un módulo (CMS 0.25.0): los sitios que ya lo usaban lo tienen instalado. Una sola vez. */
     if (empty($d['editor_visto']) && isset($disp['editorVisual'])) {
         $d['editor_visto'] = 1;
         if ((cms_config()['editor'] ?? true) !== false && !in_array('editorVisual', (array) ($d['instalados'] ?? []), true)) $d['instalados'][] = 'editorVisual';

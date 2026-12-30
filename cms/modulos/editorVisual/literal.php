@@ -918,8 +918,9 @@ function cms_lit_pasar_viejo(string $quien): int
         $todo[$p] = function (string $h) use ($c, $com, $m, $gen, $oculta): string {
             $d = cms_lit_abrir($h);
             foreach ($oculta as $g) $com['g-' . $g . '/0']['visible'] = false;
-            $com = array_filter($com, fn($k) => isset($d['map'][cms_base_key((string) $k)]), ARRAY_FILTER_USE_KEY);
-            $h = cms_lit_escribir($h, cms_lit_cambios($c + $com, []));
+            /* lo guardado de una parte que ya no está en la página tampoco se veía: se saltea (queda en la copia) */
+            $hay = array_filter($c + $com, fn($k) => isset($d['map'][cms_base_key((string) $k)]), ARRAY_FILTER_USE_KEY);
+            $h = cms_lit_escribir($h, cms_lit_cambios($hay, []));
             return cms_meta_cambiar($h, cms_meta_resolver(cms_meta_leer($h), $gen, $m));
         };
     }

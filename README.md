@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.35.0: el Inicio dice qué mirar primero
+
+- Un bloque arriba con lo que anda mal, por qué y qué hacer; si está todo bien, lo dice en una línea.
+- Usuarios, Contactos y Vistas muestran cuánto cambiaron contra el período anterior. Ver `docs/MODULOS.md`.
 ## Novedades v0.23.5: Site Control saca a una persona del panel
 - `central.php` acepta `desactivar` (pase firmado de Site Control): borra el usuario de esa persona si lo había creado
   Site Control y su sesión deja de valer al instante. Los usuarios propios del sitio (con su clave) no se tocan.

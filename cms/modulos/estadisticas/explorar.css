@@ -108,7 +108,7 @@
 .ex-tec label { font-size:13px; }
 .ex-tec .ex-btn { min-width:36px; }
 /* solapas: cada bloque dice en cuál va (data-t) */
-.st-tabs { display:flex; gap:2px; overflow-x:auto; border-bottom:1px solid #d3dce3; margin:0 0 16px; }
+.st-tabs { display:flex; gap:2px; overflow:auto hidden; border-bottom:1px solid #d3dce3; margin:0 0 16px; }
 .st-tabs a { padding:10px 14px; font-size:14px; font-weight:600; color:#51616c; text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; margin-bottom:-1px; }
 .st-tabs a:hover { color:#0B3C5D; } .st-tabs a[aria-current] { color:#0B3C5D; border-color:#0B3C5D; }
 .st-wrap[data-tab=resumen] [data-t]:not([data-t=resumen]),

@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Se guardan en cms/data/numeros.json, que no se ve desde el navegador ni se sube a GitHub.
  */
 
-const CMS_NUMEROS_SOLAPAS_CSS = '.st-solapas{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid #d3dce3;overflow-x:auto}'
+const CMS_NUMEROS_SOLAPAS_CSS = '.st-solapas{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid #d3dce3;overflow:auto hidden}'
     . '.st-solapas a{padding:9px 14px;color:#4b5b67;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-1px}'
     . '.st-solapas a:hover{color:#0B3C5D}.st-solapas a.on{color:#0B3C5D;border-color:#12A5A5}';
 

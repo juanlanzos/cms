@@ -55,7 +55,7 @@ function central_verificar(string $valor, string $secreto, string $miSitio, int 
     if (!hash_equals(central_firmar($contenido, $secreto), $firma)) return [false, 'firma inválida'];
     $p = json_decode(central_b64url_decode($contenido), true);
     if (!is_array($p) || !is_string($p['n'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{16,40}$/', $p['n'])) return [false, 'pase mal formado'];
-    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar', 'copia', 'desactivar', 'numeros', 'marca', 'notas'], true)) return [false, 'acción desconocida'];
+    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar', 'copia', 'desactivar', 'numeros', 'marca', 'notas', 'visitas'], true)) return [false, 'acción desconocida'];
     if (($p['d'] ?? '') !== $miSitio) return [false, 'el pase es para otro sitio'];
     $x = $p['x'] ?? null;
     if (!is_int($x) || $x < $ahora || $x > $ahora + 90) return [false, 'pase vencido'];
@@ -191,6 +191,12 @@ try {
             $res = cms_numeros_guardar($texto);
             central_log("números: $res (IP $ip)");
             central_out(200, ['ok' => true, 'resultado' => $res]);
+        case 'visitas':
+            // Solo totales por día, para la tabla de Números de Site Control. No escribe nada ni manda datos de personas.
+            if (!cms_modulo_instalado('estadisticas')) central_out(409, ['ok' => false, 'error' => 'falta instalar el módulo Estadísticas en este sitio']);
+            require_once __DIR__ . '/modulos/comun.php';
+            require_once __DIR__ . '/modulos/estadisticas/motor.php';
+            central_out(200, ['ok' => true] + cms_est_por_dia());
         case 'marca':
             if (!cms_modulo_instalado('marca')) central_out(409, ['ok' => false, 'error' => 'falta instalar el módulo Marca en este sitio']);
             require_once __DIR__ . '/modulos/marca/marca.php';

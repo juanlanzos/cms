@@ -201,6 +201,8 @@ Site Control manda `POST { "pase": "…" }`, con el mismo pase firmado que usan 
 (HMAC-SHA256 con el secreto, vence en 60 s, sirve una sola vez). Acciones:
 - `estado`: versión del CMS, si hay una nueva y los módulos.
 - `numeros`: guarda la publicidad y los buscadores del sitio (campo `datos`; el pase lleva `h`, su sha256).
+- `visitas` (CMS 0.40.0): sesiones, vistas y sesiones con contacto de cada día, según Estadísticas. Solo lee y no lleva datos de personas. Lo usa la
+  tabla Números de Site Control donde falta Analytics. Prueba: `php cms/tests/visitas-central.php`.
 - `actualizar`: baja la última versión (igual que el botón ⟳ Actualizar).
 - `modulo`: instala (`i: true`) o desinstala (`i: false`) el módulo `m`.
 

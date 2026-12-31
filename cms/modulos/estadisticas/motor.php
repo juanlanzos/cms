@@ -604,6 +604,24 @@ function cms_est_primer_dia(): string
     return $d ? min($d) : date('Y-m-d');
 }
 
+/** Sesiones, vistas y sesiones con contacto de cada día con este contador, hasta un año para atrás. Sin datos de personas. */
+function cms_est_por_dia(): array
+{
+    $hoy = date('Y-m-d');
+    $desde = max(cms_est_primer_dia(), date('Y-m-d', strtotime('-380 days')));
+    $dias = [];
+    foreach (cms_est_visitas($desde, $hoy) as $s) {
+        $d = &$dias[$s['dia']];
+        $d ??= ['dia' => $s['dia'], 'sesiones' => 0, 'vistas' => 0, 'contactos' => 0];
+        $d['sesiones']++;
+        $d['vistas'] += count($s['paginas']);
+        $d['contactos'] += $s['contacto'] ? 1 : 0;
+        unset($d);
+    }
+    ksort($dias);
+    return ['desde' => $desde, 'dias' => array_values($dias)];
+}
+
 /** Página que tenía el link (sin www ni parámetros), o vacío. */
 function cms_est_ref_pagina(string $ref): string
 {

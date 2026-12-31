@@ -210,6 +210,17 @@ ni claves) y arma `cms/config.php`. Con `git` (sitios que se publican desde GitH
 actualizar se vuelve a correr el script en el repo del sitio. Después, en el servidor: `cms/config.local.php` con
 `central_secreto` (y `setup_code` si se va a usar el panel).
 
+## Qué mirar primero (0.35.0)
+
+Arriba del tablero del Inicio, en los sitios con Estadísticas. Primero lo que anda mal, con el dato que lo explica y qué hacer.
+- Reglas en `cms/avisos.php` (`cms_avisos_de()`, sin leer nada): nadie contado en dos días, bajan contactos, baja la gente (y de dónde),
+  suben contactos, página por la que entran y nadie escribe, sesiones que llegan desde una IA. Compara los últimos 7 días completos con el
+  promedio de las 4 semanas anteriores, y solo avisa si la diferencia es mayor que el vaivén de siempre. Regla nueva = su caso en
+  `php cms/tests/avisos.php`.
+- Se calcula una vez por día y queda en `cms/data/avisos.json`. "Ya lo vi" lo esconde 7 días en ese navegador.
+- Las tarjetas Usuarios, Contactos y Vistas (7 y 30 días) dicen cuánto cambiaron contra el período anterior, cortado a la misma hora
+  (`cms_modulo_estadisticas_antes()`). El color sale solo si el cambio se nota. Sin datos de todo el período anterior no dicen nada.
+
 ## Inicio del panel (0.10.2)
 
 El panel arranca en **🏠 Inicio**: una tarjeta por cada cosa que tiene el sitio (Editar páginas, Páginas, Estadísticas,

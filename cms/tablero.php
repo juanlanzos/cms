@@ -147,7 +147,10 @@ function cms_tablero_fuentes(array $tarjetas, array $user): array
             try {
                 if ($fuente === 'mensajes') { $o[$fuente][$n] = ['total' => cms_tablero_mensajes($n)]; continue; }
                 $r = cms_modulo_resumen($fuente, $n);
-                if ($r !== null) $o[$fuente][$n] = array_intersect_key($r, array_flip(['personas', 'usuarios', 'vistas', 'contactos', 'ahora', 'hoy', 'por_dia', 'paginas', 'origenes', 'dispositivos', 'total', 'quien']));
+                if ($r === null) continue;
+                $o[$fuente][$n] = array_intersect_key($r, array_flip(['personas', 'usuarios', 'vistas', 'contactos', 'ahora', 'hoy', 'por_dia', 'paginas', 'origenes', 'dispositivos', 'total', 'quien']));
+                /* contra el período anterior; en 90 días no, para no leer medio año cada vez que se abre el Inicio */
+                if ($fuente === 'estadisticas' && $n <= 30 && ($a = cms_modulo_estadisticas_antes($n))) $o[$fuente][$n]['antes'] = $a;
             } catch (Throwable $e) { /* esa tarjeta avisa que no hay datos; el resto sigue */ }
         }
     }
@@ -156,6 +159,8 @@ function cms_tablero_fuentes(array $tarjetas, array $user): array
 
 function cms_tablero_todo(array $tablero, array $user): array
 {
-    return ['tarjetas' => $tablero['tarjetas'], 'version' => $tablero['version'], 'choque' => !empty($tablero['choque']),
+    require_once __DIR__ . '/avisos.php';
+    try { $avisos = cms_avisos(); } catch (Throwable $e) { $avisos = null; }
+    return ['avisos' => $avisos, 'tarjetas' => $tablero['tarjetas'], 'version' => $tablero['version'], 'choque' => !empty($tablero['choque']),
         'datos' => cms_tablero_datos($user), 'fuentes' => (object) cms_tablero_fuentes($tablero['tarjetas'], $user), 'hora' => date('H:i')];
 }

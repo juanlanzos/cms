@@ -18,6 +18,13 @@ window.CMSTablero = (function () {
   }
   function mayus(k) { return k.charAt(0).toUpperCase() + k.slice(1); }
 
+  /** Contra el período anterior. El color aparece solo si la diferencia es más grande que el vaivén de siempre. */
+  function cambio(ahora, antes) {
+    if (!antes) return null;
+    var p = Math.round((ahora - antes) / antes * 100);
+    return { pct: p, antes: mil(antes), nota: Math.abs(ahora - antes) > 2 * Math.sqrt(antes) };
+  }
+
   /** Qué muestra una tarjeta. Pura. */
   function calcular(t, datos, fuentes) {
     var d = datos.filter(function (x) { return x.id === t.dato; })[0];
@@ -25,13 +32,13 @@ window.CMSTablero = (function () {
     if (!d.fuente) return { forma: 'mano' };
     var r = ((fuentes || {})[d.fuente] || {})[d.dias ? t.dias : 7];
     if (!r) return { forma: 'vacio', texto: 'No llegaron los datos. Recargá la página.' };
-    function numero(v) { return { forma: 'numero', valor: mil(v) }; }
+    function numero(v, clave) { return { forma: 'numero', valor: mil(v), cambio: clave && r.antes ? cambio(Number(v) || 0, Number(r.antes[clave]) || 0) : null }; }
     switch (t.dato) {
       case 'personas-hoy': return numero((r.hoy || {}).personas);
-      case 'personas': return numero(r.usuarios != null ? r.usuarios : r.personas);
+      case 'personas': return numero(r.usuarios != null ? r.usuarios : r.personas, 'usuarios');
       case 'ahora': return numero(r.ahora);
-      case 'contactos': return numero(r.contactos);
-      case 'vistas': return numero(r.vistas);
+      case 'contactos': return numero(r.contactos, 'contactos');
+      case 'vistas': return numero(r.vistas, 'vistas');
       case 'robots': case 'mensajes': return numero(r.total);
       case 'por-dia': return { forma: 'dias', puntos: Object.keys(r.por_dia || {}).sort().map(function (k) { return { dia: k, valor: Number(r.por_dia[k].personas) || 0 }; }) };
       case 'paginas': return { forma: 'barras', filas: filas(r.paginas, function (k) { return k === '/' ? 'Inicio' : k; }) };
@@ -42,7 +49,32 @@ window.CMSTablero = (function () {
     return { forma: 'vacio', texto: 'Este dato no se puede mostrar.' };
   }
 
-  function montar(caja, api, h) {
+  /* Avisos que la persona ya vio: se guardan en este navegador por 7 días. */
+  function vistos() { try { var v = JSON.parse(localStorage.getItem('cms-avisos-vistos') || '{}'), hoy = Date.now(); Object.keys(v).forEach(function (k) { if (v[k] < hoy) delete v[k]; }); return v; } catch (e) { return {}; } }
+  function guardarVistos(v) { try { localStorage.setItem('cms-avisos-vistos', JSON.stringify(v)); } catch (e) { /* sin permiso: vuelve a aparecer */ } }
+
+  /** "Qué mirar primero": lo que anda mal arriba, con qué hacer. ir(id) abre una sección del panel. */
+  function avisos(lista, h, ir) {
+    var caja = h('section', { class: 'av', 'aria-labelledby': 'av-t' });
+    var TONO = { mal: 'Para resolver', atento: 'Para mejorar', bien: 'Buena noticia' };
+    function pintar() {
+      var v = vistos(), ver = lista.filter(function (a) { return !v[a.id]; }), guardados = lista.length - ver.length;
+      caja.innerHTML = '';
+      caja.appendChild(h('div', { class: 'av-cab' }, [h('h3', { id: 'av-t', text: 'Qué mirar primero' }),
+        guardados ? h('button', { type: 'button', class: 'link', on: { click: function () { guardarVistos({}); pintar(); } } }, ['Mostrar ' + (guardados === 1 ? 'el que ya viste' : 'los ' + guardados + ' que ya viste')]) : null]));
+      if (!ver.length) caja.appendChild(h('p', { class: 'av-ok', text: 'Todo dentro de lo normal. Los últimos 7 días vienen como siempre.' }));
+      else caja.appendChild(h('ul', {}, ver.map(function (a) {
+        return h('li', { class: 'av-' + a.tono }, [h('small', { text: TONO[a.tono] || '' }), h('h4', { text: a.titulo }), h('p', { text: a.porque }),
+          h('p', { class: 'av-hacer' }, [h('b', { text: 'Qué hacer: ' }), a.hacer]),
+          h('div', { class: 'av-acc' }, [ir && a.ir ? h('button', { type: 'button', class: 'btn', on: { click: function () { ir(a.ir); } } }, ['Ver el dato']) : null,
+            h('button', { type: 'button', class: 'btn', 'aria-label': 'Ya lo vi: ' + a.titulo, on: { click: function () { var x = vistos(); x[a.id] = Date.now() + 7 * 864e5; guardarVistos(x); pintar(); } } }, ['Ya lo vi'])])]);
+      })));
+    }
+    pintar();
+    return caja;
+  }
+
+  function montar(caja, api, h, ir) {
     var S = null, editando = false, agregando = false, antes = [], estado = '', error = '', pendiente = null, guardando = false, arrastra = null, repintar = false, elEstado, elDeshacer, elError;
     var cab = h('div'), cuerpo = h('div');
     caja.appendChild(cab); caja.appendChild(cuerpo);
@@ -129,7 +161,11 @@ window.CMSTablero = (function () {
     }
     function contenido(t) {
       var r = calcular(t, S.datos, S.fuentes);
-      if (r.forma === 'numero') return h('p', { class: 'tb-num', text: r.valor });
+      if (r.forma === 'numero') {
+        var c = r.cambio, dice = c && (c.pct > 0 ? 'Subió ' + c.pct + '%' : c.pct < 0 ? 'Bajó ' + -c.pct + '%' : 'Igual') + ' contra los ' + t.dias + ' días anteriores (' + c.antes + ')';
+        return h('p', { class: 'tb-num' }, [r.valor, c ? h('span', { class: 'tb-cambio' + (c.nota ? c.pct > 0 ? ' sube' : ' baja' : ''), title: dice }, [
+          h('span', { 'aria-hidden': 'true', text: (c.pct > 0 ? '↑' : c.pct < 0 ? '↓' : '=') + Math.abs(c.pct) + '%' }), h('span', { class: 'tb-oculto', text: dice })]) : null]);
+      }
       if (r.forma === 'dias') return dias(r.puntos);
       if (r.forma === 'barras') return barras(r.filas);
       if (r.forma === 'mano') return aMano(t);
@@ -231,7 +267,11 @@ window.CMSTablero = (function () {
     }
 
     cab.appendChild(h('p', { class: 'muted', role: 'status', text: 'Juntando los datos…' }));
-    api('tablero_ver').then(function (r) { S = r; pintarCab(); pintar(); })
+    api('tablero_ver').then(function (r) {
+      S = r;
+      if (r.avisos) caja.insertBefore(avisos(r.avisos, h, ir), cab);
+      pintarCab(); pintar();
+    })
       .catch(function (e) { cab.innerHTML = ''; cab.appendChild(h('p', { class: 'error', role: 'alert', text: 'No se pudo cargar el tablero: ' + e.message })); });
   }
 

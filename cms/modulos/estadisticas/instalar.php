@@ -109,3 +109,23 @@ function cms_modulo_estadisticas_resumen(int $n = 30): array
         'paginas' => cms_mapa_top($pag, 15), 'origenes' => cms_mapa_top($org, 15), 'dispositivos' => $disp,
         'contactos' => $contactos, 'ahora' => cms_est_ahora()['visitas'] ?? 0];
 }
+
+/** El período anterior, cortado a la misma hora de hoy para comparar parejo. null si el contador no cubre esos días. */
+function cms_modulo_estadisticas_antes(int $n): ?array
+{
+    require_once __DIR__ . '/motor.php';
+    $desde = date('Y-m-d', strtotime('-' . (2 * $n - 1) . ' days'));
+    $hasta = date('Y-m-d', strtotime('-' . $n . ' days'));
+    $primero = '';
+    foreach (glob(CMS_EST_DIR . '/????-??-??.jsonl') ?: [] as $f) if ($primero === '' || basename($f, '.jsonl') < $primero) $primero = basename($f, '.jsonl');
+    if ($primero === '' || $primero > $desde) return null;
+    $corte = strtotime('-' . $n . ' days');
+    $gente = []; $vistas = 0; $contactos = 0;
+    foreach (cms_est_visitas($desde, $hasta) as $s) {
+        if ($s['ts'] > $corte) continue;
+        $gente[$s['v']] = 1;
+        $contactos += $s['contacto'] ? 1 : 0;
+        foreach ($s['paginas'] as $pg) $vistas += $pg['ts'] <= $corte ? 1 : 0;
+    }
+    return ['usuarios' => count($gente), 'vistas' => $vistas, 'contactos' => $contactos];
+}

@@ -2724,7 +2724,7 @@
     if (window.CMSTablero) {
       var tablero = h('div');
       side.appendChild(tablero);
-      window.CMSTablero.montar(tablero, api, h);
+      window.CMSTablero.montar(tablero, api, h, function (id) { var x = secciones().filter(function (y) { return y.id === id; })[0]; if (x) x.ir(); });
       side.appendChild(h('h3', { class: 'tb-titulo', text: 'Qué podés hacer' }));
     }
     side.appendChild(h('div', { class: 'tarjetas' }, secciones().filter(function (x) { return x.id !== 'inicio'; }).map(function (x) {

@@ -89,7 +89,7 @@ $url = function (array $cambios = [], bool $sinFiltros = false) use ($base, $f) 
     return '?' . http_build_query($q);
 };
 $filtroLink = fn(string $campo, string $valor, string $texto) =>
-    '<a class="st-f" href="' . $e($url(['f' => [$campo => $valor]])) . '" title="Show only these visits">' . $e($texto) . '</a>';
+    '<a class="st-f" href="' . $e($url(['f' => [$campo => $valor]])) . '" title="Show only these sessions">' . $e($texto) . '</a>';
 
 /* ---------- datos ---------- */
 require __DIR__ . '/explorar.php';
@@ -299,14 +299,14 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
   <?php if ($conNumeros) echo cms_numeros_solapas('visitas'); ?>
   <div class="sba-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
     <h1 style="margin:0 0 12px">Statistics <small style="font-size:15px;color:#6b7a87;font-weight:400"><?php echo $e($titulo); ?></small></h1>
-    <span class="st-live"><?php echo (int) $ahora['visitas']; ?> on the site right now</span>
+    <span class="st-live"><?php echo (int) $ahora['visitas']; ?> sessions on the site right now</span>
   </div>
 
   <?php if (!$hayDatos): ?>
     <div class="st-info">
-      <strong>The counter just started.</strong> From now on every visit to the website is counted here
-      (it does not include earlier visits). Come back in a few hours to see the first numbers.
-      Your own visits from this browser are not counted.
+      <strong>The counter just started.</strong> From now on every session to the website is counted here
+      (it does not include earlier sessions). Come back in a few hours to see the first numbers.
+      Your own sessions from this browser are not counted.
     </div>
   <?php endif; ?>
 
@@ -335,11 +335,11 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
   <!-- ================= PAGINAS ================= -->
   <section class="st-card" id="pages">
     <h2>Pages</h2>
-    <p class="st-help"><b>Views</b>: times the page was opened. <b>Visits</b>: visits that saw it at least once. <b>Time</b>: average time looking at it.
-      <b>Entrances</b>: visits that started there. <b>Exits</b>: visits that left the site from there. Click a page to see only the visits that went through it.</p>
+    <p class="st-help"><b>Views</b>: times the page was opened. <b>Sessions</b>: sessions that saw it at least once. <b>Time</b>: average time looking at it.
+      <b>Entrances</b>: sessions that started there. <b>Exits</b>: sessions that left the site from there. Click a page to see only the sessions that went through it.</p>
     <?php echo $tabla($paginas, [
         'Page' => fn($r) => $filtroLink('pagina', $r['nombre'], $r['nombre']) . $pagLink($r['nombre']) . '<span class="st-sub">' . $e($r['titulo']) . '</span>',
-        'Views' => fn($r) => $num($r['vistas']), 'Visits' => fn($r) => $num($r['unicas']), 'Time' => fn($r) => $tiempo($r['tiempo']),
+        'Views' => fn($r) => $num($r['vistas']), 'Sessions' => fn($r) => $num($r['unicas']), 'Time' => fn($r) => $tiempo($r['tiempo']),
         'Entrances' => fn($r) => $num($r['entradas']), 'Exits' => fn($r) => $num($r['salidas']) . ' <small>(' . $r['salidaPct'] . '%)</small>',
         'Conversions here' => fn($r) => $num($r['conv']),
     ]); ?>
@@ -349,7 +349,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
   <div class="st-grid2" id="journeys">
     <section class="st-card">
       <h2>Most common journeys</h2>
-      <p class="st-help">The order of pages people follow (first 4 steps, visits with 2+ pages).</p>
+      <p class="st-help">The order of pages people follow (first 4 steps, sessions with 2+ pages).</p>
       <?php echo $tabla($recorr, [
           'Journey' => function ($r) use ($e) {
               $h = '<span class="st-path">';
@@ -358,8 +358,8 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
               }
               return $h . ($r['mas'] ? '<span class="st-arrow">&#8594; ...</span>' : '') . '</span>';
           },
-          'Visits' => fn($r) => $num($r['visitas']), 'Conversions' => fn($r) => $num($r['conv']),
-      ], 'No visits with more than one page yet.'); ?>
+          'Sessions' => fn($r) => $num($r['visitas']), 'Conversions' => fn($r) => $num($r['conv']),
+      ], 'No sessions with more than one page yet.'); ?>
     </section>
     <section class="st-card">
       <h2>Where they go next</h2>
@@ -382,7 +382,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
   <?php if ($conVentas): ?>
   <section class="st-card" id="sales">
     <h2>Sales from Rezdy</h2>
-    <p class="st-help">Each booking paid on Rezdy after coming from the website, with the visit that brought it. Bookings made by agents,
+    <p class="st-help">Each booking paid on Rezdy after coming from the website, with the session that brought it. Bookings made by agents,
       OTAs or directly in Rezdy are not here. Revenue = the order total in Rezdy.</p>
     <?php
     $como = ['ga' => 'same person (Google Analytics id)', 'tiempo' => 'by time: went to pay just before', '' => ''];
@@ -390,7 +390,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
         'Date' => fn($u) => $e(date('M j, H:i', $u['venta']['ts'])),
         'Order' => fn($u) => '<b>' . $e($u['venta']['o']) . '</b>' . ($u['venta']['pax'] ? '<span class="st-sub">' . (int) $u['venta']['pax'] . ' people</span>' : ''),
         'Total' => fn($u) => '<b>' . $plata($u['venta']['total']) . '</b>' . ($u['venta']['pagado'] && $u['venta']['pagado'] != $u['venta']['total'] ? '<span class="st-sub">paid now ' . $plata($u['venta']['pagado']) . '</span>' : ''),
-        'Came from' => fn($u) => $u['visita'] ? $e($u['visita']['canal']) . '<span class="st-sub">' . $e($u['visita']['fuente'] . ($u['visita']['campana'] !== '' ? ' · ' . $u['visita']['campana'] : '')) . '</span>' : '<span class="st-sub">No visit found</span>',
+        'Came from' => fn($u) => $u['visita'] ? $e($u['visita']['canal']) . '<span class="st-sub">' . $e($u['visita']['fuente'] . ($u['visita']['campana'] !== '' ? ' · ' . $u['visita']['campana'] : '')) . '</span>' : '<span class="st-sub">No session found</span>',
         'First page' => fn($u) => $u['visita'] ? $e($u['visita']['entrada']) . '<span class="st-sub">' . $e(cms_est_nombre_pais($u['visita']['pais']) . ' · ' . $u['visita']['disp']) . '</span>' : '',
         'Matched' => fn($u) => '<small>' . $e($como[$u['como']] ?? '') . '</small>',
     ], $hayVentasNunca ? 'No sales in this period.' : 'No sales received yet. Paste the code below in Rezdy to connect it.'); ?>
@@ -410,9 +410,9 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 
   <!-- ================= VISITA POR VISITA ================= -->
   <section class="st-card" id="recent">
-    <h2>Visit by visit</h2>
-    <p class="st-help">The last 100 visits of the period. Open one to see every page in order, how long they stayed and what they clicked. Visitors are anonymous.</p>
-    <?php if (!$visitas): ?><p class="st-empty">No visits in this period yet.</p><?php endif; ?>
+    <h2>Session by session</h2>
+    <p class="st-help">The last 100 sessions of the period. Open one to see every page in order, how long they stayed and what they clicked. Users are anonymous.</p>
+    <?php if (!$visitas): ?><p class="st-empty">No sessions in this period yet.</p><?php endif; ?>
     <?php foreach (array_slice($visitas, 0, 100) as $s): ?>
       <details class="st-ses">
         <summary>
@@ -449,8 +449,8 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 
   </div>
 
-  <p style="font-size:12.5px;color:#6b7a87">How it works: the website counts visits by itself (no Google needed). A visit ends after 30 minutes without activity.
-    It does not save IP addresses or personal data. Robots are not counted, and neither are your own visits from a browser where you opened this page.
+  <p style="font-size:12.5px;color:#6b7a87">How it works: the website counts sessions by itself (no Google needed). A session ends after 30 minutes without activity.
+    It does not save IP addresses or personal data. Robots are not counted, and neither are your own sessions from a browser where you opened this page.
     Numbers can be a bit lower than Google Analytics because of ad blockers, and a bit different because each tool counts in its own way.</p>
 </main>
 </body>

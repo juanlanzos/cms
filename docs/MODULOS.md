@@ -17,7 +17,7 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 |---|---|---|
 | `formularios` | Formulario de contacto con anti-spam sin captcha (trampa oculta, tiempo mínimo, links, frases, origen, topes por hora y día). A quién llega (para, CC, CCO), remitente, SMTP o `mail()` del hosting, mail de prueba y últimos mensajes. Cada mensaje queda guardado aunque el mail falle. | `form.json`, `leads.jsonl` |
 
-| `estadisticas` | Personas que visitan, páginas vistas, de dónde vienen, celular o compu. Sin cookies y sin Google; los robots no cuentan. | carpeta `estadisticas/` (un archivo por día) |
+| `estadisticas` | Usuarios, sesiones, vistas, de dónde vienen, celular o compu. Sin cookies y sin Google; los robots no cuentan. | carpeta `estadisticas/` (un archivo por día) |
 | `robots` | Robots de Google, Bing y las IA que leen el sitio, qué páginas y qué errores; y personas que llegan desde una IA o un buscador. | carpeta `robots/` (un archivo por día) |
 | `variables` | `{{nombre}}` en cualquier texto se cambia por su valor al publicar (también dentro de links, ej. `tel:{{telefono}}`). Un valor puede usar otra variable; lo que no existe queda a la vista. Guardar vuelve a publicar todas las páginas. Cualquier usuario del panel las puede cambiar. | `variables.json` |
 | `integraciones` | Panel → Sistema → **Integraciones y conversiones**: qué está conectado y qué cuenta como conversión. | `integraciones.json`, `integraciones-claves.json` (secretas), `integraciones-topes.json` |
@@ -67,6 +67,12 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
 - Pruebas: `php herramientas/prueba-editor/probar.php` y `php herramientas/prueba-editor/probar.php git`.
 
 ### Estadísticas
+- **Nombres (0.33.0, regla de Juan, iguales en Site Control y en todos los paneles)**: *Usuarios* = personas distintas del
+  período; *Sesiones* = veces que alguien entra (se corta tras 30 minutos sin actividad); *Vistas* = páginas que se cargaron;
+  *Contactos* = lo mismo que leads; *Ventas* = cantidad; *Facturación* = plata. Por dentro los campos siguen llamándose
+  `visitas`, `personas`, `paginas` e `ingresos`, para no romper vistas ni columnas guardadas.
+- `cms_modulo_estadisticas_resumen()` manda `usuarios` (distintos en todo el período: es el que se muestra) y `personas`
+  (la suma de cada día, donde quien vuelve cuenta otra vez).
 - Al instalar pone `<script src="/cms/modulos/estadisticas/contar.js" defer>` antes de `</body>` en las páginas `.html`
   (y el CMS lo suma al publicar). Desinstalar lo saca. Sitios en PHP o publicados desde GitHub: la etiqueta va en su repo.
 - Desde 1.1 (CMS 0.10, traído de San Blas): cada página vista, el tiempo mirando, los clics de contacto (WhatsApp,
@@ -90,7 +96,7 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
   como imagen; el informe muestra el código para pegar (Rezdy) y une cada venta con la visita que la trajo.
 - Lo viejo sigue: los días con el contador anterior (`.json`) se suman igual en el resumen, y si llega un aviso del
   `contar.js` viejo (página en caché) se cuenta como antes (`viejo.php`).
-- **Publicidad y buscadores** (segunda pestaña del informe, solo Admin principal, CMS 0.24.0): inversión, ventas, contactos, campañas, visitas de
+- **Publicidad y buscadores** (segunda pestaña del informe, solo Admin principal, CMS 0.24.0): inversión, facturación, ventas, contactos, campañas, sesiones de
   Analytics, clics y búsquedas de Google. Lo manda Site Control (`central.php`, acción `numeros`) ya filtrado para este sitio; acá no hay claves.
   Se guarda en `cms/data/numeros.json` (no se sube a GitHub). Sin cuentas asignadas en Site Control, la pestaña no aparece.
 - San Blas: `config.php` → `'estadisticas_traer' => 'stats/data'` hace que al instalar se copien una vez sus datos (mismo formato) y el navegador pasa sus

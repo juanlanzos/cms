@@ -28,7 +28,7 @@ window.CMSTablero = (function () {
     function numero(v) { return { forma: 'numero', valor: mil(v) }; }
     switch (t.dato) {
       case 'personas-hoy': return numero((r.hoy || {}).personas);
-      case 'personas': return numero(r.personas);
+      case 'personas': return numero(r.usuarios != null ? r.usuarios : r.personas);
       case 'ahora': return numero(r.ahora);
       case 'contactos': return numero(r.contactos);
       case 'vistas': return numero(r.vistas);

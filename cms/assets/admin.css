@@ -784,3 +784,25 @@ a.pnav-it{text-decoration:none}
   /* con letra menor a 16px el iPhone agranda la pantalla al tocar un campo */
   #app.panel :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:16px}
 }
+
+/* Modo diseño (assets/diseno.js): las tres pantallas una al lado de la otra */
+.stage.diseno{display:block;position:relative;overflow:auto hidden;scrollbar-width:thin;padding:0;background:#E9EDF2;background-image:radial-gradient(#CBD3DE 1px,transparent 1px);background-size:20px 20px}
+.stage.diseno iframe{position:absolute;transform-origin:0 0;max-width:none;border-radius:10px;box-shadow:0 6px 30px rgba(14,23,38,.14)}
+.stage.diseno iframe.on{outline:5px solid var(--p-azul)}
+.dis-cartel{position:absolute;top:8px;display:flex;align-items:baseline;gap:8px;height:28px;padding:0 4px;border:0;background:transparent;font:inherit;color:var(--p-muted);cursor:zoom-in;white-space:nowrap;overflow:hidden}
+.dis-cartel b{font-size:13px}.dis-cartel small{font-size:12px}.dis-cartel.on b,.dis-cartel:hover b{color:var(--p-azul)}
+.dis-zoom{position:fixed;right:20px;bottom:18px;z-index:5;display:flex;align-items:center;gap:2px;padding:4px;background:#fff;border:1px solid var(--p-line);border-radius:12px;box-shadow:0 8px 24px -8px rgba(14,23,38,.25);font-size:13px;font-weight:600}
+.dis-zoom button{min-width:32px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;font:inherit;color:var(--p-ink);cursor:pointer}
+.dis-zoom button:hover{background:var(--p-paper)}.dis-zoom span{min-width:42px;text-align:center;color:var(--p-muted)}
+.modo-seccion .dis-zoom{display:none}
+.dis-panel{display:flex;flex-direction:column;gap:12px}
+@media (max-width:900px){#btnDiseno{display:none!important}}
+/* con el modo diseño la página ocupa toda la pantalla */
+@media (min-width:901px){
+#app.con-diseno.modo-editor{padding:0;gap:0}
+#app.con-diseno.modo-editor>.pcab,#app.con-diseno.modo-editor .pmenu{display:none}
+#app.con-diseno.modo-editor .psec{border-radius:0;border:0}
+#app.con-diseno.modo-editor .pcuerpo{gap:0}
+#app.con-diseno.modo-editor .top #btnDiseno>span{display:inline}
+#app.con-diseno.modo-editor .side{width:300px}
+}

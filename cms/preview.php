@@ -23,6 +23,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         /* un valor que no es valido se saltea; el resto de los cambios se ve igual */
         if ($todo !== null) {
             $todo += cms_schema_nuevas($page, json_decode((string) ($_POST['schema'] ?? ''), true));
+            $todo = cms_schema_ordenar($page, $todo, $raw);
             [$content] = cms_clean_content($raw, $todo, true);
         } else {
             $limitado = cms_schema_limitado(cms_schema_all($page));

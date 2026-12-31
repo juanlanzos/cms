@@ -41,3 +41,28 @@ html:not(.cms-ed) #cms-ui { display: none !important; }
 /* parte no habilitada (en Editar): recuadro punteado ambar */
 #cms-selbox.locked { border: 2px dashed #e0a100; box-shadow: 0 0 0 3px rgba(224, 161, 0, .18); }
 #cms-seltag.locked { background: #b37f00; }
+
+/* ---------- modo diseño: asas para agrandar, espacios y guías ----------
+   --z deja todo del mismo tamaño en la pantalla aunque la página se vea achicada. */
+#cms-ui.dis { font-size: calc(11px * var(--z)); }
+#cms-ui.dis #cms-selbox { border-width: calc(1.5px * var(--z)); box-shadow: none; }
+#cms-ui.dis #cms-hovbox, #cms-ui.dis #cms-secbox { border-width: calc(1px * var(--z)); }
+#cms-ui.dis #cms-badge { padding: .36em .64em; }
+#cms-ui.dis #cms-sectab { padding: .45em 1em; }
+#cms-ui.dis #cms-seltag .nm { padding: .45em .7em; max-width: 20em; }
+#cms-ui.dis #cms-seltag button { padding: 0 .7em; font-size: 1.2em; }
+#cms-seltag [data-a="mover"] { cursor: grab !important; display: none !important; touch-action: none; }
+#cms-ui.dis #cms-seltag [data-a="mover"] { display: flex !important; }
+#cms-ui .asa { pointer-events: auto; touch-action: none; }
+#cms-ui .asa::after { content: ""; position: absolute; inset: 25%; background: #fff; border: calc(1.5px * var(--z)) solid #0077c0; border-radius: calc(3px * var(--z)); }
+#cms-ui .asa:hover::after { background: #0077c0; }
+#cms-ui .asa.esp::after { border: 0; background: #e2571e; opacity: .75; }
+#cms-ui .asa.rel::after { background: #1f9d55; }
+#cms-ui .asa.esp:hover::after { opacity: 1; }
+#cms-ui #cms-zona { background: rgba(226, 87, 30, .22); }
+#cms-ui #cms-zona.rel { background: rgba(31, 157, 85, .22); }
+#cms-ui #cms-guiav, #cms-ui #cms-guiah { background: #f0127b; }
+#cms-ui #cms-gota { background: #0077c0; border-radius: 99px; }
+#cms-ui #cms-med { color: #fff; background: #f0127b; padding: .4em .7em; border-radius: .5em; white-space: nowrap; font-size: 1.1em; }
+#cms-ui #cms-fantasma { border: calc(1.5px * var(--z)) dashed #0077c0; background: rgba(0, 119, 192, .12); }
+html.cms-moviendo, html.cms-moviendo * { cursor: grabbing !important; user-select: none !important; }

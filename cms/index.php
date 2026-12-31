@@ -114,6 +114,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
         <button class="btn" id="btnMeta" title="Título y descripción para Google, y la foto y el texto al compartir el link"><?= $tr('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.5 4.5') ?><span>Metadatos</span></button>
       <?php endif; ?>
       <span class="spacer"></span>
+      <button class="btn" id="btnDiseno" aria-pressed="false" title="Modo diseño: computadora, tablet y celular a la vez, y mover y agrandar con el mouse"><?= $tr('M3 5h9v14H3zM14 5h4v9h-4zM20 5h2v7h-2z') ?><span>Diseño</span></button>
       <div class="seg" id="devSeg" title="Cómo se ve">
         <button data-dev="d" class="on" title="Computadora"><?= $tr('M3 5h18v11H3zM9 20h6M12 16v4') ?></button>
         <button data-dev="t" title="Tablet (hasta 1024 px): tamaños, espacios y colores propios"><?= $tr('M5 4h14v16H5zM11 17h2') ?></button>
@@ -139,6 +140,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
   <script src="assets/notas.js?v=<?= @filemtime(__DIR__ . '/assets/notas.js') ?>"></script>
   <script src="assets/mcp.js?v=<?= @filemtime(__DIR__ . '/assets/mcp.js') ?>"></script>
   <script src="assets/movil.js?v=<?= @filemtime(__DIR__ . '/assets/movil.js') ?>"></script>
+  <script src="assets/diseno.js?v=<?= @filemtime(__DIR__ . '/assets/diseno.js') ?>"></script>
   <script src="assets/admin.js?v=<?= @filemtime(__DIR__ . '/assets/admin.js') ?>"></script>
 <?php endif; ?>
 </body>

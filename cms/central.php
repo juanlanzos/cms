@@ -17,6 +17,7 @@ declare(strict_types=1);
  *                POST, un JSON en texto; el pase lleva h = sha256 de ese texto, así la firma cubre también los datos).
  *                Se ven en Estadísticas → Publicidad y buscadores. Sin cuentas, se borra lo guardado.
  *   marca      → módulo Marca: leer, probar, publicar o quitar la marca (campo "datos" y h, igual que numeros).
+ *   notas      → notas sobre el sistema: verlas o contestarlas (campo "datos" y h, igual que numeros). Ver notas-sistema.php.
  *   entrar     → (GET ?pase=…, desde el navegador) abre el panel del CMS sin clave. El pase lleva e (mail) y p
  *                ("dueno" = Admin principal, si no Admin de contenidos). Si la persona no está en users.json se la
  *                suma (sin clave propia: solo entra desde Site Control). Redirige a /cms/.
@@ -54,7 +55,7 @@ function central_verificar(string $valor, string $secreto, string $miSitio, int 
     if (!hash_equals(central_firmar($contenido, $secreto), $firma)) return [false, 'firma inválida'];
     $p = json_decode(central_b64url_decode($contenido), true);
     if (!is_array($p) || !is_string($p['n'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{16,40}$/', $p['n'])) return [false, 'pase mal formado'];
-    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar', 'copia', 'desactivar', 'numeros', 'marca'], true)) return [false, 'acción desconocida'];
+    if (!in_array($p['a'] ?? '', ['estado', 'actualizar', 'modulo', 'entrar', 'copia', 'desactivar', 'numeros', 'marca', 'notas'], true)) return [false, 'acción desconocida'];
     if (($p['d'] ?? '') !== $miSitio) return [false, 'el pase es para otro sitio'];
     $x = $p['x'] ?? null;
     if (!is_int($x) || $x < $ahora || $x > $ahora + 90) return [false, 'pase vencido'];
@@ -199,6 +200,13 @@ try {
             $res = cms_marca_central($texto);
             if (!isset($res['pares'])) central_log('marca: ' . (isset($res['llave']) ? 'prueba' : ($res['publicada'] !== '' ? "publicada {$res['publicada']}" : 'quitada')) . " (IP $ip)");
             central_out(200, ['ok' => true] + $res);
+        case 'notas':
+            require_once __DIR__ . '/notas-sistema.php';
+            $texto = is_string($in['datos'] ?? null) ? $in['datos'] : '';
+            if ($texto === '' || strlen($texto) > 20000) central_out(400, ['ok' => false, 'error' => 'falta el pedido']);
+            if (!hash_equals(hash('sha256', $texto), (string) ($p['h'] ?? ''))) central_out(403, ['ok' => false, 'error' => 'el pedido no es el que se firmó']);
+            try { central_out(200, ['ok' => true] + cms_notas_central($texto)); }
+            catch (InvalidArgumentException $e) { central_out(422, ['ok' => false, 'error' => $e->getMessage()]); }
         case 'modulo':
             $id = (string) ($p['m'] ?? '');
             $res = cms_modulo_cambiar($id, ($p['i'] ?? false) === true, 'Site Control');

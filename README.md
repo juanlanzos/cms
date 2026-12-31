@@ -56,6 +56,11 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.38.0: notas sobre el panel con clic derecho
+
+- Clic derecho sobre cualquier parte del panel (en el celular, el botón de arriba): una nota y, si se quiere, me gusta o no me gusta.
+- En el Inicio se ve cada nota y qué se hizo. Site Control las junta en su Bitácora. Ver `docs/MODULOS.md`.
+
 ## Novedades v0.37.0: bloques guardados y guardar sin publicar
 
 - Botón derecho → **Guardar como bloque**, y después se pone en cualquier página desde Agregar → Guardados.

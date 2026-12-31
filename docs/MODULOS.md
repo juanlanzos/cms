@@ -64,6 +64,13 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
   Buscar páginas: lo guardado en `cms/data` se escribe en las páginas una sola vez (copia en `data/backups/editor-anterior`).
 - Si un programa vuelve a armar las páginas del sitio, tiene que respetar lo editado (ejemplo: `tools/respetar.py` de habi_site).
 - No sirve para páginas PHP (`paginas_php`): esas siguen en capa.
+- **Modo diseño** (botón Diseño de la barra, desde el CMS 0.34.0; `assets/diseno.js` y la parte "modo diseño" de `assets/frame.js`):
+  computadora, tablet y celular a la vez y sincronizadas, y con el mouse: agrandar (asas azules), dar espacio (naranja = por fuera,
+  verde = por dentro), alinear y cambiar de lugar entre las partes que comparten contenedor. Alt suelta el imán, Shift cambia los
+  dos lados. Lo que se toca en tablet o celular vale solo ahí. Nada queda con posición fija: anchos en % de lo que contiene a la
+  parte (px si no hay de dónde medir), alto mínimo (`alto_min`) en lo que tiene texto para que nunca se corte. Cambiar de lugar
+  algo que no estaba anotado como lista anda solo con el editor que escribe el HTML (`cms_schema_ordenar`). En pantallas de
+  menos de 900 px el botón no aparece.
 - Pruebas: `php herramientas/prueba-editor/probar.php` y `php herramientas/prueba-editor/probar.php git`.
 
 ### Estadísticas

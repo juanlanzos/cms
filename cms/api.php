@@ -213,7 +213,7 @@ switch ($action) {
         $GLOBALS['cms_what'] = 'contenido de ' . titulo($page);
         $ids = cms_page_globals($page);
         $habilitado = cms_schema_all($page, $ids);
-        if ($isSuper) $schema = cms_schema_todo($page, $ids) + cms_schema_nuevas($page, $in['schema'] ?? []);
+        if ($isSuper) $schema = cms_schema_ordenar($page, cms_schema_todo($page, $ids) + cms_schema_nuevas($page, $in['schema'] ?? []), (array) ($in['content'] ?? []));
         else $schema = $habilitado = cms_schema_limitado($habilitado);
         [$limpio, $err] = cms_clean_content((array) ($in['content'] ?? []), $schema);
         if ($err !== '') out(false, $err, 422);

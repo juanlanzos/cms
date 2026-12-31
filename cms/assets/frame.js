@@ -92,7 +92,9 @@
         redondeo: px(cs.borderTopLeftRadius),
         margen: { t: px(cs.marginTop), r: px(cs.marginRight), b: px(cs.marginBottom), l: px(cs.marginLeft) },
         relleno: { t: px(cs.paddingTop), r: px(cs.paddingRight), b: px(cs.paddingBottom), l: px(cs.paddingLeft) },
-        visible: cs.display !== 'none'
+        visible: cs.display !== 'none',
+        /* lo que mide ahora, solo para mostrar */
+        _med: { ancho: Math.round(el.getBoundingClientRect().width), alto: Math.round(el.getBoundingClientRect().height) }
       }
     };
   }
@@ -106,11 +108,11 @@
   ui.id = 'cms-ui';
   ui.innerHTML = '<div id="cms-secbox"></div><div id="cms-hovbox"></div><div id="cms-selbox"></div>' +
     '<div id="cms-badge"></div><div id="cms-sectab"></div>' +
-    '<div id="cms-seltag"><span class="nm"></span><button type="button" data-a="up" title="Elegir lo que lo contiene">↑</button><button type="button" data-a="menu" title="Más opciones">⋮</button></div>';
+    '<div id="cms-seltag"><span class="nm"></span><button type="button" data-a="mover" title="Arrastrar para mover">✥</button><button type="button" data-a="up" title="Elegir lo que lo contiene">↑</button><button type="button" data-a="menu" title="Más opciones">⋮</button></div>';
   document.documentElement.appendChild(ui);
   var hovBox = ui.querySelector('#cms-hovbox'), selBox = ui.querySelector('#cms-selbox'), secBox = ui.querySelector('#cms-secbox');
   var badge = ui.querySelector('#cms-badge'), secTab = ui.querySelector('#cms-sectab'), selTag = ui.querySelector('#cms-seltag');
-  var hovered = null, secHov = null;
+  var hovered = null, secHov = null, dis = false, Z = 1, activa = true; /* activa: la pantalla que se está usando, de las tres del modo diseño */
 
   function isUi(n) { return !!(n && n.closest && n.closest('#cms-ui')); }
   function editable(el) {
@@ -228,7 +230,7 @@
       selTag.querySelector('.nm').textContent = locked ? nameOf(selected) + ' · no habilitada' : nameOf(selected);
       selTag.querySelector('[data-a="up"]').style.display = !locked && editableUp(selected.parentElement && selected.parentElement.closest('[data-cms-k]')) ? '' : 'none';
       selTag.querySelector('[data-a="menu"]').style.display = locked ? 'none' : '';
-      selTag.style.display = 'flex';
+      selTag.style.display = activa ? 'flex' : 'none';
       tagAt(selTag, rs, false);
     } else selTag.style.display = 'none';
     /* lo que esta bajo el mouse (si no es lo ya elegido) */
@@ -256,6 +258,7 @@
         if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) secTab.style.display = 'none';
       });
     } else secTab.style.display = 'none';
+    if (dis) asas(rs);
   }
 
   /* ---------- seleccionar ---------- */
@@ -353,6 +356,7 @@
 
   document.addEventListener('click', function (e) {
     if (isUi(e.target)) return;
+    if (recien) { recien = false; e.preventDefault(); e.stopPropagation(); return; } /* terminó un arrastre: no es un clic */
     if (clean) {
       /* sin marcas la pagina funciona normal, pero los links no sacan al marco */
       var a = e.target.closest ? e.target.closest('a[href]') : null;
@@ -404,7 +408,7 @@
     pend = e;
     requestAnimationFrame(function () {
       var ev = pend; pend = null;
-      if (clean || isUi(ev.target)) return;
+      if (clean || drag || isUi(ev.target)) return;
       var h = targetAt(ev), s = sectionOf(ev.target);
       if (h !== hovered || s !== secHov) { hovered = h; secHov = s; placeAll(); }
     });
@@ -438,7 +442,7 @@
 
   var STYLE = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso', 'alineacion', 'ancho', 'alto',
                'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible',
-               'ancho_max', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
+               'ancho_max', 'alto_min', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
                'saturacion', 'tono', 'gris', 'borde_tipo', 'borde_ancho', 'borde_color', 'sombra',
                'rotar', 'escala'];
   var FX = ['hover_efecto', 'hover_opacidad', 'hover_filtro', 'hover_sombra', 'transicion',
@@ -478,10 +482,12 @@
     else if (v.ancho && literal) c.push('max-width:100%'); /* igual que cms_css (lib.php) */
     if (v.alto) c.push('height:' + v.alto);
     else if (v.ancho && tipo === 'imagen') c.push('height:auto');
+    if (v.alto_min) c.push('min-height:' + v.alto_min);
     if (v.ajuste) c.push('object-fit:' + v.ajuste);
     else if (v.alto && tipo === 'imagen') c.push('object-fit:cover');
     if (v.enfoque) c.push('object-position:' + v.enfoque);
-    if (v.ubicacion) c.push('display:block', 'margin-left:' + (v.ubicacion === 'izquierda' ? '0' : 'auto'), 'margin-right:' + (v.ubicacion === 'derecha' ? '0' : 'auto'));
+    if (v.ubicacion && tipo === 'imagen') c.push('display:block');
+    if (v.ubicacion) c.push('margin-left:' + (v.ubicacion === 'izquierda' ? '0' : 'auto'), 'margin-right:' + (v.ubicacion === 'derecha' ? '0' : 'auto'));
     var f = [];
     if (v.filtro) f.push(v.filtro);
     if (set(v.desenfoque)) f.push('blur(' + parseFloat(v.desenfoque) + 'px)');
@@ -614,12 +620,336 @@
     if (v.alt && img) img.setAttribute('alt', v.alt);
   }
 
+  /* ---------- modo diseño ----------
+     Agrandar, dar espacio, alinear y cambiar de lugar con el mouse. Acá se calcula y se dibuja; el valor lo guarda el
+     panel, que lo devuelve a las tres pantallas. Nada queda con posición fija: anchos en % de lo que lo contiene,
+     espacios en px y el lugar, moviendo la parte entre sus hermanas. */
+
+  var drag = null, recien = false, encima = false;
+  var A = {};
+  function capa(id, cls) { var x = document.createElement('div'); if (id) x.id = id; if (cls) x.className = cls; ui.insertBefore(x, selTag); return x; }
+  var zona = capa('cms-zona'), fantasma = capa('cms-fantasma'), gota = capa('cms-gota'), guiaV = capa('cms-guiav'), guiaH = capa('cms-guiah');
+  ['pt', 'pb', 'pl', 'pr'].forEach(function (x) { A[x] = capa('', 'asa esp rel'); });
+  ['mt', 'mb'].forEach(function (x) { A[x] = capa('', 'asa esp'); });
+  ['r', 'b', 'e'].forEach(function (x) { A[x] = capa('', 'asa'); });
+  var med = capa('cms-med');
+  var AYUDA = { r: 'Arrastrar: ancho', b: 'Arrastrar: alto', e: 'Arrastrar: tamaño', pt: 'Espacio por dentro, arriba', pb: 'Espacio por dentro, abajo',
+    pl: 'Espacio por dentro, izquierda', pr: 'Espacio por dentro, derecha', mt: 'Espacio con lo de arriba', mb: 'Espacio con lo de abajo' };
+  Object.keys(A).forEach(function (x) {
+    A[x].title = AYUDA[x];
+    A[x].style.cursor = { r: 'ew-resize', pl: 'ew-resize', pr: 'ew-resize', e: 'nwse-resize' }[x] || 'ns-resize';
+    A[x].addEventListener('pointerdown', function (e) { empezar(e, x); });
+    A[x].addEventListener('pointerenter', function () { if (!drag) verZona(x); });
+    A[x].addEventListener('pointerleave', function () { if (!drag) { zona.style.display = 'none'; med.style.display = 'none'; } });
+  });
+  selTag.querySelector('[data-a="mover"]').addEventListener('pointerdown', function (e) { empezar(e, 'mover'); });
+
+  function poner(n, x, y, w, h) { n.style.display = 'block'; n.style.left = x + 'px'; n.style.top = y + 'px'; if (w !== undefined) { n.style.width = Math.max(0, w) + 'px'; n.style.height = Math.max(0, h) + 'px'; } }
+  function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function aLaVista(el) { var r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }
+
+  /** Cómo está puesta la parte: qué se le puede cambiar sin romper la página. */
+  function forma(el) {
+    var cs = getComputedStyle(el), p = el.parentElement, ps = p ? getComputedStyle(p) : cs;
+    var foto = el.tagName === 'IMG' || el.tagName === 'PICTURE';
+    var flex = /flex/.test(ps.display), grid = /grid/.test(ps.display), fila = flex && !/column/.test(ps.flexDirection);
+    var suelto = /^(absolute|fixed)$/.test(cs.position);
+    var enLinea = cs.display === 'inline' && !foto && !flex && !grid;
+    var enBloque = flex || grid || /^(block|flex|grid|table|flow-root|list-item)$/.test(cs.display);
+    /* en una fila que reparte el lugar sola, un ancho a mano no tiene efecto */
+    var reparte = fila && (num(cs.flexGrow) > 0 || !/^(auto|content)$/.test(cs.flexBasis));
+    var cw = p ? p.clientWidth - num(ps.paddingLeft) - num(ps.paddingRight) : 0;
+    var extra = cs.boxSizing === 'border-box' ? 0 : num(cs.paddingLeft) + num(cs.paddingRight) + num(cs.borderLeftWidth) + num(cs.borderRightWidth);
+    var extraV = cs.boxSizing === 'border-box' ? 0 : num(cs.paddingTop) + num(cs.paddingBottom) + num(cs.borderTopWidth) + num(cs.borderBottomWidth);
+    var pr = p ? p.getBoundingClientRect() : null;
+    return { cs: cs, foto: foto, enLinea: enLinea, enBloque: enBloque, suelto: suelto, fila: fila, cw: cw, extra: extra, extraV: extraV,
+      izq: pr ? pr.left + num(ps.borderLeftWidth) + num(ps.paddingLeft) : 0, pr: pr,
+      ancho: !enLinea && !suelto && !reparte, porc: !grid && cw > 200, relleno: !foto && !enLinea && (el.getAttribute('data-cms-t') === 'bloque' || num(cs.paddingTop) + num(cs.paddingLeft) + num(cs.paddingBottom) > 0) };
+  }
+
+  function aDerecha(f, r) { return !!f.pr && f.cw > 0 && !f.fila && f.izq + f.cw - r.right < 2 && r.left - f.izq > 4; }
+
+  function asas(r) {
+    var ver = r && activa && !locked && !clean && selected && !(drag && drag.modo === 'mover');
+    if (!ver) { Object.keys(A).forEach(function (x) { A[x].style.display = 'none'; }); if (!drag) zona.style.display = med.style.display = 'none'; return; }
+    var f = forma(selected), t = 16 * Z, mx = r.left + r.width / 2, my = r.top + r.height / 2, cs = f.cs;
+    function en(x, si, cx, cy, w, h) { if (si) poner(A[x], cx - w / 2, cy - h / 2, w, h); else A[x].style.display = 'none'; }
+    var alto = r.height > 70 * Z, anc = r.width > 70 * Z;
+    /* pegada a la derecha crece hacia la izquierda: el asa va de ese lado */
+    var borde = aDerecha(f, r) ? r.left : r.right;
+    A.e.style.cursor = borde === r.left ? 'nesw-resize' : 'nwse-resize';
+    en('r', f.ancho, borde, my, t, t * 2);
+    en('b', !f.enLinea && !f.suelto, mx, r.bottom, t * 2, t);
+    en('e', f.ancho, borde, r.bottom, t * 1.3, t * 1.3);
+    en('pt', f.relleno && alto && anc, mx, Math.max(r.top + num(cs.paddingTop) / 2, r.top + t * .7), t * 2.4, t * .75);
+    en('pb', f.relleno && alto && anc, r.left + r.width * .3, Math.min(r.bottom - num(cs.paddingBottom) / 2, r.bottom - t * .7), t * 2.4, t * .75);
+    en('pl', f.relleno && alto && anc, Math.max(r.left + num(cs.paddingLeft) / 2, r.left + t * .7), my, t * .75, t * 2.4);
+    en('pr', f.relleno && alto && anc, Math.min(r.right - num(cs.paddingRight) / 2, r.right - t * 1.2), my, t * .75, t * 2.4);
+    en('mt', !f.enLinea && !f.suelto, r.left + r.width * .75, r.top - Math.max(num(cs.marginTop) / 2, t * .5), t * 2.4, t * .75);
+    en('mb', !f.enLinea && !f.suelto, r.left + r.width * .75, r.bottom + Math.max(num(cs.marginBottom) / 2, t * .5), t * 2.4, t * .75);
+  }
+
+  var LADO = { t: 'Top', b: 'Bottom', l: 'Left', r: 'Right' };
+  /** Pinta el espacio que se está por cambiar y dice cuánto mide. */
+  function verZona(x) {
+    if (!/^[pm][tblr]$/.test(x) || !selected) return;
+    var r = selected.getBoundingClientRect(), cs = getComputedStyle(selected), l = x[1], dentro = x[0] === 'p';
+    var n = num(cs[(dentro ? 'padding' : 'margin') + LADO[l]]);
+    zona.className = dentro ? 'rel' : '';
+    if (dentro) poner(zona, l === 'r' ? r.right - n : r.left, l === 'b' ? r.bottom - n : r.top, l === 'l' || l === 'r' ? n : r.width, l === 't' || l === 'b' ? n : r.height);
+    else poner(zona, r.left, l === 't' ? r.top - n : r.bottom, r.width, n);
+    cartel(Math.round(n) + ' px', r.left + r.width / 2 + 24 * Z, l === 'b' ? r.bottom : r.top);
+  }
+  function cartel(t, x, y) {
+    med.textContent = t; med.style.display = 'block';
+    med.style.left = Math.max(0, Math.min(x + 8 * Z, window.innerWidth - med.offsetWidth)) + 'px';
+    med.style.top = Math.max(0, Math.min(y + 8 * Z, window.innerHeight - med.offsetHeight)) + 'px';
+  }
+  function guia(n, donde) {
+    if (donde === null) { n.style.display = 'none'; return; }
+    if (n === guiaV) poner(n, donde - Z / 2, 0, Z * 1.5, window.innerHeight); else poner(n, 0, donde - Z / 2, window.innerWidth, Z * 1.5);
+  }
+  function limpiarDibujo() { [zona, fantasma, gota, guiaV, guiaH, med].forEach(function (x) { x.style.display = 'none'; }); document.documentElement.classList.remove('cms-moviendo'); }
+
+  /* ---------- arrastrar ---------- */
+
+  function empezar(e, modo) {
+    if (!dis || !selected || locked || e.button) return;
+    e.preventDefault(); e.stopPropagation();
+    iniciar(e, modo);
+    try { e.target.setPointerCapture(e.pointerId); } catch (x) { /* sin captura */ }
+  }
+  function iniciar(e, modo) {
+    var r = selected.getBoundingClientRect(), f = forma(selected);
+    drag = { modo: modo, el: selected, x: e.clientX, y: e.clientY, sy: window.scrollY, r: r, f: f, now: info(selected).now, vals: null };
+    /* centrado: crece para los dos lados, así que rinde el doble */
+    drag.doble = f.pr && r.width < f.cw - 4 && Math.abs((r.left + r.right) / 2 - (f.izq + f.cw / 2)) < 2 && !f.fila && r.left - f.izq > 2 ? 2 : 1;
+    if (aDerecha(f, r)) drag.doble = -1;
+    drag.vecinos = vecinos(selected);
+    /* si lo que la contiene toma el ancho de su contenido, un % no tiene de dónde medirse: ahí va en px */
+    if (f.ancho && f.porc && selected.parentElement) {
+      var pa = selected.parentElement, antes = pa.clientWidth, st = selected.style, v = st.getPropertyValue('width'), im = st.getPropertyPriority('width');
+      st.setProperty('width', '10px', 'important');
+      if (Math.abs(pa.clientWidth - antes) > 1) { f.porc = false; f.cw = 0; }
+      if (v) st.setProperty('width', v, im); else st.removeProperty('width');
+      if (!st.length) selected.removeAttribute('style');
+    }
+    if (modo === 'mover') { drag.fila = hermanos(selected); document.documentElement.classList.add('cms-moviendo'); }
+    placeAll();
+  }
+
+  /** Bordes de otras partes cercanas, para alinear. */
+  function vecinos(el) {
+    var o = [], p = el.parentElement;
+    [p, p && p.parentElement].forEach(function (c) {
+      if (!c) return;
+      Array.prototype.forEach.call(c.children, function (x) {
+        if (x === el || x.contains(el) || isUi(x) || o.length > 40) return;
+        var r = x.getBoundingClientRect();
+        if (r.width > 4 && r.height > 4) o.push(r);
+      });
+    });
+    return o;
+  }
+  function iman(v, puntos, libre) {
+    var mejor = null, d = 7 * Z;
+    if (!libre) puntos.forEach(function (p) { var x = Math.abs(p.v - v); if (x < d) { d = x; mejor = p; } });
+    return mejor;
+  }
+
+  function mover(e) {
+    var g = drag, dx = e.clientX - g.x, dy = e.clientY - g.y + (window.scrollY - g.sy), m = g.modo, f = g.f, vals = {};
+    if (m === 'mover') { moverLugar(e); return; }
+    if (m === 'r' || m === 'e') {
+      var w = Math.max(16 * Z, g.r.width + dx * g.doble);
+      var tope = f.cw > 0 ? f.cw : 4000;
+      var pts = f.porc ? [25, 100 / 3, 50, 200 / 3, 75, 100].map(function (p) { return { v: f.cw * p / 100 }; }) : [];
+      g.vecinos.forEach(function (r) { pts.push({ v: r.width }); if (g.doble === 1) pts.push({ v: r.right - g.r.left }, { v: r.left - g.r.left }); });
+      var i = iman(w, pts, e.altKey);
+      if (i && i.v > 16) w = i.v;
+      w = Math.min(w, tope);
+      /* las fotos y cosas chicas (un logo, un ícono) en px; lo demás, en % de lo que lo contiene */
+      var enPx = !f.porc || (f.foto && g.r.width < 160);
+      vals.ancho = enPx ? Math.round(w - f.extra) + 'px' : Math.round((w - f.extra) / f.cw * 1000) / 10 + '%';
+      g.guia = i ? 1 : 0;
+      vals.ancho_max = null;
+      if (m === 'e' && f.foto) vals.alto = null; /* la foto entera, sin deformarse */
+      g.texto = Math.round(w) + ' px' + (enPx ? '' : ' · ' + vals.ancho);
+    }
+    if (m === 'b' || (m === 'e' && !f.foto)) {
+      var h = Math.max(8, g.r.height + dy), j = iman(h, g.vecinos.map(function (r) { return { v: r.height }; }).concat(g.vecinos.map(function (r) { return { v: r.bottom - g.r.top }; })), e.altKey);
+      h = j ? j.v : (e.altKey ? h : Math.round(h / 8) * 8);
+      vals[f.foto ? 'alto' : 'alto_min'] = m === 'e' && h <= g.r.height ? null : Math.round(h - f.extraV) + 'px';
+      g.guiaH = j ? 1 : 0;
+      g.texto = (g.texto && m === 'e' ? g.texto + ' × ' : 'Alto ') + Math.round(h) + ' px';
+    }
+    if (/^[pm][tblr]$/.test(m)) {
+      var p = m[0] === 'p' ? 'relleno' : 'margen', l = m[1];
+      var delta = l === 't' ? (p === 'relleno' ? dy : -dy) : l === 'b' ? dy : l === 'l' ? dx : -dx;
+      if (m === 'mt') delta = dy;
+      if (m === 'pb') delta = dy;
+      var n = Math.max(0, num(g.now[p][l]) + delta);
+      n = e.altKey ? Math.round(n) : Math.round(n / 4) * 4;
+      vals[p] = {}; vals[p][l] = n;
+      if (e.shiftKey) vals[p][{ t: 'b', b: 't', l: 'r', r: 'l' }[l]] = n;
+    }
+    var fm = JSON.stringify(vals);
+    if (fm === g.firma) return;
+    g.firma = fm; g.vals = vals; g.p = e;
+    if (g.espera) return;
+    g.espera = requestAnimationFrame(function () { g.espera = 0; if (drag === g) mandar('vivo'); });
+  }
+  function mandar(fase) {
+    if (!drag || !drag.vals) return;
+    var i = info(drag.el);
+    if (fase === 'vivo') i.now = drag.now;
+    send({ type: 'dis', k: i.k, vals: drag.vals, fase: fase, info: i });
+  }
+  /** Después de que el panel aplicó el cambio: se dibuja con lo que quedó de verdad. */
+  function dibujar() {
+    var g = drag;
+    if (!g || g.modo === 'mover' || !g.p) return;
+    var r = g.el.getBoundingClientRect();
+    if (/^[pm][tblr]$/.test(g.modo)) { verZona(g.modo); return; }
+    guia(guiaV, g.guia ? (g.doble < 0 ? r.left : r.right) : null);
+    guia(guiaH, g.guiaH ? r.bottom : null);
+    cartel(g.texto || '', g.p.clientX, g.p.clientY);
+  }
+
+  /* ---------- cambiar de lugar ---------- */
+
+  /** Las partes que comparten contenedor con esta, si se pueden reordenar. */
+  function hermanos(el) {
+    var p = el.parentElement, L = p && p.getAttribute('data-cms-k');
+    if (!L || L.indexOf('@') > 0 || p === document.body) return null;
+    for (var n = p.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) return null;
+    var hijos = Array.prototype.filter.call(p.children, function (x) { return base(x.getAttribute('data-cms-k') || '').indexOf(L + '.') === 0; });
+    if (hijos.length < 2 || hijos.indexOf(el) < 0) return null;
+    return { L: L, p: p, hijos: hijos, visibles: hijos.filter(function (x) {
+      var r = x.getBoundingClientRect();
+      return x === el || (r.width > 2 && r.height > 2 && !/^(absolute|fixed)$/.test(getComputedStyle(x).position));
+    }) };
+  }
+
+  function moverLugar(e) {
+    var g = drag, dx = e.clientX - g.x, dy = e.clientY - g.y, el = g.el;
+    var r = el.getBoundingClientRect();
+    poner(fantasma, g.r.left + dx, g.r.top + dy, g.r.width, g.r.height);
+    g.a = null; g.lado = null; g.p = e;
+    gota.style.display = 'none'; guia(guiaV, null); med.style.display = 'none';
+    /* cerca del borde de la pantalla, la página acompaña */
+    var borde = 50 * Z;
+    if (e.clientY < borde) window.scrollBy(0, -12 * Z); else if (e.clientY > window.innerHeight - borde) window.scrollBy(0, 12 * Z);
+    var fuera = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (g.fila && fuera) {
+      var otros = g.fila.visibles.filter(function (x) { return x !== el; }), cerca = null, dist = Infinity;
+      otros.forEach(function (x) {
+        var q = x.getBoundingClientRect();
+        var ddx = Math.max(q.left - e.clientX, 0, e.clientX - q.right), ddy = Math.max(q.top - e.clientY, 0, e.clientY - q.bottom), d = ddx * ddx + ddy * ddy;
+        if (d < dist) { dist = d; cerca = x; }
+      });
+      if (cerca) {
+        var q = cerca.getBoundingClientRect();
+        /* al lado de otra (fila o grilla) se entra por el costado; si no, por arriba o abajo */
+        var alLado = g.fila.visibles.some(function (x) { var y = x.getBoundingClientRect(); return x !== cerca && y.top < q.bottom - 2 && y.bottom > q.top + 2 && (y.left >= q.right - 2 || y.right <= q.left + 2); });
+        var despues = alLado ? e.clientX > q.left + q.width / 2 : e.clientY > q.top + q.height / 2;
+        var de = g.fila.hijos.indexOf(el), a = g.fila.hijos.indexOf(cerca) + (despues ? 1 : 0);
+        if (de < a) a--;
+        if (a !== de) {
+          g.a = a; g.de = de;
+          var gr = 4 * Z;
+          if (alLado) poner(gota, (despues ? q.right : q.left) - gr / 2, q.top, gr, q.height);
+          else poner(gota, q.left, (despues ? q.bottom : q.top) - gr / 2, q.width, gr);
+          cartel('Soltar acá', e.clientX, e.clientY);
+          return;
+        }
+      }
+    }
+    /* mismo lugar: alinear a la izquierda, al centro o a la derecha */
+    var f = g.f, t = el.getAttribute('data-cms-t');
+    if (Math.abs(dx) < 12 * Z || Math.abs(dx) < Math.abs(dy) || f.enLinea || f.suelto || f.cw < 60) return;
+    if (g.r.width < f.cw * .95 && f.enBloque && !(f.fila && g.fila && g.fila.visibles.length > 1)) g.prop = 'ubicacion';
+    else if ((t === 'texto' || t === 'enlace') && f.enBloque && g.r.width >= f.cw * .95) g.prop = 'alineacion';
+    else return;
+    var c = g.r.left + g.r.width / 2 + dx, tercio = (g.prop === 'alineacion' ? dx / g.r.width * 1.5 + (/center/.test(f.cs.textAlign) ? .5 : /right|end/.test(f.cs.textAlign) ? 1 : 0) : (c - f.izq - g.r.width / 2) / Math.max(1, f.cw - g.r.width));
+    var i = tercio < .25 ? 0 : tercio > .75 ? 2 : 1;
+    g.lado = g.prop === 'ubicacion' ? ['izquierda', 'centro', 'derecha'][i] : ['left', 'center', 'right'][i];
+    guia(guiaV, f.izq + f.cw * i / 2);
+    cartel(['A la izquierda', 'Al centro', 'A la derecha'][i], e.clientX, e.clientY);
+  }
+
+  function soltar(e, cancelar) {
+    var g = drag;
+    if (!g) return;
+    if (g.espera) cancelAnimationFrame(g.espera);
+    if (g.modo === 'mover' && !cancelar) {
+      if (g.a !== null && g.a !== undefined) {
+        send({ type: 'ordenar', k: g.el.getAttribute('data-cms-k'), list: g.fila.L, de: g.de, a: g.a, padre: info(g.fila.p),
+          hijos: g.fila.hijos.map(function (x) { return parseInt(base(x.getAttribute('data-cms-k')).slice(g.fila.L.length + 1), 10); }) });
+      } else if (g.lado) { g.vals = {}; g.vals[g.prop] = g.lado; mandar('vivo'); fin(g); }
+      else if (g.p && !g.fila && Math.abs(g.p.clientY - g.y) > 30 * Z) send({ type: 'aviso', texto: 'Esta parte no se puede cambiar de lugar sola. Con ↑ elegí el bloque que la contiene y movelo entero.' });
+    } else if (g.vals && !cancelar) fin(g);
+    drag = null;
+    limpiarDibujo();
+    placeAll();
+  }
+  /* el último valor se manda, y cuando la página ya lo muestra se avisa que terminó (así el panel lee las medidas nuevas) */
+  function fin(g) {
+    var k = g.el.getAttribute('data-cms-k'), v = g.vals;
+    send({ type: 'dis', k: k, vals: v, fase: 'vivo', info: Object.assign(info(g.el), { now: g.now }) });
+    setTimeout(function () { var el = byK(k); if (el) send({ type: 'dis', k: k, vals: v, fase: 'fin', info: Object.assign(info(el)) }); }, 60);
+  }
+
+  /* agarrar directamente la parte elegida también la mueve (recién después de unos píxeles, para no pisar el clic) */
+  var previo = null;
+  document.addEventListener('pointerdown', function (e) {
+    recien = false;
+    previo = dis && !clean && !locked && selected && !e.button && !isUi(e.target) && selected.contains(e.target) ? e : null;
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    encima = true;
+    if (previo && !drag && Math.hypot(e.clientX - previo.clientX, e.clientY - previo.clientY) > 6 * Z) { iniciar(previo, 'mover'); previo = null; recien = true; }
+    if (drag) { e.preventDefault(); mover(e); }
+  }, true);
+  document.addEventListener('pointerup', function (e) { previo = null; if (drag) { soltar(e); setTimeout(function () { recien = false; }, 50); } }, true);
+  document.addEventListener('pointercancel', function (e) { previo = null; soltar(e, true); }, true);
+  document.addEventListener('dragstart', function (e) { if (dis) e.preventDefault(); }, true);
+  document.addEventListener('selectstart', function (e) { if (dis && (drag || previo)) e.preventDefault(); }, true);
+
+  function ponerDiseno(d) {
+    dis = !!d.on; activa = !dis || !!d.act; Z = dis ? Math.max(1, d.z || 1) : 1;
+    ui.classList.toggle('dis', dis);
+    ui.style.setProperty('--z', Z);
+    if (!dis) { drag = null; limpiarDibujo(); asas(null); }
+    placeAll();
+  }
+
+  /* las tres pantallas bajan juntas: manda la que tiene el mouse encima */
+  document.addEventListener('wheel', function () { encima = true; }, { passive: true, capture: true });
+  document.addEventListener('mouseleave', function () { encima = false; });
+  window.addEventListener('scroll', function () {
+    if (!dis || !encima || drag) return;
+    var y = window.innerHeight * .3, s = null;
+    Array.prototype.some.call(document.querySelectorAll('[data-cms-item]'), function (x) {
+      var r = x.getBoundingClientRect();
+      if (r.top <= y && r.bottom > y && !x.parentElement.closest('[data-cms-item]') && !x.closest('[data-cms-g]')) { s = x; return true; }
+      return false;
+    });
+    var r = s && s.getBoundingClientRect(), tot = document.documentElement.scrollHeight - window.innerHeight;
+    send({ type: 'ver', k: s ? s.getAttribute('data-cms-k') : null, f: s ? (y - r.top) / r.height : (tot > 0 ? window.scrollY / tot : 0) });
+  }, { passive: true });
+  function verAca(d) {
+    encima = false;
+    var s = d.k ? byK(d.k) : null, r = s && s.getBoundingClientRect();
+    window.scrollTo({ top: s && r.height ? window.scrollY + r.top + r.height * d.f - window.innerHeight * .3 : d.f * (document.documentElement.scrollHeight - window.innerHeight), behavior: 'instant' });
+  }
+
   /* ---------- ordenes del panel ---------- */
 
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
     var d = e.data;
-    if (d.cmd === 'apply') { apply(d.k, d.vals); restyle(d.content, d.schema); replayAnim(d.k, d.vals); placeAll(); }
+    if (d.cmd === 'apply') { apply(d.k, d.vals); restyle(d.content, d.schema); replayAnim(d.k, d.vals); placeAll(); dibujar(); }
     if (d.cmd === 'restyle') { if (d.device) device = d.device; restyle(d.content, d.schema); placeAll(); }
     if (d.cmd === 'clean') {
       clean = !!d.on;
@@ -665,8 +995,10 @@
       var el = d.k ? byK(d.k) : null;
       if (el && d.tell && !editable(el)) { openFor(el); selectLocked(el); }
       else select(el, !!d.tell);
-      if (el && d.scroll) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (el && d.scroll && !(dis && aLaVista(el))) el.scrollIntoView({ behavior: dis ? 'instant' : 'smooth', block: 'center' });
     }
+    if (d.cmd === 'diseno') ponerDiseno(d);
+    if (d.cmd === 'ver') verAca(d);
     if (d.cmd === 'step') step(d.dir);
     if (d.cmd === 'markall') {
       /* deja las marcas de "habilitado" igual a lo que tiene el panel (deshacer, borrador recuperado) */

@@ -328,6 +328,7 @@ function cms_catalog(): array
         'ancho'        => ['label' => 'Ancho',               'kind' => 'size'],
         'ancho_max'    => ['label' => 'Ancho máximo',        'kind' => 'size'],
         'alto'         => ['label' => 'Alto',                'kind' => 'size'],
+        'alto_min'     => ['label' => 'Alto mínimo',         'kind' => 'size'],
         'ajuste'       => ['label' => 'Cómo llena el espacio (object-fit)', 'kind' => 'select', 'options' => [
             '' => 'Como está', 'cover' => 'Recortar para llenar', 'contain' => 'Mostrar entera', 'fill' => 'Estirar',
             'none' => 'Tamaño real', 'scale-down' => 'Achicar solo si no entra']],
@@ -376,7 +377,7 @@ function cms_catalog(): array
 /** Propiedades de estilo: son las unicas que pueden ser distintas en celular. */
 const CMS_STYLE_PROPS = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso', 'alineacion', 'ancho', 'alto',
                          'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible',
-                         'ancho_max', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
+                         'ancho_max', 'alto_min', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
                          'saturacion', 'tono', 'gris', 'borde_tipo', 'borde_ancho', 'borde_color', 'sombra',
                          'rotar', 'escala'];
 
@@ -401,10 +402,10 @@ function cms_props_for(string $type): array
                 'animacion', 'animacion_duracion', 'animacion_retraso', 'margen', 'relleno', 'visible'];
     $filtros = ['filtro', 'desenfoque', 'brillo', 'contraste', 'saturacion', 'tono', 'gris', 'hover_filtro'];
     $props = [
-        'texto'  => array_merge(['texto', 'color', 'tamano_letra', 'peso', 'alineacion', 'fondo'], $comun),
-        'enlace' => array_merge(['texto', 'enlace', 'color', 'fondo', 'tamano_letra', 'peso', 'alineacion'], $comun),
+        'texto'  => array_merge(['texto', 'color', 'tamano_letra', 'peso', 'alineacion', 'fondo', 'alto_min', 'ubicacion'], $comun),
+        'enlace' => array_merge(['texto', 'enlace', 'color', 'fondo', 'tamano_letra', 'peso', 'alineacion', 'alto_min', 'ubicacion'], $comun),
         'imagen' => array_merge(['imagen', 'alt', 'alto', 'ajuste', 'enfoque', 'ubicacion'], $filtros, $comun),
-        'bloque' => array_merge(['lista', 'fondo', 'fondo_imagen', 'alineacion', 'alto'], $filtros, $comun),
+        'bloque' => array_merge(['lista', 'fondo', 'fondo_imagen', 'alineacion', 'alto', 'alto_min', 'ubicacion'], $filtros, $comun),
     ][$type] ?? [];
     return array_values(array_unique($props));
 }
@@ -773,6 +774,27 @@ function cms_schema_anotar(string $page, array $schema, array $claves): void
     }
     if ($tocoPagina) cms_write_json(cms_data('schema') . '/' . cms_fname($page) . '.json', $sp);
     if ($tocoComun) cms_save_globals($gl);
+}
+
+/**
+ * Mover una parte entre sus hermanas (modo diseño): lo que la contiene pasa a poder ordenarse aunque no estuviera
+ * anotado como lista. Solo con el editor que escribe el HTML, y solo si adentro no hay texto suelto (se desarmaría).
+ */
+function cms_schema_ordenar(string $page, array $schema, array $raw): array
+{
+    if (cms_literal() === '') return $schema;
+    $map = null;
+    foreach ($raw as $k => $v) {
+        $k = (string) $k;
+        if (!is_array($v) || !is_array($v['_items'] ?? null) || !isset($schema[$k]) || str_contains($k, '@')) continue;
+        if (in_array('lista', (array) ($schema[$k]['props'] ?? []), true)) continue;
+        if ($map === null) { $dom = cms_load($page); $map = $dom ? cms_keymap($dom) : []; }
+        $el = $map[$k] ?? null;
+        if (!$el || count(cms_children($el)) < 2) continue;
+        foreach ($el->childNodes as $n) if ($n instanceof DOMText && trim($n->textContent) !== '') continue 2;
+        $schema[$k]['props'] = array_merge((array) ($schema[$k]['props'] ?? []), ['lista']);
+    }
+    return $schema;
 }
 
 /** Separa lo que viene del panel: lo de la pagina y lo de cada parte comun. */
@@ -1504,7 +1526,7 @@ function cms_render(string $page, string $mode = 'live', ?array $content = null,
             $dom['head']->appendChild($l);
         }
         $js = $doc->createElement('script');
-        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=24');
+        $js->setAttribute('src', cms_site_url() . 'cms/assets/frame.js?v=25');
         if (cms_literal() !== '') $js->setAttribute('data-literal', '1');
         if (cms_literal() !== '') cms_lit_fotos_pendientes($doc);
         if ($todo !== null) $js->setAttribute('data-todo', '1');
@@ -1612,11 +1634,12 @@ function cms_css(array $v, bool $ocultoEnCompu = false, string $tipo = ''): stri
     elseif (!empty($v['ancho']) && cms_literal() !== '') $c[] = 'max-width:100%'; /* un ancho fijo no se sale de la pantalla en el celular */
     if (!empty($v['alto']))         $c[] = 'height:' . $v['alto'];
     elseif (!empty($v['ancho']) && $tipo === 'imagen') $c[] = 'height:auto'; /* que no se deforme */
+    if (!empty($v['alto_min']))     $c[] = 'min-height:' . $v['alto_min'];
     if (!empty($v['ajuste']))       $c[] = 'object-fit:' . $v['ajuste'];
     elseif (!empty($v['alto']) && $tipo === 'imagen') $c[] = 'object-fit:cover';
     if (!empty($v['enfoque']))      $c[] = 'object-position:' . $v['enfoque'];
     if (!empty($v['ubicacion'])) {
-        $c[] = 'display:block';
+        if ($tipo === 'imagen') $c[] = 'display:block'; /* lo demás conserva su forma (una grilla, un botón) */
         $c[] = 'margin-left:' . ($v['ubicacion'] === 'izquierda' ? '0' : 'auto');
         $c[] = 'margin-right:' . ($v['ubicacion'] === 'derecha' ? '0' : 'auto');
     }

@@ -37,7 +37,7 @@
   var TABS = [
     { id: 'contenido', name: 'Contenido', ic: '✎', sects: [{ t: '', p: ['texto', 'enlace', 'imagen', 'alt', 'lista'] }] },
     { id: 'estilo', name: 'Estilo', ic: '◐', sects: [
-      { t: 'Tamaño y ubicación', p: ['ancho', 'ancho_max', 'alto', 'ajuste', 'enfoque', 'ubicacion'] },
+      { t: 'Tamaño y ubicación', p: ['ancho', 'ancho_max', 'alto', 'alto_min', 'ajuste', 'enfoque', 'ubicacion'] },
       { t: 'Tipografía', p: ['color', 'tamano_letra', 'peso', 'alineacion'] },
       { t: 'Fondo', p: ['fondo', 'fondo_imagen'] },
       { t: 'Filtros', p: ['filtro', 'brillo', 'contraste', 'saturacion', 'gris', 'desenfoque', 'tono', 'opacidad'] },
@@ -197,7 +197,7 @@
   /* estilos que pueden ser distintos en celular */
   var STYLE = ['color', 'fondo', 'fondo_imagen', 'tamano_letra', 'peso', 'alineacion', 'ancho', 'alto',
                'filtro', 'opacidad', 'redondeo', 'margen', 'relleno', 'visible',
-               'ancho_max', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
+               'ancho_max', 'alto_min', 'ajuste', 'enfoque', 'ubicacion', 'desenfoque', 'brillo', 'contraste',
                'saturacion', 'tono', 'gris', 'borde_tipo', 'borde_ancho', 'borde_color', 'sombra',
                'rotar', 'escala'];
   /* efectos del mouse y animaciones: iguales en compu y celular */
@@ -227,11 +227,13 @@
       h('input', { type: 'hidden', name: 'content', value: JSON.stringify(S.content) })
     ]);
     document.body.appendChild(f);
-    f.submit();
+    if (D.on) { D.recargando(); D.marcos().forEach(function (m) { f.target = m.name; f.submit(); }); }
+    else f.submit();
     f.remove();
   }
 
-  function tell(msg) { if (frame.contentWindow) frame.contentWindow.postMessage(Object.assign({ cms: 1 }, msg), location.origin); }
+  var D = window.CMSDiseno;
+  function tell(msg) { if (D.on) { D.decir(msg); return; } if (frame.contentWindow) frame.contentWindow.postMessage(Object.assign({ cms: 1 }, msg), location.origin); }
 
   function setDirty(v) {
     S.dirty = v;
@@ -386,6 +388,7 @@
   });
 
   function loadPage(reselect) {
+    if (D.pedido) { D.pedido = false; setTimeout(function () { if (S.editor) D.cambiar(true); }, 0); }
     setDirty(false);
     S.sel = null;
     S.view = 'main';
@@ -483,15 +486,29 @@
   devSeg.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b || b.getAttribute('data-dev') === S.device) return;
-    S.device = b.getAttribute('data-dev');
-    Array.prototype.forEach.call(devSeg.children, function (x) { x.classList.toggle('on', x === b); });
-    document.querySelector('.stage').classList.toggle('mobile', S.device === 'm');
-    document.querySelector('.stage').classList.toggle('tablet', S.device === 't');
+    elegirDev(b.getAttribute('data-dev'));
+    if (D.on) { D.mostrar(S.device); if (S.sel) tell({ cmd: 'select', k: S.sel.k, tell: true }); else render(); return; }
     tell({ cmd: 'restyle', content: S.content, schema: S.schema, device: S.device });
     /* con otro ancho cambian las medidas: se vuelve a leer lo elegido */
     if (S.sel) setTimeout(function () { tell({ cmd: 'select', k: S.sel.k, tell: true }); }, 350);
     else render();
   });
+
+  /** Marca compu, tablet o celular. En modo diseño, además, esa pantalla pasa a ser la que manda. */
+  function elegirDev(dev) {
+    S.device = dev;
+    Array.prototype.forEach.call(devSeg.children, function (x) {
+      var on = x.getAttribute('data-dev') === dev;
+      x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on));
+    });
+    var st = document.querySelector('.stage');
+    st.classList.toggle('mobile', !D.on && dev === 'm');
+    st.classList.toggle('tablet', !D.on && dev === 't');
+    if (D.on) { frame = D.marco(dev); D.pintar(); }
+  }
+  D.preparar({ S: S, h: h, toast: toast, render: function () { render(); }, refresh: refresh, setDirty: setDirty, elegirDev: elegirDev, itemOp: itemOp, base: base,
+    sumarParte: sumarParte, esDueno: esDueno, editProps: editProps, STYLE: STYLE, frame: frame, usar: function (f) { frame = f; }, csrf: CSRF });
+  document.getElementById('btnDiseno').addEventListener('click', function () { D.cambiar(!D.on); });
 
   /* ver la pagina limpia, sin recuadros de edicion */
   var btnClean = document.getElementById('btnClean');
@@ -557,6 +574,7 @@
 
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.cms) return;
+    if (D.on && D.mensaje(e)) return;
     if (e.data.type === 'ready' && S.clean) tell({ cmd: 'clean', on: true });
     if (e.data.type === 'ready') readPalette();
     /* las marcas de "habilitado" siguen lo que tiene el panel, aunque no este guardado */
@@ -1505,7 +1523,8 @@
       else if (gid(k)) card.appendChild(h('p', { class: 'devnote gnote', text: '🌐 Es parte de «' + gname(k) + '»: lo que cambies acá se publica en todas las páginas.' }));
       if (S.device === 'm') card.appendChild(h('p', { class: 'devnote', text: '📱 Estás editando la versión celular: los colores, tamaños y espacios que cambies acá solo se aplican en celular.' }));
       if (S.device === 't') card.appendChild(h('p', { class: 'devnote', text: '▭ Estás editando la versión tablet (hasta 1024 px): lo que cambies acá vale en tablet y también en celular, salvo lo que cambies aparte en celular.' }));
-      card.appendChild(tabbed(editProps(s), function (p) { return field(p, k, vals, sel.now); }));
+      var campo = function (p) { return field(p, k, vals, sel.now); };
+      card.appendChild(D.on ? D.panel(editProps(s), campo, tabbed) : tabbed(editProps(s), campo));
 
       card.appendChild(h('button', { class: 'btn small ghost', on: { click: function () {
         if (!confirm('¿Volver esta parte a como era originalmente?')) return;
@@ -1593,6 +1612,7 @@
     var cat = S.catalog[p];
     if (cat.kind === 'list') return listManager(k);
     /* en tablet o celular, los estilos se guardan aparte (@t / @m) */
+    var medida = now && now._med ? now._med[p] : '';
     var mobile = S.device !== 'd' && STYLE.indexOf(p) >= 0;
     var bk = S.device === 'm' ? '@m' : '@t';
     var bag = mobile ? (vals[bk] || {}) : vals;
@@ -1658,8 +1678,8 @@
         var sm = String(has ? cur : '').match(/^(\d+(?:\.\d+)?)(px|%|vw|vh|rem|em)$/);
         var unidad = sm ? sm[2] : (has && cur === 'auto' ? 'auto' : 'px');
         var tope = { px: 1600, '%': 100, vw: 100, vh: 100, rem: 60, em: 60 };
-        var sr = h('input', { type: 'range', min: 0, max: tope[unidad] || 1600, value: sm ? sm[1] : 0, disabled: unidad === 'auto', on: { input: function (e) { sn.value = e.target.value; aplicar(); } } });
-        var sn = h('input', { type: 'number', class: 'rnum', min: 0, value: sm ? sm[1] : '', placeholder: '—', disabled: unidad === 'auto', on: { change: function (e) { sr.value = e.target.value; aplicar(); } } });
+        var sr = h('input', { type: 'range', min: 0, max: tope[unidad] || 1600, value: sm ? sm[1] : (has ? 0 : medida || 0), disabled: unidad === 'auto', on: { input: function (e) { sn.value = e.target.value; aplicar(); } } });
+        var sn = h('input', { type: 'number', class: 'rnum', min: 0, value: sm ? sm[1] : '', placeholder: medida ? String(medida) : '—', disabled: unidad === 'auto', on: { change: function (e) { sr.value = e.target.value; aplicar(); } } });
         var su = h('select', { class: 'unit', on: { change: function (e) {
           unidad = e.target.value;
           sr.max = tope[unidad] || 1600;
@@ -2770,6 +2790,8 @@
     side.appendChild(h('div', { class: 'card' }, [volverBtn()]));
   }
 
+  D.alCargar = readPalette;
+  if (D.recordado()) D.pedido = true;
   window.CMSMedios.preparar({ api: api, h: h, toast: toast, csrf: CSRF });
   window.CMSNotas.preparar({ api: api, h: h, toast: toast, S: S });
   boot();

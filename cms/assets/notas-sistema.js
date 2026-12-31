@@ -46,10 +46,13 @@
     }
     return p.join(' > ');
   }
+  /* ahí hay datos de personas: de lo marcado se guarda solo el nombre del botón, la columna o el título */
+  var PRIVADAS = /form|mensaje|user|usuario|lead|client|crm|venta|tasacion/i;
   function dondeEs(x) {
+    var privada = PRIVADAS.test(location.hash + location.pathname), con = privada ? x.closest('h1,h2,h3,label,th,button') : x, texto = limpio(con && con.innerText, 200);
     var c = x.closest('.card,article,details,section,aside,nav,header'), t = document.querySelector('.pmenu .pnav-it.on,.pmenu [aria-current=page]') || document.querySelector('.side h2,.psec h2,h1');
     return { pantalla: location.pathname + location.search + location.hash, titulo: limpio(t && t.textContent, 120),
-      bloque: limpio(c && (c.getAttribute('aria-label') || (c.querySelector('h2,h3,summary') || {}).textContent), 120), parte: limpio(x.innerText, 200), selector: ruta(x),
+      bloque: privada ? '' : limpio(c && (c.getAttribute('aria-label') || (c.querySelector('h2,h3,summary') || {}).textContent), 120), parte: privada && texto.length > 40 ? '' : texto, selector: ruta(x),
       equipo: matchMedia('(pointer: coarse)').matches ? 'celular' : 'compu' };
   }
 

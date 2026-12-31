@@ -17,6 +17,7 @@ cms_notas_guardar($base + ['gusta' => 'si', 'estado' => 'hecha', 'quien' => 'otr
 $l = cms_notas_ver();
 $es('la última va primero y nadie firma por otro', count($l) === 2 && $l[0]['quien'] === 'beto' && $l[0]['estado'] === 'nueva');
 $es('el texto conserva los renglones y la parte va en uno', $l[1]['mensaje'] === "Más grande\ny azul" && $l[1]['parte'] === 'Usuarios 12' && !isset($l[1]['gusta']));
+$es('un mail no queda guardado', cms_notas_validar(['pantalla' => '/x', 'mensaje' => 'a', 'parte' => 'De ana@correo.com hoy'])['parte'] === 'De … hoy');
 $es('cada uno ve las suyas', count(cms_notas_ver('ana')) === 1);
 $es('cerrar sin contar qué se hizo no se puede', $falla(fn() => cms_notas_responder($l[1]['id'], 'hecha', '')));
 $es('una nota que no existe avisa', $falla(fn() => cms_notas_responder('zz', 'en-marcha', '')));

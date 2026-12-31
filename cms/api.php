@@ -80,7 +80,24 @@ function datos_pagina(string $page): array
         $sc = cms_schema_limitado($guardado);
     }
     $marca = cms_literal() !== '' ? cms_lit_marca($page) : '';
-    return ['marca' => $marca, 'schema' => $sc, 'content' => $content, 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page), 'sections' => cms_sections_key($page)];
+    return ['marca' => $marca, 'borrador' => cms_literal() !== '' ? cms_borrador_info($page) : null, 'schema' => $sc, 'content' => $content, 'lists' => cms_list_defaults($page, $sc), 'globals' => $ids, 'hidden' => cms_hidden_modules($page), 'sections' => cms_sections_key($page)];
+}
+
+function solo_literal(): void { if (cms_literal() === '') out(false, 'Este sitio no usa el editor nuevo', 422); }
+
+/** Lo que hay en el editor sin publicar, revisado igual que al publicar: [contenido, partes nuevas]. */
+function contenido_sin_publicar(string $page, array $in): array
+{
+    global $isSuper;
+    $ids = cms_page_globals($page);
+    $habilitado = cms_schema_all($page, $ids);
+    $nuevas = $isSuper ? cms_schema_nuevas($page, $in['schema'] ?? []) : [];
+    if ($isSuper) $schema = cms_schema_ordenar($page, cms_schema_todo($page, $ids) + $nuevas, (array) ($in['content'] ?? []));
+    else $schema = $habilitado = cms_schema_limitado($habilitado);
+    [$limpio, $err] = cms_clean_content((array) ($in['content'] ?? []), $schema);
+    if ($err !== '') out(false, $err, 422);
+    foreach (cms_content_all($page, $ids) as $k => $v) if (!isset($habilitado[cms_base_key((string) $k)]) && !isset($limpio[$k])) $limpio[$k] = $v;
+    return [$limpio, $nuevas];
 }
 
 /** "https://dominio.com", para que la foto al compartir lleve la direccion completa. */
@@ -157,7 +174,8 @@ function paginas_faltan(): int
 
 /* módulo Editor visual sin instalar: el panel sigue con todo lo demás */
 if (!cms_editor_prendido() && in_array($action, ['page', 'save_content', 'make_global', 'suggest_globals', 'module_pages', 'rename_global', 'remove_global',
-    'create_page', 'set_status', 'sections_enable', 'library', 'insert_block', 'delete_page', 'enable_all', 'disable_all', 'pagina_versiones', 'pagina_volver'], true)) {
+    'create_page', 'set_status', 'sections_enable', 'library', 'insert_block', 'delete_page', 'enable_all', 'disable_all', 'pagina_versiones', 'pagina_volver',
+    'bloque_guardar', 'bloque_renombrar', 'bloque_borrar', 'borrador_guardar', 'borrador_abrir', 'borrador_borrar'], true)) {
     out(false, 'El Editor visual no está instalado en este sitio (Módulos → Editor visual)', 404);
 }
 
@@ -230,6 +248,7 @@ switch ($action) {
         if (cms_literal() !== '') {
             try { $otras = cms_lit_guardar_contenido($page, $limpio, (string) ($in['marca'] ?? ''), $who); }
             catch (Throwable $e) { out(false, $e->getMessage(), $e instanceof CmsConflicto ? 409 : 422); }
+            if (!empty($in['borrador'])) cms_borrador_borrar($page);   /* lo que se publicó salió de ese borrador */
             out(true, datos_pagina($page) + ['others' => $otras]);
         }
         /* lo que el panel tenia al abrir: un modulo (menu, pie) que este panel no toco no pisa
@@ -397,7 +416,7 @@ switch ($action) {
         foreach (cms_widgets() as $id => $x) $w[] = ['id' => $id, 'name' => $x['name'], 'icon' => $x['icon'], 'desc' => $x['desc']];
         /* el admin de contenidos solo ve secciones de las paginas que tiene habilitadas */
         $site = $isSuper ? cms_site_sections() : array_values(array_filter(cms_site_sections(), fn($x) => cms_page_open((string) ($x['page'] ?? ''))));
-        out(true, ['widgets' => $w, 'site' => $site]);
+        out(true, ['widgets' => $w, 'site' => $site, 'guardados' => cms_literal() !== '' ? cms_bloques_lista() : []]);
 
     case 'insert_block':
         pagina_ok($page);
@@ -410,6 +429,12 @@ switch ($action) {
                 if (!$w) out(false, 'No existe ese bloque', 404);
                 $GLOBALS['cms_what'] = 'agregar ' . $w['name'] . ' en ' . titulo($page);
                 $k = cms_insert_block($page, $w['html'], $after, null, $who, $afterItem);
+            } elseif (!empty($in['bloque']) && cms_literal() !== '') {
+                $b = cms_bloque_buscar((string) $in['bloque']);
+                $tras = cms_base_key((string) ($in['tras'] ?? ''));
+                if (!$b['seccion'] && !preg_match(CMS_SCHEMA_KEY_RE, $tras)) out(false, 'Tocá primero la parte de la página donde lo querés poner', 422);
+                $GLOBALS['cms_what'] = 'agregar el bloque guardado ' . $b['nombre'] . ' en ' . titulo($page);
+                $k = cms_lit_insertar($page, '', $after, null, $who, $afterItem, $b, $b['seccion'] ? '' : $tras);
             } else {
                 $sp = (string) ($in['src_page'] ?? '');
                 $sk = (string) ($in['src_k'] ?? '');
@@ -419,6 +444,52 @@ switch ($action) {
             }
         } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
         out(true, ['k' => $k] + datos_pagina($page));
+
+    /* editor literal: bloques guardados y borradores (modulos/editorVisual/borradores.php). Ninguno toca la página publicada */
+    case 'bloque_guardar':
+    case 'borrador_guardar':
+        pagina_ok($page);
+        solo_literal();
+        [$limpio, $nuevas] = contenido_sin_publicar($page, $in);
+        try {
+            if ($action === 'bloque_guardar') {
+                $k = (string) ($in['k'] ?? '');
+                if (!preg_match(CMS_KEY_RE, $k)) out(false, 'Elegí qué parte guardar', 422);
+                $b = cms_bloque_guardar($page, $k, (string) ($in['nombre'] ?? ''), $limpio, (string) ($in['marca'] ?? ''), $who);
+                out(true, ['id' => $b['id'], 'nombre' => $b['nombre'], 'seccion' => $b['seccion']]);
+            }
+            out(true, cms_borrador_guardar($page, $limpio, $nuevas, (string) ($in['marca'] ?? ''), $who));
+        } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+
+    case 'bloque_renombrar':
+    case 'bloque_borrar':
+        solo_literal();
+        $id = (string) ($in['id'] ?? '');
+        $nombre = mb_substr(trim((string) ($in['nombre'] ?? '')), 0, 60);
+        if ($action === 'bloque_renombrar' && $nombre === '') out(false, 'Poné un nombre', 422);
+        try {
+            /* el admin de contenidos solo toca los que guardó */
+            if (!$isSuper && cms_bloque_buscar($id)['quien'] !== $who) out(false, 'Ese bloque lo guardó otra persona', 403);
+            cms_bloques_cambiar(function (array $l) use ($id, $nombre, $action): array {
+                foreach ($l as $i => $b) if ($b['id'] === $id) { if ($action === 'bloque_borrar') unset($l[$i]); else $l[$i]['nombre'] = $nombre; }
+                return $l;
+            });
+        } catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, cms_bloques_lista());
+
+    case 'borrador_abrir':
+        pagina_ok($page);
+        solo_literal();
+        try { $b = cms_borrador_abrir($page); }
+        catch (CmsConflicto $e) { out(false, 'Después de guardar el borrador se publicó un cambio en la misma parte, así que no se puede seguir desde acá. Podés verlo con su link y volver a hacer ese cambio', 409); }
+        catch (Throwable $e) { out(false, $e->getMessage(), 422); }
+        out(true, ['marca' => $b['marca'], 'content' => (object) $b['content'], 'schema' => (object) $b['schema']]);
+
+    case 'borrador_borrar':
+        pagina_ok($page);
+        solo_literal();
+        cms_borrador_borrar($page);
+        out(true, null);
 
     /* editor literal: como era la pagina antes de cada cambio */
     case 'pagina_versiones':
@@ -438,7 +509,7 @@ switch ($action) {
         /* las paginas del sitio original solo las borra el admin principal */
         if (!$isSuper && empty(cms_pages()[$page]['created'])) out(false, 'Solo el admin principal puede borrar páginas del sitio original', 403);
         $GLOBALS['cms_what'] = 'borrar página ' . titulo($page);
-        try { cms_delete_page($page, $who); }
+        try { cms_delete_page($page, $who); if (cms_literal() !== '') cms_borrador_borrar($page); }
         catch (Throwable $e) { out(false, $e->getMessage(), 422); }
         out(true, ['pages' => paginas_para($isSuper)]);
 

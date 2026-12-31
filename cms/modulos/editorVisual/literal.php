@@ -301,7 +301,7 @@ function cms_lit_texto(string $dentro, string $nuevo): string
  */
 function cms_lit_escribir(string $html, array $cambios, bool $marcas = false): string
 {
-    if (!$cambios) return $html;
+    if (!$cambios && !$marcas) return $html;
     $d = cms_lit_abrir($html);
     $arbol = $d['arbol'];
     $clave = array_flip(array_unique($d['map']));
@@ -811,11 +811,13 @@ function cms_lit_mudar_schema(string $page, array $mueve): void
 }
 
 /** Agrega un bloque de la biblioteca o una sección de otra página. Devuelve su dirección. */
-function cms_lit_insertar(string $page, string $html, ?int $after, ?array $src, string $quien, ?array $afterItem): string
+function cms_lit_insertar(string $page, string $html, ?int $after, ?array $src, string $quien, ?array $afterItem, ?array $bloque = null, string $tras = ''): string
 {
-    $L = cms_enable_sections($page);
     $base = cms_lit_leer($page);
     $d = cms_lit_abrir($base);
+    /* un bloque guardado chico entra al lado de la parte elegida; lo demás, en la lista de secciones */
+    if ($bloque && $tras !== '') { [$L, $after] = cms_lit_lugar($d, $tras, (string) $bloque['etiqueta']); $afterItem = ['src' => $after]; }
+    else $L = cms_enable_sections($page);
     $n = $d['arbol'][$d['map'][$L]];
     $items = [];
     foreach ($n['h'] as $j => $h) if (!isset(cms_blind()[$d['arbol'][$h]['t']])) $items[] = ['src' => $j, 'id' => ''];
@@ -829,6 +831,13 @@ function cms_lit_insertar(string $page, string $html, ?int $after, ?array $src, 
         if (!isset($o['map'][$src[1]])) throw new RuntimeException('No encontré esa sección');
         $html = cms_lit_fuente($o, $o['map'][$src[1]]);
         $viejas = cms_lit_reglas($de);
+    } elseif ($bloque) {
+        $html = (string) $bloque['html'];
+        $viejas = (array) $bloque['reglas'];
+    }
+    if (isset($viejas)) {
+        /* una página lleva un solo título principal: si ya lo tiene, el que llega pasa a ser de segundo nivel */
+        if (preg_match('#<h1[\s>]#i', $base)) $html = (string) preg_replace('#(</?)h1(?=[\s>])#i', '$1h2', $html);
         $html = (string) preg_replace_callback('#<[a-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>#i', fn($m) => cms_lit_attr_sacar($m[0], 'id'), $html);
         $html = (string) preg_replace_callback('#(\sdata-e=")([a-z0-9]+)"#', function ($m) use ($viejas, &$reglas) {
             $id = 'e' . substr(bin2hex(random_bytes(4)), 0, 6);
@@ -838,6 +847,7 @@ function cms_lit_insertar(string $page, string $html, ?int $after, ?array $src, 
     }
     $fotos = [];
     $html = cms_lit_fotos($html, $fotos);
+    $reglas = cms_lit_fotos($reglas, $fotos);
     array_splice($items, $pos, 0, [['html' => $html]]);
     $cambios = [$L => ['items' => $items]];
     $donde = '';
@@ -854,7 +864,7 @@ function cms_lit_insertar(string $page, string $html, ?int $after, ?array $src, 
         return $r;
     }], $quien, $fotos);
     cms_lit_mudar_schema($page, $mueve);
-    if (!$src && $donde !== '') cms_enable_all($page, ['texto', 'imagen', 'enlace', 'bloque'], 'pagina', $donde);
+    if (!$src && !$bloque && $donde !== '') cms_enable_all($page, ['texto', 'imagen', 'enlace', 'bloque'], 'pagina', $donde);
     return $donde;
 }
 

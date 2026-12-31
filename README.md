@@ -56,6 +56,12 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.37.0: bloques guardados y guardar sin publicar
+
+- Botón derecho → **Guardar como bloque**, y después se pone en cualquier página desde Agregar → Guardados.
+- **Guardar sin publicar** deja los cambios guardados y da un link para mostrarlos; la página del sitio no cambia hasta Publicar.
+- Solo en los sitios con el editor que escribe el HTML. Ver `docs/MODULOS.md`.
+
 ## Novedades v0.35.0: el Inicio dice qué mirar primero
 
 - Un bloque arriba con lo que anda mal, por qué y qué hacer; si está todo bien, lo dice en una línea.

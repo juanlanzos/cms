@@ -763,7 +763,7 @@ function cms_est_alrededor(array $visitas, string $pagina): array
     }
     arsort($antes);
     arsort($despues);
-    return ['antes' => array_slice($antes, 0, 15, true), 'despues' => array_slice($despues, 0, 15, true)];
+    return ['antes' => array_slice($antes, 0, 300, true), 'despues' => array_slice($despues, 0, 300, true)];
 }
 
 /** Hacia donde va la gente despues de cada pagina (las 3 siguientes mas comunes). */

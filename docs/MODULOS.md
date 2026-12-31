@@ -95,6 +95,9 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
   grupo y las cuentas se hacen en el navegador; las fórmulas son una lista de piezas, nunca se ejecuta código.
 - **Solapas** (1.5, CMS 0.36.0): `panel.php?tab=` resumen, paginas, recorridos, usuarios, sesiones, acciones. Los filtros y el período valen
   para todas. El **embudo** cuenta usuarios que hicieron cada paso en el período (en cualquier orden); los pasos se eligen en pantalla.
+- **Orden y buscador en las tablas** (`cms/assets/tablas.js`, en Estadísticas y Robots): se ocupa de toda tabla con títulos. Tocar el título
+  ordena, tocarlo otra vez lo da vuelta. Con más de 8 filas hay buscador (sin importar tildes), que mira también las filas detrás de "Ver las …".
+  `data-ver="25"` = filas a la vista; `data-valor` en una celda = con qué se ordena; `data-fija` = no tocar (el explorador trae el suyo).
 - **Acciones propias de un sitio**: `cmsEstadistica('accion', 'nombre_corto', { dato: 'valor' })` (hasta 4 datos). En `config.php`, todas opcionales:
   `estadisticas_acciones` (nombre corto => cómo se muestra), `estadisticas_embudo` (pasos de fábrica, ej. `accion|tasacion_resultado`),
   `estadisticas_conversiones` (las que cuentan hasta que alguien elige) y `estadisticas_contactos` (acciones que son un contacto).

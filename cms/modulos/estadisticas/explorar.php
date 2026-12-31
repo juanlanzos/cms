@@ -360,7 +360,7 @@ function cms_est_explorar(array $q, string $desde, string $hasta, string $antDes
     foreach ($grupos as $k => $g) {
         $filas[] = ['k' => $k === "\0\0?" ? null : substr((string) $k, 1), 'r' => cms_est_crudo($g[0] ?? [], $g[1] ?? [], $pedidos),
                     'a' => cms_est_crudo($gAnt[$k][0] ?? [], $gAnt[$k][1] ?? [], $pedidos)];
-        if (count($filas) >= 500) break;
+        if (count($filas) >= 2000) break;
     }
     $partes = [];
     if (!empty($q['separar'])) {

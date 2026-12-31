@@ -8,7 +8,7 @@ iniciar_sesion();
 /* Panel único: sale con el mismo encabezado y menú que el resto del panel */
 require_once dirname(__DIR__, 3) . '/marco.php';
 cms_marco_envolver('Robots y posicionamiento', 'robots', ['ocultar' => '.barra .marca']);
-$v = '6';
+$v = '7';
 $nombre = (string) (cms_config()['site_name'] ?? sitio_dominio());
 /* "Visitas" (personas que cuenta el propio sitio) solo donde ya había datos de antes (Habi); el resto usa Estadísticas */
 $conPersonas = false;
@@ -52,6 +52,7 @@ window.DOMINIO = <?= json_encode(sitio_dominio()) ?>;
 window.ZONA = <?= json_encode(date_default_timezone_get()) ?>;
 try { localStorage.setItem('cms_nostats', '1'); } catch (e) {}
 </script>
+<script src="../../../assets/tablas.js?v=<?= filemtime(dirname(__DIR__, 3) . '/assets/tablas.js') ?>"></script>
 <script src="panel.js?v=<?= $v ?>"></script>
 </body>
 </html>

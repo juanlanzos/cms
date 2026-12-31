@@ -51,7 +51,7 @@ $barras = static function (array $l, string $campo, callable $texto) use ($e): s
     return $h . '</ul>';
 };
 $tabla = static function (array $cab, array $filas) use ($e): string {
-    $h = '<div class="st-scroll"><table class="st-t"><thead><tr>';
+    $h = '<div class="st-scroll"><table class="st-t" data-ver="25"><thead><tr>';
     foreach ($cab as $i => $c) $h .= '<th' . ($i ? ' class="n"' : '') . '>' . $e($c) . '</th>';
     $h .= '</tr></thead><tbody>';
     foreach ($filas as $f) {
@@ -196,5 +196,6 @@ body { margin:0; background:#f3f6f8; font:15px/1.5 -apple-system,BlinkMacSystemF
 
   <div class="st-grid2"><?php foreach ($lista($conNumeros['meses'] ?? []) as $s) if (is_array($s)) echo $grafico($s); ?></div>
 </main>
+<script src="../../assets/tablas.js?v=<?php echo filemtime(dirname(__DIR__, 2) . '/assets/tablas.js'); ?>" defer></script>
 </body>
 </html>

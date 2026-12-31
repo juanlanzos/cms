@@ -60,6 +60,7 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 - Solapas Resumen, Páginas, Recorridos, Usuarios, Sesión por sesión y Qué hacen. Embudo con pasos a elección, cuánto bajan en
   cada página, qué hizo cada usuario paso a paso, y períodos Esta semana, Último año y Todo.
 - Datos nuevos para tarjetas y columnas: usuarios nuevos, los que volvieron, los que convierten, los que se fueron sin hacer nada.
+- Las tablas de Estadísticas y Robots se ordenan tocando el título de la columna y tienen buscador, que mira todas las filas.
 - Un sitio puede mandar sus propias acciones y traer lo que midió otro contador. Ver `docs/MODULOS.md`.
 ## Novedades v0.35.0: el Inicio dice qué mirar primero
 

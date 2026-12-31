@@ -117,7 +117,7 @@
   var S = Object.assign(JSON.parse(JSON.stringify(FABRICA)), C.vista || {});
   if (!NOMDIM[S.dim]) S.dim = 'canal';
   ['metricas', 'calc', 'tarjetas', 'cols', 'embudo'].forEach(function (k) { if (!Array.isArray(S[k])) S[k] = FABRICA[k].slice(); });
-  var F = Array.isArray(C.f) ? {} : C.f, D = null, abiertas = false, evFiltro = '', evTexto = '', evTodos = false, evAbierto = '', armando = false, error = '';
+  var F = Array.isArray(C.f) ? {} : C.f, D = null, abiertas = false, evFiltro = '', evTexto = '', evOrden = 0, evBaja = true, filaTexto = '', evTodos = false, evAbierto = '', armando = false, error = '';
 
   var espera;
   function guardar() {
@@ -248,7 +248,7 @@
   function segmento(op, val, fn, etiqueta) {
     return el('div', { class: 'ex-seg', role: 'group', 'aria-label': etiqueta }, op.map(function (o) { return boton(o[1], function () { fn(o[0]); }, '', { 'aria-pressed': String(o[0] === val) }); }));
   }
-  function porDim() { return selector(DIMS.map(function (g) { return [g[0], Object.keys(g[1]).map(function (k) { return [k, g[1][k]]; })]; }), S.dim, function (v) { colores = {}; abiertas = false; cambiar({ dim: v, orden: '' }, true); }, t('Ver por', 'View by')); }
+  function porDim() { return selector(DIMS.map(function (g) { return [g[0], Object.keys(g[1]).map(function (k) { return [k, g[1][k]]; })]; }), S.dim, function (v) { filaTexto = ''; colores = {}; abiertas = false; cambiar({ dim: v, orden: '' }, true); }, t('Ver por', 'View by')); }
 
   function pintar() {
     var foco = document.activeElement && raiz.contains(document.activeElement) ? document.activeElement.getAttribute('data-f') : null;
@@ -419,21 +419,23 @@
       return s * (x - y) || b.r.v - a.r.v;
     });
   }
+  function plano(x) { return String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function tabla() {
-    var fs = filasOrdenadas(), ver = abiertas || S.dim === 'hora' ? fs : fs.slice(0, 12), sel = F[D.dim] || [], link = /^(entrada|salida|pagina)$/.test(D.dim);
+    var tot = filasOrdenadas(), pal = plano(filaTexto).split(/\s+/).filter(Boolean), fs = !pal.length ? tot : tot.filter(function (f) { var n = plano(nomVal(D.dim, f.k) + ' ' + (D.dim === 'canal' && SUB[f.k] || '')); return pal.every(function (w) { return n.indexOf(w) >= 0; }); }), ver = abiertas || S.dim === 'hora' ? fs : fs.slice(0, 12), sel = F[D.dim] || [], link = /^(entrada|salida|pagina)$/.test(D.dim);
     var cab = function (id, txt, d) { var on = S.orden === id || (!S.orden && id === S.cols[0] && S.dim !== 'dsem' && S.dim !== 'hora'); return el('th', { scope: 'col', 'aria-sort': on ? (S.baja ? 'descending' : 'ascending') : 'none', class: d && d.calc ? 'calc' : '', title: d && d.ayuda || '' }, boton(txt, function () { cambiar({ orden: id, baja: on ? !S.baja : id !== 'nombre' }); }, '', { 'data-f': 'c' + id })); };
     var celdas = function (r, a) { return S.cols.map(function (id) { var d = dato(id), v = d.c(r); return el('td', {}, fmt(v, d.f), id === 'visitas' && r !== D.total && D.todas ? el('small', {}, ' (' + fmt(r.v / D.todas, 'p') + ')') : null, dif(v, d.c(a), d)); }); };
     return el('section', { class: 'st-card', id: 'ver-por' }, el('div', { class: 'ex-cab' }, el('h2', {}, t('Sesiones por ', 'Sessions by ') + NOMDIM[D.dim].toLowerCase())),
       el('p', { class: 'st-help' }, t('Elegí por qué dato querés verlas y qué columnas mostrar. Tildá una o varias filas y todo el informe muestra solo esas sesiones.', 'Choose what to group by and which columns to show. Tick one or more rows and the whole report shows only those sessions.')),
       el('div', { class: 'ex-barra' }, el('label', {}, t('Ver por', 'View by'), porDim()),
         el('label', {}, t('Sesiones', 'Sessions'), selector([['todas', t('Todas', 'All')], ['primera', t('La primera de cada usuario', 'First of each user')], ['ultima', t('La última de cada usuario', 'Last of each user')], ['medio', t('Las del medio', 'The ones in between')]], S.ses, function (v) { cambiar({ ses: v }, true); }, t('Qué sesiones', 'Which sessions'))),
+        tot.length > 8 || filaTexto ? el('input', { type: 'search', class: 'ex-busca', placeholder: t('Buscar en la tabla', 'Search this table'), 'aria-label': t('Buscar en la tabla', 'Search this table'), value: filaTexto, 'data-f': 'filb', oninput: function () { filaTexto = this.value; pintar(); } }) : null,
         el('div', { class: 'ex-fin' }, boton(t('Columnas', 'Columns'), function () { elegir('cols'); }), boton(t('Descargar', 'Download'), bajar))),
-      fs.length ? el('div', { class: 'ex-tw' }, el('table', { class: 'ex-t' }, el('thead', {}, el('tr', {}, cab('nombre', NOMDIM[D.dim]), S.cols.map(function (id) { var d = dato(id); return cab(id, d.n, d); }))),
+      fs.length ? el('div', { class: 'ex-tw' }, el('table', { class: 'ex-t', 'data-fija': '1' }, el('thead', {}, el('tr', {}, cab('nombre', NOMDIM[D.dim]), S.cols.map(function (id) { var d = dato(id); return cab(id, d.n, d); }))),
         el('tbody', {}, el('tr', { class: 'tot' }, el('td', {}, t('Total', 'Total')), celdas(D.total, D.totalAnt)), ver.map(function (f) {
           var n = nomVal(D.dim, f.k), on = sel.indexOf(f.k) >= 0;
           return el('tr', { class: on ? 'on' : '' }, el('td', {}, f.k === null ? n : el('label', {}, el('input', { type: 'checkbox', checked: on, 'data-f': 'f' + f.k, onchange: function () { filtrar(D.dim, on ? sel.filter(function (x) { return x !== f.k; }) : sel.concat(f.k)); } }), el('span', {}, n, link && f.k ? el('a', { href: f.k, target: '_blank', rel: 'noopener', class: 'st-ext', title: t('Abrir la página', 'Open page') }, '↗') : null, D.dim === 'canal' && SUB[f.k] ? el('small', { class: 'ex-tipo' }, SUB[f.k]) : null))), celdas(f.r, f.a));
-        })))) : el('p', { class: 'ex-vacio' }, t('Todavía no hay sesiones en este período.', 'No sessions in this period yet.')),
-      el('div', { class: 'ex-pie' }, el('span', {}, D.masFilas ? t('Se muestran las primeras 500.', 'Showing the first 500.') : ''), fs.length > ver.length || abiertas ? boton(abiertas ? t('Ver menos', 'Show less') : t('Ver las ', 'Show all ') + fs.length, function () { abiertas = !abiertas; pintar(); }, 'ex-link') : null));
+        })))) : el('p', { class: 'ex-vacio' }, tot.length ? t('Ninguna fila coincide.', 'No rows match.') : t('Todavía no hay sesiones en este período.', 'No sessions in this period yet.')),
+      el('div', { class: 'ex-pie' }, el('span', {}, D.masFilas ? t('Se muestran las primeras 2.000.', 'Showing the first 2,000.') : ''), fs.length > ver.length || abiertas ? boton(abiertas ? t('Ver menos', 'Show less') : t('Ver las ', 'Show all ') + fs.length, function () { abiertas = !abiertas; pintar(); }, 'ex-link') : null));
   }
   function bajar() {
     var sep = EN ? ',' : ';', c = function (x) { x = String(x == null ? '' : x); if (/^[=+\-@\t]/.test(x) && isNaN(x.replace(',', '.'))) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
@@ -472,8 +474,12 @@
   }
   function eventos() {
     var tipos = {}; D.eventos.forEach(function (e) { tipos[e.k] = 1; });
-    var b = evTexto.toLowerCase();
-    var fs = D.eventos.filter(function (e) { return (evFiltro === 'si' ? e.conv : evFiltro ? e.k === evFiltro : e.k !== 'pv' || e.conv) && (!b || nombreEv(e.k, e.h).toLowerCase().indexOf(b) >= 0); });
+    var b = plano(evTexto);
+    var fs = D.eventos.filter(function (e) { return (evFiltro === 'si' ? e.conv : evFiltro ? e.k === evFiltro : e.k !== 'pv' || e.conv) && (!b || plano(nombreEv(e.k, e.h)).indexOf(b) >= 0); });
+    if (evOrden) {
+      var que = function (e) { return [nombreEv(e.k, e.h), e.n, e.s, e.v, e.s, e.conv ? 1 : 0][evOrden - 1]; };
+      fs.sort(function (a, b) { var x = que(a), y = que(b); return (evBaja ? -1 : 1) * (evOrden === 1 ? x.localeCompare(y) : x - y); });
+    }
     var ver = evTodos ? fs : fs.slice(0, 15);
     return el('section', { class: 'st-card', id: 'eventos' }, el('h2', {}, t('Eventos y conversiones', 'Events and conversions')),
       el('p', { class: 'st-help' }, t('Todo lo que la gente hace en el sitio: botones, links, WhatsApp, formularios, descargas. Tocá uno para ver el detalle. Prendé los que para vos son una conversión y el informe entero se recalcula, también para atrás.', 'Everything people do on the site: buttons, links, WhatsApp, forms, downloads. Tap one to see the detail. Turn on the ones that are a conversion for you and the whole report updates, past days included.')),
@@ -481,7 +487,7 @@
       el('div', { class: 'ex-barra' }, selector([['', t('Todos los eventos', 'All events')], ['si', t('Solo conversiones', 'Only conversions')]].concat(Object.keys(TIPOS).filter(function (k) { return tipos[k]; }).map(function (k) { return [k, k === 'pv' ? t('Páginas (llegan a…)', 'Pages (they reach…)') : TIPOS[k]]; })), evFiltro, function (v) { evFiltro = v; evTodos = false; pintar(); }, t('Tipo de evento', 'Event type')),
         el('input', { type: 'search', class: 'ex-busca', placeholder: t('Buscar un evento', 'Search an event'), 'aria-label': t('Buscar un evento', 'Search an event'), value: evTexto, 'data-f': 'evb', oninput: function () { evTexto = this.value; pintar(); } }),
         D.integraciones && C.admin ? el('div', { class: 'ex-fin' }, el('a', { class: 'ex-link', href: '../integraciones/panel.php' }, t('Avisar a Google y Meta', 'Notify Google and Meta'))) : null),
-      ver.length ? el('div', { class: 'ex-tw' }, el('table', { class: 'ex-t' }, el('thead', {}, el('tr', {}, [t('Evento', 'Event'), t('Veces', 'Times'), t('Sesiones', 'Sessions'), t('Usuarios', 'Users'), t('% de las sesiones', '% of sessions'), t('Es conversión', 'Is a conversion')].map(function (x) { return el('th', { scope: 'col' }, el('span', {}, x)); }))),
+      ver.length ? el('div', { class: 'ex-tw' }, el('table', { class: 'ex-t', 'data-fija': '1' }, el('thead', {}, el('tr', {}, [t('Evento', 'Event'), t('Veces', 'Times'), t('Sesiones', 'Sessions'), t('Usuarios', 'Users'), t('% de las sesiones', '% of sessions'), t('Es conversión', 'Is a conversion')].map(function (x, i) { var on = evOrden === i + 1; return el('th', { scope: 'col', 'aria-sort': on ? (evBaja ? 'descending' : 'ascending') : 'none' }, boton(x, function () { evBaja = on ? !evBaja : i > 0; evOrden = i + 1; pintar(); }, '', { 'data-f': 'eo' + i })); }))),
         el('tbody', {}, ver.map(function (e) {
           var pg = e.k !== 'pv' && e.pag.length ? t('en ', 'on ') + e.pag.slice(0, 2).map(function (p) { return p[0]; }).join(', ') + (e.npag > 2 ? t(' y ', ' and ') + (e.npag - 2) + t(' más', ' more') : '') : '';
           var ab = evAbierto === e.id;

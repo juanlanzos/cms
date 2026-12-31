@@ -189,9 +189,9 @@ $hayVentasNunca = is_file(CMS_EST_VENTAS) && filesize(CMS_EST_VENTAS) > 0;
 $ahora    = cms_est_ahora();
 $hayDatos = (bool) glob(CMS_EST_DIR . '/*.jsonl');
 
-$paginas  = cms_est_paginas($visitas);
-$recorr   = cms_est_recorridos($visitas);
-$siguient = cms_est_siguientes($visitas);
+$paginas  = cms_est_paginas($visitas, 1000);
+$recorr   = cms_est_recorridos($visitas, 500);
+$siguient = cms_est_siguientes($visitas, 500);
 $titulos = [];
 foreach ($visitas as $s) foreach ($s['paginas'] as $pg) if ($pg['ti'] !== '') $titulos[$pg['p']] ??= $pg['ti'];
 if ($pa === '' && $paginas) $pa = $paginas[0]['nombre'];
@@ -236,7 +236,7 @@ $tabla = function (array $filas, array $cols, string $vacio = 'No data for this 
     if (!$filas) {
         return '<p class="st-empty">' . $vacio . '</p>';
     }
-    $h = '<div class="st-scroll"><table class="st-t"><thead><tr>';
+    $h = '<div class="st-scroll"><table class="st-t" data-ver="25"><thead><tr>';
     foreach (array_keys($cols) as $i => $t) {
         $h .= '<th' . ($i ? ' class="n"' : '') . '>' . $t . '</th>';
     }
@@ -372,6 +372,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
       'q' => $base, 'acciones' => (object) $acciones, 'embudo' => array_values((array) (cms_config()['estadisticas_embudo'] ?? [])), 'f' => (object) $f, 'dias' => $dias, 'ventas' => $conVentas, 'admin' => $esAdmin, 'csrf' => $csrf,
       'en' => (cms_config()['idioma_panel'] ?? 'es') === 'en', 'vista' => cms_est_vista($usuario['username']), 'zona' => CMS_EST_TZ,
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?></script>
+  <script src="../../assets/tablas.js?v=<?php echo filemtime(dirname(__DIR__, 2) . '/assets/tablas.js'); ?>" defer></script>
   <script src="explorar.js?v=<?php echo filemtime(__DIR__ . '/explorar.js'); ?>" defer></script>
 
   <div id="st-resto">

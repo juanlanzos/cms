@@ -18,15 +18,15 @@ function cms_tablero_datos(array $user): array
         $d[] = compact('id', 'nombre', 'grupo', 'ayuda', 'ancho', 'fuente', 'dias');
     };
     if (in_array('estadisticas', $mods, true)) {
-        $sum('Visitas', 'personas-hoy', 'Visitantes hoy', 'Cuántas personas entraron hoy', 1, 'estadisticas', false);
-        $sum('Visitas', 'personas', 'Visitantes', 'Los visitantes de cada día, sumados', 1, 'estadisticas', true);
-        $sum('Visitas', 'ahora', 'En el sitio ahora', 'Visitas de los últimos minutos', 1, 'estadisticas', false);
-        $sum('Visitas', 'contactos', 'Contactos', 'Visitas que tocaron WhatsApp, teléfono, mail o un formulario', 1, 'estadisticas', true);
-        $sum('Visitas', 'vistas', 'Páginas vistas', 'Cuántas páginas se abrieron', 1, 'estadisticas', true);
-        $sum('Visitas', 'por-dia', 'Visitantes por día', 'Un gráfico, día por día', 2, 'estadisticas', true);
-        $sum('Visitas', 'paginas', 'Páginas más vistas', 'Las que más se abren', 2, 'estadisticas', true);
-        $sum('Visitas', 'origenes', 'De dónde llegan', 'Google, redes, directo…', 2, 'estadisticas', true);
-        $sum('Visitas', 'dispositivos', 'Celular o compu', 'Desde dónde entran', 2, 'estadisticas', true);
+        $sum('Usuarios y sesiones', 'personas-hoy', 'Usuarios hoy', 'Personas distintas que entraron hoy', 1, 'estadisticas', false);
+        $sum('Usuarios y sesiones', 'personas', 'Usuarios', 'Personas distintas que entraron', 1, 'estadisticas', true);
+        $sum('Usuarios y sesiones', 'ahora', 'En el sitio ahora', 'Sesiones de los últimos minutos', 1, 'estadisticas', false);
+        $sum('Usuarios y sesiones', 'contactos', 'Contactos', 'Sesiones que tocaron WhatsApp, teléfono, mail o un formulario', 1, 'estadisticas', true);
+        $sum('Usuarios y sesiones', 'vistas', 'Vistas', 'Cuántas páginas se cargaron', 1, 'estadisticas', true);
+        $sum('Usuarios y sesiones', 'por-dia', 'Usuarios por día', 'Un gráfico, día por día', 2, 'estadisticas', true);
+        $sum('Usuarios y sesiones', 'paginas', 'Páginas más vistas', 'Las que más se abren', 2, 'estadisticas', true);
+        $sum('Usuarios y sesiones', 'origenes', 'De dónde llegan', 'Google, redes, directo…', 2, 'estadisticas', true);
+        $sum('Usuarios y sesiones', 'dispositivos', 'Celular o compu', 'Desde dónde entran', 2, 'estadisticas', true);
     }
     if (in_array('robots', $mods, true)) {
         $sum('Buscadores', 'robots', 'Visitas de robots', 'Google, Bing y las IA que pasaron', 1, 'robots', true);
@@ -147,7 +147,7 @@ function cms_tablero_fuentes(array $tarjetas, array $user): array
             try {
                 if ($fuente === 'mensajes') { $o[$fuente][$n] = ['total' => cms_tablero_mensajes($n)]; continue; }
                 $r = cms_modulo_resumen($fuente, $n);
-                if ($r !== null) $o[$fuente][$n] = array_intersect_key($r, array_flip(['personas', 'vistas', 'contactos', 'ahora', 'hoy', 'por_dia', 'paginas', 'origenes', 'dispositivos', 'total', 'quien']));
+                if ($r !== null) $o[$fuente][$n] = array_intersect_key($r, array_flip(['personas', 'usuarios', 'vistas', 'contactos', 'ahora', 'hoy', 'por_dia', 'paginas', 'origenes', 'dispositivos', 'total', 'quien']));
             } catch (Throwable $e) { /* esa tarjeta avisa que no hay datos; el resto sigue */ }
         }
     }

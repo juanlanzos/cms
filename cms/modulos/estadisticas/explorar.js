@@ -25,27 +25,27 @@
   function boton(txt, fn, clase, at) { return el('button', Object.assign({ type: 'button', class: clase || 'ex-btn', onclick: fn }, at || {}), txt); }
 
   /* ── datos que se pueden mostrar ── (f: n número, p porcentaje, t tiempo, m plata, d decimal; suma: se puede apilar o repartir) */
-  var gV = t('Visitas', 'Visits'), gC = t('Conversiones', 'Conversions'), gE = t('Eventos', 'Events'), gS = t('Ventas', 'Sales'), gK = t('Calculadas por vos', 'Calculated by you');
+  var gV = t('Usuarios y sesiones', 'Users and sessions'), gC = t('Conversiones', 'Conversions'), gE = t('Eventos', 'Events'), gS = t('Ventas', 'Sales'), gK = t('Calculadas por vos', 'Calculated by you');
   var div = function (a, b) { return b ? a / b : null; };
   var DATOS = {
-    visitas: { n: t('Visitas', 'Visits'), g: gV, f: 'n', suma: 1, c: function (r) { return r.v; } },
-    personas: { n: t('Personas', 'People'), g: gV, f: 'n', c: function (r) { return r.per; } },
-    nuevas: { n: t('Visitas de gente nueva', 'New visitors'), g: gV, f: 'n', suma: 1, c: function (r) { return r.nue; } },
-    pnuevas: { n: t('% gente nueva', '% new'), g: gV, f: 'p', c: function (r) { return div(r.nue, r.v); } },
-    paginas: { n: t('Páginas vistas', 'Pages seen'), g: gV, f: 'n', suma: 1, c: function (r) { return r.pag; } },
-    ppv: { n: t('Páginas por visita', 'Pages / visit'), g: gV, f: 'd', c: function (r) { return div(r.pag, r.v); } },
+    visitas: { n: t('Sesiones', 'Sessions'), g: gV, f: 'n', suma: 1, c: function (r) { return r.v; } },
+    personas: { n: t('Usuarios', 'Users'), g: gV, f: 'n', c: function (r) { return r.per; } },
+    nuevas: { n: t('Sesiones de usuarios nuevos', 'Sessions from new users'), g: gV, f: 'n', suma: 1, c: function (r) { return r.nue; } },
+    pnuevas: { n: t('% usuarios nuevos', '% new users'), g: gV, f: 'p', c: function (r) { return div(r.nue, r.v); } },
+    paginas: { n: t('Vistas', 'Views'), g: gV, f: 'n', suma: 1, c: function (r) { return r.pag; } },
+    ppv: { n: t('Vistas por sesión', 'Views / session'), g: gV, f: 'd', c: function (r) { return div(r.pag, r.v); } },
     tiempo: { n: t('Tiempo promedio', 'Avg. time'), g: gV, f: 't', c: function (r) { return div(r.seg, r.v); } },
     rebote: { n: t('Rebote', 'Bounce rate'), g: gV, f: 'p', menos: 1, ayuda: t('Vieron una sola página y se fueron en menos de 10 segundos', 'Left after 1 page in under 10 seconds'), c: function (r) { return div(r.reb, r.v); } },
     celular: { n: t('% desde el celular', '% on mobile'), g: gV, f: 'p', c: function (r) { return div(r.cel, r.v); } },
-    conversiones: { n: t('Conversiones', 'Conversions'), g: gC, f: 'n', suma: 1, ayuda: t('Cada conversión cuenta una vez por visita', 'Each conversion counts once per visit'), c: function (r) { return r.cn; } },
-    convierten: { n: t('Visitas que convierten', 'Visits that convert'), g: gC, f: 'n', suma: 1, c: function (r) { return r.cv; } },
-    pconv: { n: t('% que convierte', 'Conversion rate'), g: gC, f: 'p', ayuda: t('De cada 100 visitas, cuántas hicieron al menos una conversión', 'Share of visits with at least one conversion'), c: function (r) { return div(r.cv, r.v); } },
-    vxc: { n: t('Visitas por conversión', 'Visits per conversion'), g: gC, f: 'd', menos: 1, c: function (r) { return div(r.v, r.cn); } }
+    conversiones: { n: t('Conversiones', 'Conversions'), g: gC, f: 'n', suma: 1, ayuda: t('Cada conversión cuenta una vez por sesión', 'Each conversion counts once per session'), c: function (r) { return r.cn; } },
+    convierten: { n: t('Sesiones que convierten', 'Sessions that convert'), g: gC, f: 'n', suma: 1, c: function (r) { return r.cv; } },
+    pconv: { n: t('% que convierte', 'Conversion rate'), g: gC, f: 'p', ayuda: t('De cada 100 sesiones, cuántas hicieron al menos una conversión', 'Share of sessions with at least one conversion'), c: function (r) { return div(r.cv, r.v); } },
+    vxc: { n: t('Sesiones por conversión', 'Sessions per conversion'), g: gC, f: 'd', menos: 1, c: function (r) { return div(r.v, r.cn); } }
   };
   if (C.ventas) Object.assign(DATOS, {
     pagar: { n: t('Fueron a pagar', 'Went to pay'), g: gS, f: 'n', suma: 1, c: function (r) { return r.pagar; } },
     ventas: { n: t('Ventas', 'Sales'), g: gS, f: 'n', suma: 1, c: function (r) { return r.ven; } },
-    ingresos: { n: t('Ingresos', 'Revenue'), g: gS, f: 'm', suma: 1, c: function (r) { return r.ing; } },
+    ingresos: { n: t('Facturación', 'Revenue'), g: gS, f: 'm', suma: 1, c: function (r) { return r.ing; } },
     pventa: { n: t('% que compra', '% that buys'), g: gS, f: 'p', c: function (r) { return div(r.ven, r.v); } },
     ticket: { n: t('Venta promedio', 'Avg. sale'), g: gS, f: 'm', c: function (r) { return div(r.ing, r.ven); } }
   });
@@ -77,7 +77,7 @@
   try { nomPais = new Intl.DisplayNames([LOC], { type: 'region' }); nomIdioma = new Intl.DisplayNames([LOC], { type: 'language' }); } catch (e) {}
   function mayus(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function nomVal(d, k) {
-    if (k === null) return t('Ventas sin visita encontrada', 'No visit found');
+    if (k === null) return t('Ventas sin sesión encontrada', 'No session found');
     if (k === '') return SIN[d] || t('No se sabe', 'Unknown');
     if (d === 'canal') return EN ? k : CANAL[k] || k;
     if (d === 'disp') return k === 'Mobile' ? t('Celular', 'Mobile') : k === 'Desktop' ? t('Compu', 'Desktop') : k;
@@ -118,7 +118,7 @@
     if (id.slice(0, 3) === 'ev:') {
       var e = id.slice(3), i = e.indexOf('|');
       var vivo = D && D.eventos.find(function (x) { return x.id === e; });
-      return { n: nombreEv(e.slice(0, i), vivo ? vivo.h : e.slice(i + 1)), g: gE, f: 'n', suma: 1, ayuda: t('Visitas en las que pasó', 'Visits where it happened'), c: function (r) { return r.ev[e] != null ? r.ev[e] : r === D.total && vivo ? vivo.s : 0; } };
+      return { n: nombreEv(e.slice(0, i), vivo ? vivo.h : e.slice(i + 1)), g: gE, f: 'n', suma: 1, ayuda: t('Sesiones en las que pasó', 'Sessions where it happened'), c: function (r) { return r.ev[e] != null ? r.ev[e] : r === D.total && vivo ? vivo.s : 0; } };
     }
     var k = S.calc.find(function (x) { return x.id === id; });
     return k ? { n: k.n, g: gK, f: k.f, calc: 1, ayuda: textoFormula(k.p), c: function (r) { return formula(k.p, r); } } : null;
@@ -230,7 +230,7 @@
   function filtros() {
     var ks = Object.keys(F);
     if (!ks.length) return null;
-    return el('div', { class: 'ex-filtros' }, el('strong', {}, t('Mostrando solo las visitas con:', 'Showing only visits with:')),
+    return el('div', { class: 'ex-filtros' }, el('strong', {}, t('Mostrando solo las sesiones con:', 'Showing only sessions with:')),
       ks.map(function (d) { return F[d].map(function (v) { return boton(NOMDIM[d] + ': ' + nomVal(d, v) + '  ×', function () { filtrar(d, F[d].filter(function (x) { return x !== v; })); }, 'ex-chip', { title: t('Sacar este filtro', 'Remove this filter') }); }); }).flat(),
       boton(t('Sacar todos', 'Remove all'), function () { F = {}; pedir(); resto(); }, 'ex-link'));
   }
@@ -266,7 +266,7 @@
       el('label', {}, el('input', { type: 'checkbox', checked: S.comparar, onchange: function () { cambiar({ comparar: this.checked }); } }), t('Comparar con el período anterior', 'Compare with the previous period'))));
     S.metricas.forEach(function (id) {
       var d = dato(id), g = el('div', { class: 'ex-graf' }, el('h3', {}, d.n, el('small', {}, tiempo ? { hora: t('por hora', 'by hour'), dia: t('por día', 'by day'), semana: t('por semana', 'by week'), mes: t('por mes', 'by month') }[D.agrupar] : t('por ', 'by ') + NOMDIM[S.dim].toLowerCase())));
-      if (!D.total.v && !D.total.ven) g.append(el('p', { class: 'ex-vacio' }, t('Todavía no hay visitas en este período.', 'No visits in this period yet.')));
+      if (!D.total.v && !D.total.ven) g.append(el('p', { class: 'ex-vacio' }, t('Todavía no hay sesiones en este período.', 'No sessions in this period yet.')));
       else if (S.tipo === 'torta') torta(g, d);
       else if (S.tipo === 'puestos') puestos(g, d);
       else enTiempo(g, d);
@@ -348,7 +348,7 @@
     return D.filas.filter(function (f) { return f.k !== '' && (!F[D.dim] || F[D.dim].indexOf(f.k) >= 0); }).map(function (f) { return { k: f.k, n: nomVal(D.dim, f.k), v: d.c(f.r) }; }).filter(function (f) { return f.v; }).sort(function (a, b) { return b.v - a.v; });
   }
   function torta(g, d) {
-    if (!d.suma || D.dim === 'pagina') { g.append(el('p', { class: 'ex-vacio' }, D.dim === 'pagina' ? t('Una visita pasa por varias páginas, así que no se puede repartir en una torta. Probá con Ranking.', 'One visit goes through several pages, so it cannot be split in a pie. Try Ranking.') : t('Este dato es un promedio o porcentaje: no se puede repartir en una torta. Probá con Ranking o Línea.', 'This is an average or a rate, so it cannot be split in a pie. Try Ranking or Line.'))); return; }
+    if (!d.suma || D.dim === 'pagina') { g.append(el('p', { class: 'ex-vacio' }, D.dim === 'pagina' ? t('Una sesión pasa por varias páginas, así que no se puede repartir en una torta. Probá con Ranking.', 'One session goes through several pages, so it cannot be split in a pie. Try Ranking.') : t('Este dato es un promedio o porcentaje: no se puede repartir en una torta. Probá con Ranking o Línea.', 'This is an average or a rate, so it cannot be split in a pie. Try Ranking or Line.'))); return; }
     var fs = filasDeGrafico(d), tot = fs.reduce(function (a, f) { return a + f.v; }, 0), ver = fs.slice(0, fs.length > 6 ? 5 : 6), otros = fs.slice(ver.length).reduce(function (a, f) { return a + f.v; }, 0);
     if (!tot) { g.append(el('p', { class: 'ex-vacio' }, t('No hubo en este período.', 'None in this period.'))); return; }
     var cl = ver.map(function (f) { return f.k; }), p = ver.map(function (f) { return { n: f.n, v: f.v, c: color(f.k, cl) }; });
@@ -386,16 +386,16 @@
     var fs = filasOrdenadas(), ver = abiertas || S.dim === 'hora' ? fs : fs.slice(0, 12), sel = F[D.dim] || [], link = /^(entrada|salida|pagina)$/.test(D.dim);
     var cab = function (id, txt, d) { var on = S.orden === id || (!S.orden && id === S.cols[0] && S.dim !== 'dsem' && S.dim !== 'hora'); return el('th', { scope: 'col', 'aria-sort': on ? (S.baja ? 'descending' : 'ascending') : 'none', class: d && d.calc ? 'calc' : '', title: d && d.ayuda || '' }, boton(txt, function () { cambiar({ orden: id, baja: on ? !S.baja : id !== 'nombre' }); }, '', { 'data-f': 'c' + id })); };
     var celdas = function (r, a) { return S.cols.map(function (id) { var d = dato(id), v = d.c(r); return el('td', {}, fmt(v, d.f), id === 'visitas' && r !== D.total && D.todas ? el('small', {}, ' (' + fmt(r.v / D.todas, 'p') + ')') : null, dif(v, d.c(a), d)); }); };
-    return el('section', { class: 'st-card', id: 'ver-por' }, el('div', { class: 'ex-cab' }, el('h2', {}, t('Visitas por ', 'Visits by ') + NOMDIM[D.dim].toLowerCase())),
-      el('p', { class: 'st-help' }, t('Elegí por qué dato querés verlas y qué columnas mostrar. Tildá una o varias filas y todo el informe muestra solo esas visitas.', 'Choose what to group by and which columns to show. Tick one or more rows and the whole report shows only those visits.')),
+    return el('section', { class: 'st-card', id: 'ver-por' }, el('div', { class: 'ex-cab' }, el('h2', {}, t('Sesiones por ', 'Sessions by ') + NOMDIM[D.dim].toLowerCase())),
+      el('p', { class: 'st-help' }, t('Elegí por qué dato querés verlas y qué columnas mostrar. Tildá una o varias filas y todo el informe muestra solo esas sesiones.', 'Choose what to group by and which columns to show. Tick one or more rows and the whole report shows only those sessions.')),
       el('div', { class: 'ex-barra' }, el('label', {}, t('Ver por', 'View by'), porDim()),
-        el('label', {}, t('Visitas', 'Visits'), selector([['todas', t('Todas', 'All')], ['primera', t('La primera de cada persona', 'First of each person')], ['ultima', t('La última de cada persona', 'Last of each person')], ['medio', t('Las del medio', 'The ones in between')]], S.ses, function (v) { cambiar({ ses: v }, true); }, t('Qué visitas', 'Which visits'))),
+        el('label', {}, t('Sesiones', 'Sessions'), selector([['todas', t('Todas', 'All')], ['primera', t('La primera de cada usuario', 'First of each user')], ['ultima', t('La última de cada usuario', 'Last of each user')], ['medio', t('Las del medio', 'The ones in between')]], S.ses, function (v) { cambiar({ ses: v }, true); }, t('Qué sesiones', 'Which sessions'))),
         el('div', { class: 'ex-fin' }, boton(t('Columnas', 'Columns'), function () { elegir('cols'); }), boton(t('Descargar', 'Download'), bajar))),
       fs.length ? el('div', { class: 'ex-tw' }, el('table', { class: 'ex-t' }, el('thead', {}, el('tr', {}, cab('nombre', NOMDIM[D.dim]), S.cols.map(function (id) { var d = dato(id); return cab(id, d.n, d); }))),
         el('tbody', {}, el('tr', { class: 'tot' }, el('td', {}, t('Total', 'Total')), celdas(D.total, D.totalAnt)), ver.map(function (f) {
           var n = nomVal(D.dim, f.k), on = sel.indexOf(f.k) >= 0;
           return el('tr', { class: on ? 'on' : '' }, el('td', {}, f.k === null ? n : el('label', {}, el('input', { type: 'checkbox', checked: on, 'data-f': 'f' + f.k, onchange: function () { filtrar(D.dim, on ? sel.filter(function (x) { return x !== f.k; }) : sel.concat(f.k)); } }), el('span', {}, n, link && f.k ? el('a', { href: f.k, target: '_blank', rel: 'noopener', class: 'st-ext', title: t('Abrir la página', 'Open page') }, '↗') : null, D.dim === 'canal' && SUB[f.k] ? el('small', { class: 'ex-tipo' }, SUB[f.k]) : null))), celdas(f.r, f.a));
-        })))) : el('p', { class: 'ex-vacio' }, t('Todavía no hay visitas en este período.', 'No visits in this period yet.')),
+        })))) : el('p', { class: 'ex-vacio' }, t('Todavía no hay sesiones en este período.', 'No sessions in this period yet.')),
       el('div', { class: 'ex-pie' }, el('span', {}, D.masFilas ? t('Se muestran las primeras 500.', 'Showing the first 500.') : ''), fs.length > ver.length || abiertas ? boton(abiertas ? t('Ver menos', 'Show less') : t('Ver las ', 'Show all ') + fs.length, function () { abiertas = !abiertas; pintar(); }, 'ex-link') : null));
   }
   function bajar() {
@@ -419,7 +419,7 @@
       el('div', { class: 'ex-barra' }, selector([['', t('Todos los eventos', 'All events')], ['si', t('Solo conversiones', 'Only conversions')]].concat(Object.keys(TIPOS).filter(function (k) { return tipos[k]; }).map(function (k) { return [k, k === 'pv' ? t('Páginas (llegan a…)', 'Pages (they reach…)') : TIPOS[k]]; })), evFiltro, function (v) { evFiltro = v; evTodos = false; pintar(); }, t('Tipo de evento', 'Event type')),
         el('input', { type: 'search', class: 'ex-busca', placeholder: t('Buscar un evento', 'Search an event'), 'aria-label': t('Buscar un evento', 'Search an event'), value: evTexto, 'data-f': 'evb', oninput: function () { evTexto = this.value; pintar(); } }),
         D.integraciones && C.admin ? el('div', { class: 'ex-fin' }, el('a', { class: 'ex-link', href: '../integraciones/panel.php' }, t('Avisar a Google y Meta', 'Notify Google and Meta'))) : null),
-      ver.length ? el('div', { class: 'ex-tw' }, el('table', { class: 'ex-t' }, el('thead', {}, el('tr', {}, [t('Evento', 'Event'), t('Veces', 'Times'), t('Visitas', 'Visits'), t('Personas', 'People'), t('% de las visitas', '% of visits'), t('Es conversión', 'Is a conversion')].map(function (x) { return el('th', { scope: 'col' }, el('span', {}, x)); }))),
+      ver.length ? el('div', { class: 'ex-tw' }, el('table', { class: 'ex-t' }, el('thead', {}, el('tr', {}, [t('Evento', 'Event'), t('Veces', 'Times'), t('Sesiones', 'Sessions'), t('Usuarios', 'Users'), t('% de las sesiones', '% of sessions'), t('Es conversión', 'Is a conversion')].map(function (x) { return el('th', { scope: 'col' }, el('span', {}, x)); }))),
         el('tbody', {}, ver.map(function (e) {
           var pg = e.k !== 'pv' && e.pag.length ? t('en ', 'on ') + e.pag.slice(0, 2).map(function (p) { return p[0]; }).join(', ') + (e.npag > 2 ? t(' y ', ' and ') + (e.npag - 2) + t(' más', ' more') : '') : '';
           return el('tr', {}, el('td', { title: e.pag.map(function (p) { return p[0] + ': ' + p[1]; }).join('\n') }, nombreEv(e.k, e.h), pg ? el('small', { class: 'ex-tipo' }, pg) : null), [fmt(e.n, 'n'), fmt(e.s, 'n'), fmt(e.v, 'n'), fmt(div(e.s, D.total.v), 'p')].map(function (x) { return el('td', {}, x); }),
@@ -467,7 +467,7 @@
       var g = grupos(true), bien = formulaBien(nueva.p), pon = function (x) { return function () { nueva.p.push(x); dibujar(); }; }, cta = el('input', { type: 'number', step: 'any', style: 'width:84px', 'aria-label': t('Un número', 'A number'), placeholder: '100' });
       var existe = calc.some(function (c) { return c.id === nueva.id; });
       return el('div', { class: 'ex-calc' }, el('h3', {}, t('Columna calculada', 'Calculated column')),
-        el('input', { type: 'text', maxlength: 40, style: 'width:100%', placeholder: t('Nombre, ej. WhatsApp cada 100 visitas', 'Name, e.g. WhatsApp per 100 visits'), 'aria-label': t('Nombre', 'Name'), value: nueva.n, oninput: function () { nueva.n = this.value; ok.disabled = !bien || !nueva.n.trim(); } }),
+        el('input', { type: 'text', maxlength: 40, style: 'width:100%', placeholder: t('Nombre, ej. WhatsApp cada 100 sesiones', 'Name, e.g. WhatsApp per 100 sessions'), 'aria-label': t('Nombre', 'Name'), value: nueva.n, oninput: function () { nueva.n = this.value; ok.disabled = !bien || !nueva.n.trim(); } }),
         el('div', { class: 'f', 'aria-live': 'polite' }, nueva.p.length ? nueva.p.map(function (x) { return x.o ? el('em', {}, OPS[x.o] || x.o) : el('span', {}, x.m ? (dato(x.m) || { n: '?' }).n : String(x.x).replace('.', EN ? '.' : ',')); }) : el('small', {}, t('Armá la cuenta con los botones de abajo', 'Build the formula with the buttons below'))),
         el('div', { class: 'ex-tec' }, selector([['', t('+ Agregar un dato', '+ Add a value')]].concat(Object.keys(g).map(function (n) { return [n, g[n].map(function (id) { return [id, dato(id).n]; })]; })), '', function (v) { if (v) pon({ m: v })(); }, t('Agregar un dato', 'Add a value')),
           ['+', '-', '*', '/', '(', ')'].map(function (o) { return boton(OPS[o] || o, pon({ o: o })); }), cta, boton(t('Poner número', 'Add number'), function () { if (cta.value !== '' && isFinite(cta.value)) pon({ x: +cta.value })(); }), boton('⌫', function () { nueva.p.pop(); dibujar(); }, 'ex-btn', { 'aria-label': t('Borrar lo último', 'Delete last'), disabled: !nueva.p.length })),

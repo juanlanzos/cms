@@ -74,7 +74,7 @@ function cms_modulo_estadisticas_resumen(int $n = 30): array
     $desde = date('Y-m-d', strtotime('-' . ($n - 1) . ' days'));
     $nuevas = [];
     foreach (cms_est_visitas($desde, date('Y-m-d')) as $s) $nuevas[$s['dia']][] = $s;
-    $porDia = []; $personas = 0; $vistas = 0; $pag = []; $org = []; $disp = []; $contactos = 0; $quien = [];
+    $porDia = []; $personas = 0; $viejos = 0; $vistas = 0; $pag = []; $org = []; $disp = []; $contactos = 0; $quien = [];
     foreach (cms_dias_leer('estadisticas', $n) as $dia => $d) {
         if (isset($nuevas[$dia])) {
             $v = 0; $gente = [];
@@ -97,12 +97,15 @@ function cms_modulo_estadisticas_resumen(int $n = 30): array
                 foreach (($d[$k] ?? []) as $x => $c) $acc[$x] = ($acc[$x] ?? 0) + $c;
             }
             unset($acc);
+            $viejos += (int) ($d['personas'] ?? 0);
         }
         $personas += $porDia[$dia]['personas'];
         $vistas += $porDia[$dia]['vistas'];
     }
     $hoy = end($porDia) ?: ['personas' => 0, 'vistas' => 0];
-    return ['dias' => $n, 'personas' => $personas, 'vistas' => $vistas, 'hoy' => $hoy, 'por_dia' => $porDia,
+    /* 'personas' suma los de cada día (quien vuelve cuenta otra vez). 'usuarios' son personas distintas en todo el período; de los
+       días con el contador viejo solo se sabe la cantidad, así que esos se suman. */
+    return ['dias' => $n, 'personas' => $personas, 'usuarios' => count($quien) + $viejos, 'vistas' => $vistas, 'hoy' => $hoy, 'por_dia' => $porDia,
         'paginas' => cms_mapa_top($pag, 15), 'origenes' => cms_mapa_top($org, 15), 'dispositivos' => $disp,
         'contactos' => $contactos, 'ahora' => cms_est_ahora()['visitas'] ?? 0];
 }

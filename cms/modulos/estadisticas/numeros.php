@@ -42,5 +42,5 @@ function cms_numeros_guardar(string $texto): string
 function cms_numeros_solapas(string $activa): string
 {
     $a = static fn(string $id, string $href, string $t) => '<a href="' . $href . '"' . ($id === $activa ? ' class="on" aria-current="page"' : '') . '>' . $t . '</a>';
-    return '<nav class="st-solapas" aria-label="Estadísticas">' . $a('visitas', 'panel.php', 'Visitas del sitio') . $a('publicidad', 'panel.php?ver=publicidad', 'Publicidad y buscadores') . '</nav>';
+    return '<nav class="st-solapas" aria-label="Estadísticas">' . $a('visitas', 'panel.php', 'Usuarios y sesiones') . $a('publicidad', 'panel.php?ver=publicidad', 'Publicidad y buscadores') . '</nav>';
 }

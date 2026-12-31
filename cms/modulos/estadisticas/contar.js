@@ -89,8 +89,11 @@
       if (b) evento('busqueda', String(b.value || '').toLowerCase().slice(0, 80));   /* un buscador no es un formulario de contacto */
       else evento('form', f && f.getAttribute('action'));
     }, true);
+    /* un video cuenta si la persona lo puso: los de fondo arrancan solos (con autoplay o desde un programa) */
+    var toque = 0;
+    ['pointerdown', 'keydown'].forEach(function (t) { D.addEventListener(t, function () { toque = Date.now(); }, true); });
     D.addEventListener('play', function (e) {
-      var x = e.target; if (!x || x.tagName !== 'VIDEO' || x.autoplay || x.cmsVisto) return;   /* los videos de fondo no cuentan */
+      var x = e.target; if (!x || x.tagName !== 'VIDEO' || x.autoplay || x.cmsVisto || Date.now() - toque > 3000) return;
       x.cmsVisto = 1; evento('video', (x.currentSrc || '').split(/[?#]/)[0].split('/').pop());
     }, true);
     /* llegó al 75 % de la página (solo si hay que bajar para verlo) */

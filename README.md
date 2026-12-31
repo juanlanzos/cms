@@ -56,6 +56,11 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.36.0: Estadísticas en solapas, con lo mejor de las dos pantallas de Tasador
+- Solapas Resumen, Páginas, Recorridos, Usuarios, Sesión por sesión y Qué hacen. Embudo con pasos a elección, cuánto bajan en
+  cada página, qué hizo cada usuario paso a paso, y períodos Esta semana, Último año y Todo.
+- Datos nuevos para tarjetas y columnas: usuarios nuevos, los que volvieron, los que convierten, los que se fueron sin hacer nada.
+- Un sitio puede mandar sus propias acciones y traer lo que midió otro contador. Ver `docs/MODULOS.md`.
 ## Novedades v0.35.0: el Inicio dice qué mirar primero
 
 - Un bloque arriba con lo que anda mal, por qué y qué hacer; si está todo bien, lo dice en una línea.

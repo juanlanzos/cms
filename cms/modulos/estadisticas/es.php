@@ -7,6 +7,8 @@ $p = [
     'From now on every session to the website is counted here' => 'Desde ahora cada sesión en el sitio se cuenta acá',
     '(it does not include earlier sessions). Come back in a few hours to see the first numbers.' => '(no incluye las sesiones de antes). Volvé en unas horas para ver los primeros números.',
     'Your own sessions from this browser are not counted.' => 'Tus propias sesiones desde este navegador no se cuentan.',
+    '>Summary<' => '>Resumen<', '>Journeys<' => '>Recorridos<', '>What they do<' => '>Qué hacen<',
+    '>This week<' => '>Esta semana<', ' This week<' => ' Esta semana<', '>Last year<' => '>Último año<', ' Last year<' => ' Último año<', '>Everything<' => '>Todo<', ' Everything<' => ' Todo<',
     '>Session by session<' => '>Sesión por sesión<',
     'sessions on the site right now' => 'sesiones en el sitio ahora',
     '>Went to pay<' => '>Fueron a pagar<',
@@ -31,8 +33,8 @@ $p = [
     '>User<' => '>Usuario<',
     '>Browser<' => '>Navegador<', '>System<' => '>Sistema<',
     '>Language<' => '>Idioma<', '>Hour<' => '>Hora<',
-    'The last 100 sessions of the period. Open one to see every page in order, how long they stayed and what they clicked. Users are anonymous.' =>
-        'Las últimas 100 sesiones del período. Abrí una para ver cada página en orden, cuánto se quedó y qué tocó. Las sesiones son anónimas.',
+    'The last 200 sessions of the period. Open one to see every page in order, how long they stayed and what they clicked. Users are anonymous.' =>
+        'Las últimas 200 sesiones del período. Abrí una para ver cada página en orden, cuánto se quedó y qué tocó. Las sesiones son anónimas.',
     'No sessions in this period yet.' => 'Todavía no hay sesiones en este período.', '>returning<' => '>vuelve<',
     '>went to pay<' => '>fue a pagar<', ' booked ' => ' reservó ', 'Came from: ' => 'Vino de: ',
     'How it works: the website counts sessions by itself (no Google needed). A session ends after 30 minutes without activity.' =>
@@ -57,6 +59,7 @@ $p = [
     '>Brazil<' => '>Brasil<', '>Canada<' => '>Canadá<', '>United Kingdom<' => '>Reino Unido<', '>France<' => '>Francia<', '>Germany<' => '>Alemania<',
     '>Netherlands<' => '>Países Bajos<', '>Italy<' => '>Italia<', '>Switzerland<' => '>Suiza<', '>Belgium<' => '>Bélgica<', '>Dominican Rep.<' => '>Rep. Dominicana<',
     '>Ireland<' => '>Irlanda<', '>Sweden<' => '>Suecia<', '>Norway<' => '>Noruega<', '>Denmark<' => '>Dinamarca<', '>Finland<' => '>Finlandia<', '>Poland<' => '>Polonia<',
+    'Unknown &middot; Mobile &middot;' => 'Sin dato &middot; Celular &middot;', 'Unknown &middot; Desktop &middot;' => 'Sin dato &middot; Compu &middot;', 'Unknown &middot; Tablet &middot;' => 'Sin dato &middot; Tablet &middot;',
     '(left the site)' => '(se fue del sitio)', '&middot; Mobile &middot;' => '&middot; Celular &middot;', '&middot; Desktop &middot;' => '&middot; Compu &middot;', '>Unknown &middot;' => '>Sin dato &middot;',
     '>Conversions<' => '>Conversiones<', '>Conversions here<' => '>Conversiones acá<', '>converted<' => '>convirtió<',
     'pages &middot;' => 'páginas &middot;', ' page &middot;' => ' página &middot;', '>Button: ' => '>Botón: ', '>Download: ' => '>Descarga: ', '>Site search: ' => '>Buscó: ',

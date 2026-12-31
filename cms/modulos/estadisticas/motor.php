@@ -10,6 +10,9 @@
  *   t=pv  pagina vista (con fuente, utm, pais, dispositivo...)
  *   t=end tiempo que la pagina estuvo visible (ms)
  *   t=ev  algo que hizo la persona (CMS_EST_EVENTOS): k = qué, h = detalle (texto del botón, link, archivo…)
+ *         k=accion: algo propio del sitio (tasar, calcular, reservar…); h = nombre corto, x = hasta 4 datos (barrio, tipo…).
+ *         La manda el sitio con window.cmsEstadistica('accion', 'nombre', { dato: valor }).
+ * AAAA-MM-DD.sumado.jsonl: avisos del mismo día traídos de otro contador del sitio (ver cms_est_visitas).
  * v = visitante (numero al azar del navegador), s = visita, n = numero de pagina en la visita.
  */
 declare(strict_types=1);
@@ -29,7 +32,7 @@ const CMS_EST_MAX_DIA  = 50 * 1024 * 1024;   // tope por dia, por si alguien abu
 const CMS_EST_GUARDAR  = 400;                 // dias que se guardan los archivos
 /* Lo que contar.js puede avisar. Los primeros ocho existen desde siempre; el resto, desde la versión 1.3. */
 const CMS_EST_EVENTOS = ['whatsapp', 'instagram', 'phone', 'email', 'form', 'booking', 'calendar', 'outbound',
-                         'boton', 'link', 'descarga', 'video', 'scroll', 'busqueda'];
+                         'boton', 'link', 'descarga', 'video', 'scroll', 'busqueda', 'accion'];
 /* Los de antes: solo estos hacen que una visita de una página no sea rebote, para que el número siga siendo comparable. */
 const CMS_EST_EVENTOS_CLASICOS = ['whatsapp', 'instagram', 'phone', 'email', 'form', 'booking', 'calendar', 'outbound'];
 
@@ -75,6 +78,9 @@ function cms_est_limpiar(array $in, string $ua, string $paisCf): ?array
 
     if ($t === 'pv') {
         $h['nv'] = !empty($in['nv']) ? 1 : 0;
+        if (!empty($in['ns'])) {
+            $h['ns'] = max(1, min(9999, (int) $in['ns']));   // cuántas veces entró, contando esta
+        }
         $h['ti'] = cms_est_str($in['ti'] ?? '', 120);
         $h['r']  = cms_est_str($in['r'] ?? '', 300);
         $u = [];
@@ -100,6 +106,9 @@ function cms_est_limpiar(array $in, string $ua, string $paisCf): ?array
         }
     } elseif ($t === 'end') {
         $h['d'] = max(0, min(3600000, (int) ($in['d'] ?? 0)));
+        if (isset($in['sc'])) {
+            $h['sc'] = max(0, min(100, (int) $in['sc']));   // hasta dónde bajó, en % de la página
+        }
     } else {
         $k = (string) ($in['k'] ?? '');
         if (!in_array($k, CMS_EST_EVENTOS, true)) {
@@ -107,6 +116,16 @@ function cms_est_limpiar(array $in, string $ua, string $paisCf): ?array
         }
         $h['k'] = $k;
         $h['h'] = cms_est_str($in['h'] ?? '', 200);
+        if ($k === 'accion') {
+            if (!preg_match('/^[\w.\-]{2,60}$/', $h['h'])) {
+                return null;
+            }
+            foreach (array_slice((array) ($in['x'] ?? []), 0, 4, true) as $c => $x) {
+                if (preg_match('/^[a-z0-9_]{1,20}$/i', (string) $c) && ($x = cms_est_str($x, 60)) !== '') {
+                    $h['x'][(string) $c] = $x;
+                }
+            }
+        }
         $g = cms_est_ga_id($in['g'] ?? '');
         if ($g !== '') {
             $h['g'] = $g;
@@ -467,32 +486,49 @@ function cms_est_fuente(array $pv): array
  * Leer e informar
  * ------------------------------------------------------------------------- */
 
-/** Lee los avisos entre dos fechas (AAAA-MM-DD, inclusive) y los agrupa por visita. */
+/** Lo que cuenta como contacto: los de siempre y las acciones propias que diga la ficha ('estadisticas_contactos' => ['contacto_paso1']). */
+function cms_est_contactos(): array
+{
+    $propias = function_exists('cms_config') ? (array) (cms_config()['estadisticas_contactos'] ?? []) : [];
+    return array_merge(['whatsapp', 'instagram', 'phone', 'email', 'form'], array_map(fn($x) => 'accion|' . $x, $propias));
+}
+
+/**
+ * Lee los avisos entre dos fechas (AAAA-MM-DD, inclusive) y los agrupa por visita.
+ * Si el sitio tuvo otro contador, lo que se trajo de ahí está en AAAA-MM-DD.sumado.jsonl, y personas.json dice qué número de
+ * persona de este contador es la misma que en el otro ({"de acá": "del otro"}), para que nadie cuente dos veces.
+ */
 function cms_est_visitas(string $desde, string $hasta): array
 {
     $ses = [];
+    $alias = is_file(CMS_EST_DIR . '/personas.json') ? (array) json_decode((string) file_get_contents(CMS_EST_DIR . '/personas.json'), true) : [];
     $d = strtotime($desde);
     $fin = strtotime($hasta);
     for ($i = 0; $d <= $fin && $i < 400; $i++, $d = strtotime('+1 day', $d)) {
-        $f = CMS_EST_DIR . '/' . date('Y-m-d', $d) . '.jsonl';
-        if (!is_file($f) || !($fh = fopen($f, 'rb'))) {
-            continue;
-        }
-        while (($ln = fgets($fh)) !== false) {
-            $h = json_decode($ln, true);
-            if (!is_array($h) || !isset($h['s'], $h['t'])) {
+        foreach (['.jsonl', '.sumado.jsonl'] as $fin2) {
+            $f = CMS_EST_DIR . '/' . date('Y-m-d', $d) . $fin2;
+            if (!is_file($f) || !($fh = fopen($f, 'rb'))) {
                 continue;
             }
-            $ses[$h['s']][] = $h;
+            while (($ln = fgets($fh)) !== false) {
+                $h = json_decode($ln, true);
+                if (!is_array($h) || !isset($h['s'], $h['t'])) {
+                    continue;
+                }
+                $h['v'] = $alias[$h['v'] ?? ''] ?? $h['v'] ?? '';
+                $ses[$h['s']][] = $h;
+            }
+            fclose($fh);
         }
-        fclose($fh);
     }
+    $deContacto = cms_est_contactos();
 
     $out = [];
     foreach ($ses as $sid => $hits) {
         usort($hits, fn($a, $b) => [$a['ts'], $a['n']] <=> [$b['ts'], $b['n']]);
         $pvs = [];
         $ends = [];
+        $bajo = [];
         $evs = [];
         foreach ($hits as $h) {
             if ($h['t'] === 'pv') {
@@ -500,6 +536,9 @@ function cms_est_visitas(string $desde, string $hasta): array
             } elseif ($h['t'] === 'end') {
                 $k = $h['n'] . '|' . $h['p'];
                 $ends[$k] = max($ends[$k] ?? 0, (int) $h['d']);
+                if (isset($h['sc'])) {
+                    $bajo[$k] = max($bajo[$k] ?? 0, (int) $h['sc']);
+                }
             } else {
                 $evs[] = $h;
             }
@@ -515,10 +554,10 @@ function cms_est_visitas(string $desde, string $hasta): array
                 $seg = min(1800, max(0, $pvs[$i + 1]['ts'] - $pv['ts']));
             }
             $vis = $ends[$pv['n'] . '|' . $pv['p']] ?? null;
-            if ($vis !== null) {
+            if ($vis) {
                 $seg = $seg === null ? (int) round($vis / 1000) : min($seg, max(1, (int) round($vis / 1000)));
             }
-            $pages[] = ['p' => $pv['p'], 'ti' => $pv['ti'] ?? '', 'ts' => $pv['ts'], 'seg' => $seg];
+            $pages[] = ['p' => $pv['p'], 'ti' => $pv['ti'] ?? '', 'ts' => $pv['ts'], 'seg' => $seg, 'sc' => $bajo[$pv['n'] . '|' . $pv['p']] ?? null];
         }
         $p0 = $pvs[0];
         [$canal, $fuente, $medio] = cms_est_fuente($p0);
@@ -536,7 +575,10 @@ function cms_est_visitas(string $desde, string $hasta): array
         foreach ($evs as $e) {
             $tipos[$e['k']] = ($tipos[$e['k']] ?? 0) + 1;
         }
-        $contacto = !empty(array_intersect(array_keys($tipos), ['whatsapp', 'instagram', 'phone', 'email', 'form']));
+        $hizo = array_map(fn($e) => $e['k'] === 'accion' ? 'accion|' . $e['h'] : $e['k'], $evs);
+        $contacto = (bool) array_intersect($hizo, $deContacto);
+        $ns = (int) ($p0['ns'] ?? (empty($p0['nv']) ? 0 : 1));
+        $ancho = (int) ($p0['w'] ?? 0);
         $out[] = [
             'id' => $sid, 'v' => $p0['v'], 'ts' => $p0['ts'], 'dia' => date('Y-m-d', $p0['ts']), 'hora' => (int) date('G', $p0['ts']),
             'nuevo' => (int) ($p0['nv'] ?? 0), 'canal' => $canal, 'fuente' => $fuente, 'medio' => $medio,
@@ -544,6 +586,8 @@ function cms_est_visitas(string $desde, string $hasta): array
             'palabra' => (string) ($p0['u']['utm_term'] ?? ''), 'fm' => $fuente . ' / ' . $medio, 'refpag' => cms_est_ref_pagina((string) ($p0['r'] ?? '')), 'dsem' => date('N', $p0['ts']), 'ref' => (string) ($p0['r'] ?? ''),
             'pais' => (string) ($p0['c'] ?? ''), 'disp' => (string) ($p0['dv'] ?? ''), 'nav' => (string) ($p0['br'] ?? ''),
             'so' => (string) ($p0['os'] ?? ''), 'idioma' => strtolower(substr((string) ($p0['l'] ?? ''), 0, 2)),
+            'zona' => (string) ($p0['tz'] ?? ''), 'nses' => !$ns ? '' : ($ns < 3 ? (string) $ns : ($ns < 6 ? '3' : '6')),
+            'pant' => !$ancho ? '' : ($ancho < 400 ? '1' : ($ancho < 768 ? '2' : ($ancho < 1200 ? '3' : ($ancho < 1600 ? '4' : '5')))),
             'entrada' => $p0['p'], 'salida' => $pvs[count($pvs) - 1]['p'], 'paginas' => $pages, 'dur' => $dur,
             'eventos' => $evs, 'tipos' => $tipos, 'contacto' => $contacto, 'ga' => array_keys($ga),
             'rebote' => count($pvs) === 1 && $dur < 10 && !array_intersect(array_keys($tipos), CMS_EST_EVENTOS_CLASICOS),
@@ -551,6 +595,13 @@ function cms_est_visitas(string $desde, string $hasta): array
     }
     usort($out, fn($a, $b) => $b['ts'] <=> $a['ts']);
     return $out;
+}
+
+/** Primer día con datos. */
+function cms_est_primer_dia(): string
+{
+    $d = array_map(fn($f) => substr(basename($f), 0, 10), glob(CMS_EST_DIR . '/2*.jsonl') ?: []);
+    return $d ? min($d) : date('Y-m-d');
 }
 
 /** Página que tenía el link (sin www ni parámetros), o vacío. */
@@ -567,7 +618,7 @@ function cms_est_filtros(): array
     return ['canal' => 'Channel', 'fm' => 'Source / medium', 'fuente' => 'Source', 'medio' => 'Medium', 'campana' => 'Campaign',
             'anuncio' => 'Ad', 'palabra' => 'Keyword', 'refpag' => 'Page with the link', 'entrada' => 'Landing page', 'salida' => 'Last page',
             'pagina' => 'Visited page', 'pais' => 'Country', 'disp' => 'Device', 'nav' => 'Browser', 'so' => 'System', 'idioma' => 'Language',
-            'nuevo' => 'Visitor type', 'dsem' => 'Day of the week', 'hora' => 'Hour'];
+            'nuevo' => 'Visitor type', 'nses' => 'Times they came', 'zona' => 'Area', 'pant' => 'Screen', 'v' => 'User', 'dsem' => 'Day of the week', 'hora' => 'Hour'];
 }
 
 /** $f = [campo => valor o lista de valores]. Dentro de un campo alcanza con uno; entre campos tienen que cumplirse todos. */
@@ -618,15 +669,26 @@ function cms_est_resumen(array $visitas): array
     ];
 }
 
-/** Paginas: vistas, visitas que la vieron, tiempo promedio, entradas, salidas y conversiones hechas ahi (las visitas tienen que venir de cms_est_con_eventos). */
-function cms_est_paginas(array $visitas, int $max = 60): array
+/** Paginas: vistas, visitas que la vieron, tiempo promedio, entradas, salidas conversiones hechas ahi y usuarios que la vieron (y cuantos de ellos convirtieron) (las visitas tienen que venir de cms_est_con_eventos). */
+function cms_est_paginas(array $visitas, int $max = 150): array
 {
     $g = [];
+    $conv = [];
+    foreach ($visitas as $s) {
+        if (!empty($s['conv'])) {
+            $conv[$s['v']] = 1;
+        }
+    }
     foreach ($visitas as $s) {
         $vistas = [];
         foreach ($s['paginas'] as $pg) {
             $p = $pg['p'];
-            $g[$p] ??= ['nombre' => $p, 'titulo' => $pg['ti'], 'vistas' => 0, 'unicas' => 0, 'seg' => 0, 'segN' => 0, 'entradas' => 0, 'salidas' => 0, 'conv' => 0];
+            $g[$p] ??= ['nombre' => $p, 'titulo' => $pg['ti'], 'vistas' => 0, 'unicas' => 0, 'seg' => 0, 'segN' => 0, 'entradas' => 0, 'salidas' => 0, 'conv' => 0, 'sc' => 0, 'scN' => 0, 'v' => []];
+            $g[$p]['v'][$s['v']] = 1;
+            if (($pg['sc'] ?? null) !== null) {
+                $g[$p]['sc'] += $pg['sc'];
+                $g[$p]['scN']++;
+            }
             $g[$p]['vistas']++;
             if ($pg['seg'] !== null) {
                 $g[$p]['seg'] += $pg['seg'];
@@ -647,6 +709,10 @@ function cms_est_paginas(array $visitas, int $max = 60): array
     }
     foreach ($g as &$r) {
         $r['tiempo'] = $r['segN'] ? (int) round($r['seg'] / $r['segN']) : 0;
+        $r['usuarios'] = count($r['v']);
+        $r['usuariosConv'] = count(array_intersect_key($r['v'], $conv));
+        $r['bajo'] = $r['scN'] ? (int) round($r['sc'] / $r['scN']) : null;
+        unset($r['v']);
         $r['salidaPct'] = $r['unicas'] ? round($r['salidas'] * 100 / $r['unicas'], 1) : 0;
     }
     unset($r);
@@ -670,12 +736,34 @@ function cms_est_recorridos(array $visitas, int $max = 25): array
         }
         $corto = array_slice($camino, 0, 4);
         $k = implode(' > ', $corto) . (count($camino) > 4 ? ' > ...' : '');
-        $g[$k] ??= ['pasos' => $corto, 'mas' => count($camino) > 4, 'visitas' => 0, 'conv' => 0];
+        $g[$k] ??= ['pasos' => $corto, 'mas' => count($camino) > 4, 'visitas' => 0, 'conv' => 0, 'v' => []];
+        $g[$k]['v'][$s['v']] = 1;
         $g[$k]['visitas']++;
         $g[$k]['conv'] += empty($s['conv']) ? 0 : 1;
     }
     usort($g, fn($a, $b) => $b['visitas'] <=> $a['visitas']);
     return array_slice(array_values($g), 0, $max);
+}
+
+/** De dónde llegan a una página y a dónde van después: [antes => [página o canal => veces], despues => […]]. */
+function cms_est_alrededor(array $visitas, string $pagina): array
+{
+    $antes = $despues = [];
+    foreach ($visitas as $s) {
+        $ps = array_column($s['paginas'], 'p');
+        foreach ($ps as $i => $p) {
+            if ($p !== $pagina) {
+                continue;
+            }
+            $a = $i ? $ps[$i - 1] : '@' . $s['canal'];
+            $d = $ps[$i + 1] ?? '(left the site)';
+            $antes[$a] = ($antes[$a] ?? 0) + 1;
+            $despues[$d] = ($despues[$d] ?? 0) + 1;
+        }
+    }
+    arsort($antes);
+    arsort($despues);
+    return ['antes' => array_slice($antes, 0, 15, true), 'despues' => array_slice($despues, 0, 15, true)];
 }
 
 /** Hacia donde va la gente despues de cada pagina (las 3 siguientes mas comunes). */

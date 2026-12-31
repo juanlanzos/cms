@@ -13,6 +13,17 @@ const CMS_EST_POR_TIPO = ['whatsapp', 'instagram', 'phone', 'email', 'form', 'bo
 /** Mientras nadie eligió, cuentan los contactos de siempre. */
 const CMS_EST_CONV_DE_FABRICA = ['whatsapp', 'instagram', 'phone', 'email', 'form'];
 
+/** Las de fábrica de este sitio: las de la ficha ('estadisticas_conversiones' => ['whatsapp', 'accion|tasacion_resultado']) o las de siempre. */
+function cms_est_conv_fabrica(): array
+{
+    $l = [];
+    foreach ((array) (cms_config()['estadisticas_conversiones'] ?? CMS_EST_CONV_DE_FABRICA) as $x) {
+        [$k, $h] = explode('|', (string) $x, 2) + [1 => ''];
+        if (in_array($k, CMS_EST_EVENTOS, true)) $l[] = ['k' => $k, 'h' => $h];
+    }
+    return $l;
+}
+
 function cms_est_conv_archivo(): string { return cms_data() . '/estadisticas-conversiones.json'; }
 function cms_est_vistas_archivo(): string { return cms_data() . '/estadisticas-vistas.json'; }
 
@@ -65,10 +76,11 @@ function cms_est_conv_regla(): callable
     $memo = [];
     if (cms_est_conv_integraciones()) {
         $lista = !cms_est_conv_de_fabrica();
-        return function (string $k, string $h, string $p) use (&$memo, $lista): string {
+        $fab = array_fill_keys(array_map(fn($x) => cms_est_ev_id($x['k'], $x['h']), cms_est_conv_fabrica()), 1);
+        return function (string $k, string $h, string $p) use (&$memo, $lista, $fab): string {
             $c = $k . '|' . $h . '|' . $p;
             if (!isset($memo[$c])) {
-                $memo[$c] = $lista ? cms_int_conversion_de($k, $h, $p) : (in_array($k, CMS_EST_CONV_DE_FABRICA, true) ? $k : '');
+                $memo[$c] = $lista ? cms_int_conversion_de($k, $h, $p) : (isset($fab[$id = cms_est_ev_id($k, $h)]) ? $id : '');
             }
             return $memo[$c];
         };
@@ -96,7 +108,7 @@ function cms_est_conv_mostrar(): array
 /** Lista propia (sin Integraciones): [ ['k' => 'whatsapp', 'h' => ''], … ]. */
 function cms_est_conv_lista(): array
 {
-    if (!is_file(cms_est_conv_archivo())) return array_map(fn($k) => ['k' => $k, 'h' => ''], CMS_EST_CONV_DE_FABRICA);
+    if (!is_file(cms_est_conv_archivo())) return cms_est_conv_fabrica();
     $l = [];
     foreach ((array) (cms_read_json(cms_est_conv_archivo(), [])['eventos'] ?? []) as $x) {
         if (is_array($x) && is_string($x['k'] ?? null) && ($x['k'] === 'pv' || in_array($x['k'], CMS_EST_EVENTOS, true))) {
@@ -114,7 +126,7 @@ function cms_est_conv_marcar(string $k, string $h, bool $si, string $quien): voi
     if ($h === '' && !in_array($k, CMS_EST_POR_TIPO, true)) throw new InvalidArgumentException('Falta decir cuál.');
     if (cms_est_conv_integraciones()) {
         if (cms_est_conv_de_fabrica()) {   // la primera vez, las de siempre pasan a ser una elección de verdad
-            foreach (CMS_EST_CONV_DE_FABRICA as $x) cms_int_conversion_marcar($x, '', true, $quien);
+            foreach (cms_est_conv_fabrica() as $x) cms_int_conversion_marcar($x['k'], $x['h'], true, $quien);
             cms_est_guardar_json(cms_est_conv_archivo(), fn() => ['eventos' => cms_est_conv_lista(), 'quien' => $quien, 'cuando' => date('c')]);
         }
         cms_int_conversion_marcar($k, $h, $si, $quien);
@@ -181,10 +193,13 @@ function cms_est_con_eventos(array $visitas): array
 function cms_est_crudo(array $visitas, array $ventas, array $pedidos): array
 {
     $r = ['v' => count($visitas), 'per' => 0, 'nue' => 0, 'pag' => 0, 'seg' => 0, 'reb' => 0, 'cel' => 0, 'cv' => 0, 'cn' => 0,
-          'ven' => count($ventas), 'ing' => 0.0, 'pagar' => 0, 'ev' => []];
-    $personas = [];
+          'ven' => count($ventas), 'ing' => 0.0, 'pagar' => 0, 'ev' => [], 'cu' => 0, 'vol' => 0, 'nada' => 0, 'nu' => 0];
+    $personas = $conv = $hizo = $nuevas = [];
     foreach ($visitas as $s) {
-        $personas[$s['v']] = 1;
+        $personas[$s['v']] = ($personas[$s['v']] ?? 0) + 1;
+        if ($s['conv']) $conv[$s['v']] = 1;
+        if ($s['nuevo']) $nuevas[$s['v']] = 1;
+        if ($s['eventos'] || count($s['paginas']) > 1) $hizo[$s['v']] = 1;
         $r['nue'] += $s['nuevo'];
         $r['pag'] += count($s['paginas']);
         $r['seg'] += $s['dur'];
@@ -199,6 +214,11 @@ function cms_est_crudo(array $visitas, array $ventas, array $pedidos): array
     }
     foreach ($ventas as $u) $r['ing'] += $u['venta']['total'];
     $r['per'] = count($personas);
+    /* por usuario: cuántos convirtieron, cuántos volvieron, cuántos se fueron sin tocar nada ni ver otra página, cuántos son nuevos */
+    $r['cu'] = count($conv);
+    $r['vol'] = count(array_filter($personas, fn($n) => $n > 1));
+    $r['nada'] = $r['per'] - count($hizo);
+    $r['nu'] = count($nuevas);
     $r['ing'] = round($r['ing'], 2);
     $r['ev'] = (object) $r['ev'];
     return $r;
@@ -270,16 +290,17 @@ function cms_est_eventos_lista(array $visitas, int $max = 400): array
 {
     $regla = cms_est_conv_regla();
     $g = [];
-    $sumar = function (string $k, string $h, string $p, array $s) use (&$g, $regla) {
+    $sumar = function (string $k, string $h, string $p, array $s, array $x = []) use (&$g, $regla) {
         $id = cms_est_ev_id($k, $h);
         $g[$id] ??= ['id' => $id, 'k' => $k, 'h' => cms_est_ev_detalle($k, $h), 'n' => 0, 's' => [], 'v' => [], 'pag' => [], 'conv' => $regla($k, $h, $p) !== ''];
         $g[$id]['n']++;
         $g[$id]['s'][$s['id']] = 1;
-        $g[$id]['v'][$s['v']] = 1;
+        $g[$id]['v'][$s['v']] = ($g[$id]['v'][$s['v']] ?? 0) + 1;
+        foreach ($x as $c => $val) $g[$id]['det'][$c][$val] = ($g[$id]['det'][$c][$val] ?? 0) + 1;
         $g[$id]['pag'][$p] = ($g[$id]['pag'][$p] ?? 0) + 1;
     };
     foreach ($visitas as $s) {
-        foreach ($s['eventos'] as $e) $sumar($e['k'], (string) ($e['h'] ?? ''), $e['p'], $s);
+        foreach ($s['eventos'] as $e) $sumar($e['k'], (string) ($e['h'] ?? ''), $e['p'], $s, (array) ($e['x'] ?? []));
         foreach ($s['paginas'] as $pg) $sumar('pv', $pg['p'], $pg['p'], $s);
     }
     /* las que ya son conversión aparecen siempre, aunque en este período no haya pasado ninguna */
@@ -291,7 +312,16 @@ function cms_est_eventos_lista(array $visitas, int $max = 400): array
     uasort($g, fn($a, $b) => [$b['conv'], $b['n']] <=> [$a['conv'], $a['n']]);
     return array_map(function ($r) {
         arsort($r['pag']);
-        return ['s' => count($r['s']), 'v' => count($r['v']), 'pag' => array_slice(array_map(null, array_map('strval', array_keys($r['pag'])), $r['pag']), 0, 5), 'npag' => count($r['pag'])] + $r;
+        /* cuántos usuarios lo hicieron 1 vez, 2, de 3 a 5, 6 o más; y con qué datos (barrio, tipo…) */
+        $f = [0, 0, 0, 0];
+        foreach ($r['v'] as $n) $f[$n < 3 ? $n - 1 : ($n < 6 ? 2 : 3)]++;
+        $det = [];
+        foreach ($r['det'] ?? [] as $c => $vals) {
+            arsort($vals);
+            $det[] = ['c' => (string) $c, 'n' => count($vals), 'v' => array_map(null, array_map('strval', array_keys(array_slice($vals, 0, 20, true))), array_slice(array_values($vals), 0, 20))];
+        }
+        unset($r['det']);
+        return ['frec' => $f, 'det' => $det, 's' => count($r['s']), 'v' => count($r['v']), 'pag' => array_slice(array_map(null, array_map('strval', array_keys($r['pag'])), $r['pag']), 0, 5), 'npag' => count($r['pag'])] + $r;
     }, array_slice(array_values($g), 0, $max));
 }
 
@@ -349,8 +379,15 @@ function cms_est_explorar(array $q, string $desde, string $hasta, string $antDes
             $partes[] = ['k' => $x, 's' => cms_est_serie_cruda($gv, $gu, $puntos, $agrupar, $pedidos)];
         }
     }
+    /* embudo: usuarios que hicieron cada paso (en cualquier orden) */
+    $embudo = [];
+    foreach (array_slice(array_values(array_filter((array) ($q['emb'] ?? []), fn($x) => is_string($x) && strlen($x) <= 300)), 0, 10) as $id) {
+        $quien = [];
+        foreach ($vis as $s) if (isset($s['ev'][$id])) $quien[$s['v']] = 1;
+        $embudo[] = [$id, count($quien)];
+    }
     return [
-        'dim' => $dim, 'agrupar' => $agrupar, 'desde' => $desde, 'hasta' => $hasta, 'antDesde' => $antDesde, 'antHasta' => $antHasta,
+        'embudo' => $embudo, 'dim' => $dim, 'agrupar' => $agrupar, 'desde' => $desde, 'hasta' => $hasta, 'antDesde' => $antDesde, 'antHasta' => $antHasta,
         'todas' => count($visT), 'total' => cms_est_crudo($vis, $ven, $pedidos), 'totalAnt' => cms_est_crudo($ant, $venAnt, $pedidos),
         'puntos' => array_values(array_map(fn($k, $d) => ['k' => (string) $k, 'd' => $d], array_keys($puntos), $puntos)),
         'serie' => cms_est_serie_cruda($vis, $ven, $puntos, $agrupar, $pedidos),

@@ -228,6 +228,7 @@ Clic derecho sobre cualquier parte del panel, o el botón Dejar nota: un mensaje
 - El menú del navegador sigue con Mayúsculas, con un segundo clic derecho, y siempre en links, campos, fotos y texto elegido.
 - `cms/assets/notas-sistema.js` (pantalla; `CMSNotasSistema.abrir({x, y, donde})` y `.lista(donde)`) y `cms/notas-sistema.php` (guarda en
   `cms/data/notas-sistema.json`, que no va a GitHub). Cada persona ve las suyas; el Admin principal, todas.
+- En Mensajes, Usuarios y parecidas (`PRIVADAS`) se guarda solo el nombre del botón, la columna o el título marcado. En todas se sacan los mails.
 - Site Control las lee y contesta con `central.php`, acción firmada `notas`. Prueba: `php cms/tests/notas-sistema.php`.
 
 ## Qué mirar primero (0.35.0)

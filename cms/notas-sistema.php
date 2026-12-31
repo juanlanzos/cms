@@ -14,6 +14,9 @@ function cms_notas_txt($v, int $max): string
     return is_string($v) ? mb_substr(trim((string) preg_replace('/[\s\x00-\x1f\x7f]+/u', ' ', $v)), 0, $max) : '';
 }
 
+/** Un mail que haya quedado en el texto de la parte marcada no se guarda. */
+function cms_notas_sin_mails(string $s): string { return (string) preg_replace('/[^\s<>"\',;:()]+@[^\s<>"\',;:()]+/u', '…', $s); }
+
 /** Puro: limpia lo que manda la pantalla. */
 function cms_notas_validar(array $x): array
 {
@@ -23,7 +26,7 @@ function cms_notas_validar(array $x): array
     $pantalla = cms_notas_txt($x['pantalla'] ?? '', 200);
     if (!str_starts_with($pantalla, '/') || str_starts_with($pantalla, '//')) throw new InvalidArgumentException('No se pudo saber en qué pantalla estabas. Recargá y probá de nuevo.');
     return ($gusta !== '' ? ['gusta' => $gusta] : []) + ['mensaje' => $mensaje, 'pantalla' => $pantalla, 'titulo' => cms_notas_txt($x['titulo'] ?? '', 120),
-        'bloque' => cms_notas_txt($x['bloque'] ?? '', 120), 'parte' => cms_notas_txt($x['parte'] ?? '', 200), 'selector' => cms_notas_txt($x['selector'] ?? '', 300),
+        'bloque' => cms_notas_sin_mails(cms_notas_txt($x['bloque'] ?? '', 120)), 'parte' => cms_notas_sin_mails(cms_notas_txt($x['parte'] ?? '', 200)), 'selector' => cms_notas_txt($x['selector'] ?? '', 300),
         'equipo' => in_array($x['equipo'] ?? '', ['compu', 'tablet', 'celular'], true) ? $x['equipo'] : 'compu'];
 }
 

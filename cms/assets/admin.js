@@ -2863,6 +2863,7 @@
     side.appendChild(h('div', { class: 'tarjetas' }, secciones().filter(function (x) { return x.id !== 'inicio'; }).map(function (x) {
       return h('button', { type: 'button', class: 'tarjeta', on: { click: x.ir } }, [h('span', { class: 'tic' }, [icono(x.ic)]), h('b', { text: x.titulo }), h('span', { class: 'muted', text: x.desc })]);
     })));
+    if (window.CMSNotasSistema) window.CMSNotasSistema.lista(side);
   }
 
   /* ===== Blog (assets/notas.js) y Biblioteca de fotos (assets/medios.js) ===== */

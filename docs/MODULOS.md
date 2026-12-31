@@ -221,6 +221,15 @@ ni claves) y arma `cms/config.php`. Con `git` (sitios que se publican desde GitH
 actualizar se vuelve a correr el script en el repo del sitio. Después, en el servidor: `cms/config.local.php` con
 `central_secreto` (y `setup_code` si se va a usar el panel).
 
+## Notas sobre el sistema (0.38.0)
+
+Clic derecho sobre cualquier parte del panel, o el botón Dejar nota: un mensaje y, si se quiere, me gusta o no me gusta.
+- Anda en el panel y en toda pantalla con marco (`cms_marco_envolver`). Adentro de la página del editor manda su menú, que tiene "Dejar una nota acá".
+- El menú del navegador sigue con Mayúsculas, con un segundo clic derecho, y siempre en links, campos, fotos y texto elegido.
+- `cms/assets/notas-sistema.js` (pantalla; `CMSNotasSistema.abrir({x, y, donde})` y `.lista(donde)`) y `cms/notas-sistema.php` (guarda en
+  `cms/data/notas-sistema.json`, que no va a GitHub). Cada persona ve las suyas; el Admin principal, todas.
+- Site Control las lee y contesta con `central.php`, acción firmada `notas`. Prueba: `php cms/tests/notas-sistema.php`.
+
 ## Qué mirar primero (0.35.0)
 
 Arriba del tablero del Inicio, en los sitios con Estadísticas. Primero lo que anda mal, con el dato que lo explica y qué hacer.

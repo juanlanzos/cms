@@ -659,6 +659,17 @@ switch ($action) {
         catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
         catch (RuntimeException | JsonException $e) { out(false, 'No se pudo guardar el tablero.', 500); }
 
+    /* notas sobre el sistema: clic derecho sobre cualquier parte del panel (cms/notas-sistema.php) */
+    case 'nota_guardar':
+        require_once __DIR__ . '/notas-sistema.php';
+        try { cms_notas_guardar($in, (string) $user['username']); out(true, true); }
+        catch (InvalidArgumentException $e) { out(false, $e->getMessage(), 422); }
+        catch (RuntimeException | JsonException $e) { out(false, 'No se pudo guardar la nota. Probá de nuevo: tu texto sigue acá.', 500); }
+
+    case 'notas_ver':
+        require_once __DIR__ . '/notas-sistema.php';
+        out(true, cms_notas_ver($isSuper ? null : (string) $user['username']));
+
     /* módulos del CMS (formularios, …): ver, instalar y desinstalar (solo admin principal) */
     case 'modulos_lista':
         solo_super($isSuper);

@@ -141,6 +141,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
   <script src="assets/notas.js?v=<?= @filemtime(__DIR__ . '/assets/notas.js') ?>"></script>
   <script src="assets/mcp.js?v=<?= @filemtime(__DIR__ . '/assets/mcp.js') ?>"></script>
   <script src="assets/movil.js?v=<?= @filemtime(__DIR__ . '/assets/movil.js') ?>"></script>
+  <script src="assets/notas-sistema.js?v=<?= @filemtime(__DIR__ . '/assets/notas-sistema.js') ?>"></script>
   <script src="assets/diseno.js?v=<?= @filemtime(__DIR__ . '/assets/diseno.js') ?>"></script>
   <script src="assets/admin.js?v=<?= @filemtime(__DIR__ . '/assets/admin.js') ?>"></script>
 <?php endif; ?>

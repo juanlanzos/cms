@@ -92,7 +92,7 @@
     if (!b) return;
     var h = b.getAttribute('href') || '', t = llano(b.innerText || b.value || b.getAttribute('aria-label')), usadas = {};
     C.r.forEach(function (r) {
-      if (r.c === 'whatsapp' ? /wa\.me|whatsapp\.com|^whatsapp:/i.test(h) : r.c === 'telefono' ? /^tel:/i.test(h) : r.c === 'mail' ? /^mailto:/i.test(h)
+      if (r.c === 'whatsapp' ? /wa\.me|whatsapp\.com|^whatsapp:/i.test(h) : r.c === 'instagram' ? /instagram\.com|ig\.me/i.test(h) : r.c === 'telefono' ? /^tel:/i.test(h) : r.c === 'mail' ? /^mailto:/i.test(h)
         : r.c === 'boton' && (t.indexOf(llano(r.v)) >= 0 || (h && llano(h).indexOf(llano(r.v)) >= 0))) avisar(r, usadas);
     });
   }, true);
@@ -101,6 +101,12 @@
     if (!f || f.getAttribute('role') === 'search' || (f.method || '').toLowerCase() === 'get' || (f.checkValidity && !f.checkValidity())) return;
     C.r.forEach(function (r) { if (r.c === 'formulario') avisar(r); });
   }, true);
+  /* lo que solo reconoce Estadísticas (descargas, videos, scroll…): contar.js lo anuncia y acá se avisa */
+  var deEst = { descarga: 'descarga', video: 'video', scroll: 'scroll', booking: 'reserva', calendar: 'calendario', outbound: 'salida' };
+  D.addEventListener('cms:evento', function (e) {
+    var x = e.detail || {}, c = deEst[x.k];
+    if (c) C.r.forEach(function (r) { if (r.c === c && llano(x.h).indexOf(llano(r.v)) >= 0) avisar(r); });
+  });
   C.r.forEach(function (r) {
     if (r.c !== 'pagina') return;
     var p = '/' + r.v.replace(/^https?:\/\/[^/]+/i, '').replace(/^\/+|\/+$/g, '');

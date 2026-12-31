@@ -1,7 +1,7 @@
 {
   "id": "estadisticas",
   "nombre": "Estadísticas",
-  "descripcion": "Cuántas personas visitan el sitio, qué páginas miran, de dónde vienen y si entran desde el celular o la compu, recorridos, clics de contacto y ventas. Sin cookies y sin Google: se cuenta en el propio sitio. Los robots no se cuentan.",
-  "version": "1.2.0",
-  "datos": ["estadisticas"]
+  "descripcion": "Cuántas personas visitan el sitio, qué páginas miran, de dónde vienen y si entran desde el celular o la compu, recorridos, eventos, conversiones a elección y ventas. Sin cookies y sin Google: se cuenta en el propio sitio. Los robots no se cuentan.",
+  "version": "1.3.0",
+  "datos": ["estadisticas", "estadisticas-conversiones.json", "estadisticas-vistas.json", "estadisticas-conversiones.json.lock", "estadisticas-vistas.json.lock"]
 }

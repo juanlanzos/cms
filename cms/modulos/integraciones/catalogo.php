@@ -32,16 +32,24 @@ function cms_int_catalogo(): array
     ];
 }
 
-/** "Cuando pase esto". valor: qué hay que escribir. gtm: palabras que delatan que Tag Manager ya mide lo mismo. */
+/** "Cuando pase esto". valor: qué hay que escribir (opcional: vacío = todos). k: cómo lo anota contar.js de Estadísticas. gtm: palabras que delatan que Tag Manager ya mide lo mismo. */
 function cms_int_disparadores(): array
 {
     return [
         'whatsapp' => ['nombre' => 'Tocan WhatsApp', 'gtm' => '/whats|wa\.me/i', 'evento' => 'contacto'],
+        'instagram' => ['nombre' => 'Tocan Instagram', 'gtm' => '/instagram/i', 'evento' => 'contacto'],
         'telefono' => ['nombre' => 'Tocan el teléfono', 'gtm' => '/tel(e|é)fono|phone|"tel:/iu', 'evento' => 'contacto'],
         'mail' => ['nombre' => 'Tocan el mail', 'gtm' => '/mailto|email/i', 'evento' => 'contacto'],
         'formulario' => ['nombre' => 'Envían un formulario', 'gtm' => '/form|generate_lead|"lead/i', 'evento' => 'consulta'],
         'boton' => ['nombre' => 'Tocan un botón o link', 'gtm' => '', 'evento' => 'contacto', 'valor' => 'Texto del botón o parte del link', 'ejemplo' => 'Pedir turno'],
         'pagina' => ['nombre' => 'Llegan a una página', 'gtm' => '', 'evento' => 'consulta', 'valor' => 'Dirección de la página', 'ejemplo' => '/gracias'],
+        /* estos los avisa contar.js: hace falta Estadísticas */
+        'descarga' => ['nombre' => 'Bajan un archivo', 'gtm' => '/file_download|descarga/i', 'evento' => 'contacto', 'k' => 'descarga', 'opcional' => true, 'valor' => 'Nombre del archivo (vacío = todos)', 'ejemplo' => 'folleto.pdf'],
+        'video' => ['nombre' => 'Miran un video', 'gtm' => '/video/i', 'evento' => 'contacto', 'k' => 'video', 'opcional' => true, 'valor' => 'Nombre del video (vacío = todos)', 'ejemplo' => 'presentacion.mp4'],
+        'scroll' => ['nombre' => 'Leen casi toda la página', 'gtm' => '/scroll/i', 'evento' => 'contacto', 'k' => 'scroll'],
+        'reserva' => ['nombre' => 'Tocan reservar', 'gtm' => '/booking|reserv/i', 'evento' => 'contacto', 'k' => 'booking'],
+        'calendario' => ['nombre' => 'Abren el calendario', 'gtm' => '/calendar/i', 'evento' => 'contacto', 'k' => 'calendar'],
+        'salida' => ['nombre' => 'Salen a otro sitio', 'gtm' => '/outbound/i', 'evento' => 'contacto', 'k' => 'outbound', 'opcional' => true, 'valor' => 'Parte del link (vacío = todos)', 'ejemplo' => 'mercadolibre.com'],
     ];
 }
 

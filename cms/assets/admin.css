@@ -824,3 +824,9 @@ a.pnav-it{text-decoration:none}
 #app.con-diseno.modo-editor .top #btnDiseno>span{display:inline}
 #app.con-diseno.modo-editor .side{width:300px}
 }
+
+/* bloques guardados y cambios sin publicar */
+.libfila{display:flex;align-items:center;gap:2px}.libfila .libitem{flex:1;min-width:0}.libfila .pl small{display:block}
+.borr .row2{display:flex;flex-wrap:wrap;gap:6px}
+#btnBorrador[hidden]{display:none}
+@media (max-width:1180px){#btnBorrador{display:none}}

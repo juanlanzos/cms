@@ -42,7 +42,7 @@ actualiza con el botón ⟳ Actualizar o desde Site Control. Cada sitio elige cu
 - `{{whatsapp}}` toma el número cargado (hace falta el módulo Variables). Los links escritos a mano no cambian solos.
 - Sitios en PHP o publicados desde GitHub: sumar `CMS_INTEGRACIONES_TAG` (`instalar.php`) antes de `</body>`.
 
-| `editorVisual` | Editar las páginas viéndolas. Desde el CMS 0.25.0 es un módulo: se saca y las páginas quedan como están. Los sitios que ya lo usaban lo tienen instalado. | ninguno |
+| `editorVisual` | Editar las páginas viéndolas. Desde el CMS 0.25.0 es un módulo: se saca y las páginas quedan como están. Los sitios que ya lo usaban lo tienen instalado. | `bloques.json`, `borradores/` |
 
 ### Editor visual que escribe el HTML (`modulos/editorVisual/literal.php`)
 Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (molde + `cms/data`, o capa).
@@ -71,6 +71,17 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
   parte (px si no hay de dónde medir), alto mínimo (`alto_min`) en lo que tiene texto para que nunca se corte. Cambiar de lugar
   algo que no estaba anotado como lista anda solo con el editor que escribe el HTML (`cms_schema_ordenar`). En pantallas de
   menos de 900 px el botón no aparece.
+- **Bloques guardados** (0.37.0, `borradores.php`): botón derecho → Guardar como bloque. Guarda la parte con su diseño y con lo que
+  falte publicar, en `data/bloques.json`; no toca ninguna página. Se ponen desde Agregar → Guardados (secciones) o botón derecho →
+  Poner un bloque guardado acá (también botones, cajas y renglones de lista). Es una copia: cambiarla no toca el guardado. Ponerlo
+  publica enseguida, como los demás bloques, y el panel lo pregunta antes. Un bloque chico no entra en el menú ni en el pie. Si la
+  página de origen tiene estilos propios en un `<style>` suelto, esos no viajan.
+- **Guardar sin publicar** (0.37.0): deja los cambios en `data/borradores/<página>.json` (uno por página, con la página de base) y
+  da un link `cms/borrador.php?t=…` que muestra cómo quedaría, sin usuario, por 14 días. El link no se puede adivinar, no lo toman
+  los buscadores, no cuenta visitas ni envía formularios. Guardar de nuevo mantiene el link. Se borra al publicarlo. Si la página
+  cambió mientras tanto, los cambios se pasan a la de hoy; si tocaron la misma parte, avisa.
+- **Dejar una nota acá** (botón derecho): aparece solo si está cargado `window.CMSNotasSistema` (`assets/notas-sistema.js`), el único
+  sistema de notas; el editor solo le dice sobre qué parte.
 - Pruebas: `php herramientas/prueba-editor/probar.php` y `php herramientas/prueba-editor/probar.php git`.
 
 ### Estadísticas

@@ -153,6 +153,41 @@ $guardar(['0.0.0' => ['texto' => 'Me equivoqué']] + cms_content('index.html'));
 cms_lit_volver('index.html', cms_lit_versiones('index.html')[0]['id'], 'prueba');
 $ok($leer() === $a, 'la versión anterior vuelve idéntica');
 
+echo "Bloques guardados y borradores\n";
+$a = $leer();
+$m = cms_lit_marca('index.html');
+$c = cms_lit_contenido(cms_lit_leer('index.html'));
+$kBoton = '';
+foreach (cms_lit_abrir($a)['map'] as $k => $i) if (str_contains($x = cms_lit_fuente(cms_lit_abrir($a), $i), 'class="btn"') && str_starts_with($x, '<a')) { $kBoton = (string) $k; break; }
+$b = cms_bloque_guardar('index.html', $kBoton, 'Botón', [$kBoton => ['texto' => 'Guardado', 'color' => '#00ff00']] + $c, $m, 'prueba');
+$ok($leer() === $a && str_contains($b['html'], '>Guardado</a>') && count($b['reglas']) === 1 && !str_contains($b['html'], 'data-cms') && !$b['seccion'], 'guardar un bloque lleva lo no publicado y no toca la página');
+$o = $leer('otra/index.html');
+$kP = '';
+foreach (cms_lit_abrir($o)['map'] as $k => $i) if (cms_lit_fuente(cms_lit_abrir($o), $i) === '<p>Texto</p>') $kP = (string) $k;
+cms_lit_insertar('otra/index.html', '', null, null, 'prueba', null, cms_bloque_buscar($b['id']), $kP);
+$ok(preg_match('#<p>Texto</p>\s*<a href="[^"]*" class="btn"[^>]* data-e="(\w+)">Guardado</a>#', $leer('otra/index.html'), $x) === 1 && str_contains($leer('otra/index.html'), '[data-e="' . $x[1] . '"]{color:#00ff00'), 'se pone en otra página, al lado de la parte elegida y con su estilo');
+$s = cms_bloque_guardar('index.html', cms_sections_key('index.html') . '.0', 'Portada', $c, $m, 'prueba');
+$ok($s['seccion'] && !str_contains($s['html'], 'id="portada"'), 'una sección entera, sin repetir su id');
+$ok(cms_lit_rutas('<img src="img/a.jpg" srcset="img/a.jpg 1x, ../b.jpg 2x">', 'blog/x/index.html') === '<img src="' . cms_site_url() . 'blog/x/img/a.jpg" srcset="' . cms_site_url() . 'blog/x/img/a.jpg 1x, ' . cms_site_url() . 'blog/b.jpg 2x">', 'las fotos con dirección relativa sirven en otra carpeta');
+cms_lit_insertar('otra/index.html', '', null, null, 'prueba', null, cms_bloque_buscar($s['id']));
+$ok(substr_count($leer('otra/index.html'), '<h1') === 1 && preg_match('#<h2>.*</h2>#', $leer('otra/index.html')) === 1, 'nunca quedan dos títulos principales en una página');
+try { cms_lit_lugar(cms_lit_abrir($a), 'g-' . $gid . '/0.0', 'a'); $ok(false, 'dejó poner en el pie'); } catch (RuntimeException $e) { $ok(true, 'en el menú y el pie no se ponen'); }
+$kH = '0.0.0';
+$d = cms_borrador_guardar('index.html', [$kH => ['texto' => 'Título en borrador']] + $c, [], $m, 'prueba');
+$t = substr($d['link'], -32);
+$h = cms_borrador_html(cms_borrador_por_token($t));
+$ok($leer() === $a && str_contains($h, 'Título en borrador') && str_contains($h, 'noindex') && str_contains($h, '<base '), 'guardar sin publicar: el link lo muestra y la página no cambia');
+$ok(cms_borrador_guardar('index.html', [$kH => ['texto' => 'Título dos']] + $c, [], $m, 'prueba')['link'] === $d['link'], 'guardar de nuevo mantiene el link');
+$ok(cms_borrador_por_token(str_repeat('0', 32)) === null && cms_borrador_por_token('../x') === null, 'un link inventado no muestra nada');
+$guardar(['0.3.0' => ['texto' => 'Otro tocó esto']] + $c);
+$x = cms_borrador_abrir('index.html');
+$ok($x['content'][$kH]['texto'] === 'Título dos' && $x['marca'] === cms_lit_marca('index.html'), 'si la página cambió en otra parte, se puede seguir');
+$guardar(['0.0.0' => ['texto' => 'Otro título']] + $c);
+try { cms_borrador_abrir('index.html'); $ok(false, 'no avisó'); } catch (CmsConflicto $e) { $ok(true, 'si tocaron lo mismo, avisa'); }
+$ok(str_contains(cms_borrador_html(cms_borrador_por_token($t)), 'Título dos'), 'y el link sigue mostrando el borrador');
+cms_borrador_borrar('index.html');
+$ok(cms_borrador_por_token($t) === null, 'borrado: el link deja de andar');
+
 echo "Dos personas a la vez\n";
 $marca = cms_lit_marca('index.html');
 $guardar(['0.0.0' => ['texto' => 'Cambio de Ana']] + cms_content('index.html'));

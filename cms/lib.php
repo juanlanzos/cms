@@ -1770,6 +1770,7 @@ function cms_touch_abs(string $abs): void
 require_once __DIR__ . '/git.php';
 require_once __DIR__ . '/modulos.php';
 require_once __DIR__ . '/modulos/editorVisual/literal.php';
+require_once __DIR__ . '/modulos/editorVisual/borradores.php';
 
 /* ───────────────────────── borrador / activa ───────────────────────── */
 

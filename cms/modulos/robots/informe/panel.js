@@ -635,8 +635,8 @@ PANTALLAS.tiempo = async p => {
   const rutas = Object.keys(porRuta).sort((a, b) => Object.values(porRuta[b]).reduce((x, y) => x + y, 0) - Object.values(porRuta[a]).reduce((x, y) => x + y, 0));
   const mx = Math.max(1, ...d.matriz.map(r => +r.n));
   p.append(tarjeta('Qué páginas ve cada robot', 'Cantidad de pedidos por página y robot (los 8 robots que más vinieron).',
-    h('div', { class: 'tabla-env' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Página'), robots.map(r => h('th', { class: 'num' }, r)))),
-      h('tbody', {}, rutas.slice(0, 60).map(ruta => h('tr', {}, h('td', { class: 'ruta' }, ruta), robots.map(rb => { const v = porRuta[ruta][rb] || 0; return h('td', { class: 'num', style: v ? `background:rgba(55,138,65,${0.08 + 0.5 * v / mx})` : 'color:#ccc' }, v || '·'); }))))))));
+    h('div', { class: 'tabla-env' }, h('table', { 'data-ver': '60' }, h('thead', {}, h('tr', {}, h('th', {}, 'Página'), robots.map(r => h('th', { class: 'num' }, r)))),
+      h('tbody', {}, rutas.map(ruta => h('tr', {}, h('td', { class: 'ruta' }, ruta), robots.map(rb => { const v = porRuta[ruta][rb] || 0; return h('td', { class: 'num', style: v ? `background:rgba(55,138,65,${0.08 + 0.5 * v / mx})` : 'color:#ccc' }, v || '·'); }))))))));
 };
 
 /* ---------- Recorrido */

@@ -56,6 +56,13 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.39.0: Estadísticas en solapas, con lo mejor de las dos pantallas de Tasador
+- Solapas Resumen, Páginas, Recorridos, Usuarios, Sesión por sesión y Qué hacen. Embudo con pasos a elección, cuánto bajan en
+  cada página, qué hizo cada usuario paso a paso, y períodos Esta semana, Último año y Todo.
+- Datos nuevos para tarjetas y columnas: usuarios nuevos, los que volvieron, los que convierten, los que se fueron sin hacer nada.
+- Las tablas de Estadísticas y Robots se ordenan tocando el título de la columna y tienen buscador, que mira todas las filas.
+- Un sitio puede mandar sus propias acciones y traer lo que midió otro contador. Ver `docs/MODULOS.md`.
+
 ## Novedades v0.38.0: notas sobre el panel con clic derecho
 
 - Clic derecho sobre cualquier parte del panel (en el celular, el botón de arriba): una nota y, si se quiere, me gusta o no me gusta.

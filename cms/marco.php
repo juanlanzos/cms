@@ -63,6 +63,10 @@ function cms_panel_secciones(?array $user = null): array
     if ($sup && in_array('mcp', $mods, true)) $sum('Sistema', 'mcp', 'mcp', 'Conectar una IA', 'Manejar el sitio desde Claude, ChatGPT u otra IA, sin entrar al panel.', ['vista' => 'mcp']);
     if ($sup) $sum('Sistema', 'users', 'users', 'Usuarios', 'Quién entra al panel.', ['vista' => 'users']);
     if ($sup) $sum('Sistema', 'settings', 'settings', 'Configuración', 'Qué pueden cambiar otras personas, copias y mantenimiento.', ['vista' => 'settings']);
+    /* Config 'panel_ocultar' (ids): secciones que no van en el menú porque el sitio ya tiene una propia que cumple lo mismo.
+       El módulo sigue instalado y juntando datos (Inicio y Site Control los usan). */
+    $ocultar = (array) (cms_config()['panel_ocultar'] ?? []);
+    if ($ocultar) $t = array_values(array_filter($t, static fn($x) => !in_array($x['id'], $ocultar, true)));
     /* Los grupos quedan juntos aunque una propia pida un grupo de más arriba (ej. "Clientes"). */
     $orden = [];
     foreach ($t as $x) $orden[$x['grupo']] ??= count($orden);

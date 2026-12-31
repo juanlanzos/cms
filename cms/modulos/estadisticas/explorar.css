@@ -107,7 +107,27 @@
 .ex-tec { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .ex-tec label { font-size:13px; }
 .ex-tec .ex-btn { min-width:36px; }
+/* solapas: cada bloque dice en cuál va (data-t) */
+.st-tabs { display:flex; gap:2px; overflow-x:auto; border-bottom:1px solid #d3dce3; margin:0 0 16px; }
+.st-tabs a { padding:10px 14px; font-size:14px; font-weight:600; color:#51616c; text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; margin-bottom:-1px; }
+.st-tabs a:hover { color:#0B3C5D; } .st-tabs a[aria-current] { color:#0B3C5D; border-color:#0B3C5D; }
+.st-wrap[data-tab=resumen] [data-t]:not([data-t=resumen]),
+.st-wrap[data-tab=paginas] [data-t]:not([data-t=paginas]),
+.st-wrap[data-tab=recorridos] [data-t]:not([data-t=recorridos]),
+.st-wrap[data-tab=usuarios] [data-t]:not([data-t=usuarios]),
+.st-wrap[data-tab=sesiones] [data-t]:not([data-t=sesiones]),
+.st-wrap[data-tab=acciones] [data-t]:not([data-t=acciones]) { display:none; }
+.ex-emb { list-style:none; margin:0 0 12px; padding:0; }
+.ex-emb li { display:grid; grid-template-columns:minmax(150px,260px) minmax(60px,1fr) 120px auto; gap:4px 12px; align-items:center; padding:5px 0; font-size:14px; }
+.ex-emb i { display:block; background:#f0f4f7; border-radius:4px; } .ex-emb i b { display:block; height:22px; background:#257de0; border-radius:4px; }
+.ex-emb em { font-style:normal; color:#51616c; white-space:nowrap; font-variant-numeric:tabular-nums; } .ex-emb strong { color:#1f2d36; }
+.ex-abre { background:none; border:0; padding:0; text-align:left; color:#0B3C5D; font-weight:600; cursor:pointer; } .ex-abre[disabled] { color:inherit; cursor:default; }
+.ex-abre:not([disabled])::after { content:" ▾"; color:#9aa8b2; } .ex-abre[aria-expanded=true]::after { content:" ▴"; }
+.ex .ex-t .ex-fdet td { max-width:none; white-space:normal; text-align:left; background:#fafbfc; position:static; }
+.ex-det { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px 28px; padding:4px 4px 8px; } .ex-det h4 { margin:4px 0 6px; font-size:13px; color:#51616c; }
+.ex-det .ex-rank td, .ex .ex-t .ex-det .ex-rank td { border:0; padding:3px 8px 3px 0; min-width:0; position:static; } .ex-det .ex-rank td:last-child { text-align:right; }
 @media (max-width:700px) {
+  .ex-emb li { grid-template-columns:minmax(0,1fr) auto; } .ex-emb li > i { grid-column:1/-1; grid-row:2; } .ex-emb li > div { grid-column:1/-1; }
   .ex-dos { grid-template-columns:minmax(0,1fr); }
   .ex-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .ex-kpi { padding:10px 12px; } .ex-kpi b { font-size:21px; }
   .ex-fin { margin-left:0; }

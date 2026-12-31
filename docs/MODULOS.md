@@ -104,6 +104,19 @@ Se prende por sitio en `config.php`. Sin la opción, el sitio sigue como antes (
   fuente, campaña, anuncio, página, país, dispositivo, día, hora…) con columnas a elección y **columnas calculadas**, y descarga en CSV. Tildar
   filas filtra todo el informe. Cada usuario guarda su vista en `cms/data/estadisticas-vistas.json`. El servidor manda números crudos por
   grupo y las cuentas se hacen en el navegador; las fórmulas son una lista de piezas, nunca se ejecuta código.
+- **Solapas** (1.5, CMS 0.39.0): `panel.php?tab=` resumen, paginas, recorridos, usuarios, sesiones, acciones. Los filtros y el período valen
+  para todas. El **embudo** cuenta usuarios que hicieron cada paso en el período (en cualquier orden); los pasos se eligen en pantalla.
+- **Orden y buscador en las tablas** (`cms/assets/tablas.js`, en Estadísticas y Robots): se ocupa de toda tabla con títulos. Tocar el título
+  ordena, tocarlo otra vez lo da vuelta. Con más de 8 filas hay buscador (sin importar tildes), que mira también las filas detrás de "Ver las …".
+  `data-ver="25"` = filas a la vista; `data-valor` en una celda = con qué se ordena; `data-fija` = no tocar (el explorador trae el suyo).
+- **Acciones propias de un sitio**: `cmsEstadistica('accion', 'nombre_corto', { dato: 'valor' })` (hasta 4 datos). En `config.php`, todas opcionales:
+  `estadisticas_acciones` (nombre corto => cómo se muestra), `estadisticas_embudo` (pasos de fábrica, ej. `accion|tasacion_resultado`),
+  `estadisticas_conversiones` (las que cuentan hasta que alguien elige) y `estadisticas_contactos` (acciones que son un contacto).
+  Límite: Integraciones todavía no manda estas acciones a las plataformas.
+- **Si el sitio ya numeraba a sus visitantes**: `window.cmsPersona = { v: número, n: veces que entró }` antes de `contar.js` hace que se use ese.
+  Lo que midió otro contador va en `cms/data/estadisticas/AAAA-MM-DD.sumado.jsonl` (mismo formato) y `personas.json` (número de acá => número
+  del otro); se leen junto con lo propio y borrarlos vuelve atrás. Lo usa Tasador (`herramientas/sumar-estadisticas.php` de su repo).
+- **`panel_ocultar`** en `config.php`: ids de menú que no se muestran (la dirección sigue andando). Antes estaba solo en Tasador.
 - **Eventos** (`CMS_EST_EVENTOS` en `motor.php`): además de los contactos, `contar.js` anota botones y links (por su texto, o `data-evento="Nombre"`),
   descargas, videos, búsquedas y si leyeron el 75 % de la página. Se anotan desde que el sitio recibe esta versión; antes no hay. Cada
   evento sale también como `cms:evento` en la página, para Integraciones. El rebote sigue contándose igual que antes.

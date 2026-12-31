@@ -27,11 +27,14 @@ $hoy = date('Y-m-d');
 $rangos = [
     'today' => ['Today', $hoy, $hoy],
     'yesterday' => ['Yesterday', date('Y-m-d', strtotime('-1 day')), date('Y-m-d', strtotime('-1 day'))],
+    'week' => ['This week', date('Y-m-d', strtotime('monday this week')), $hoy],
     '7d' => ['Last 7 days', date('Y-m-d', strtotime('-6 days')), $hoy],
     '30d' => ['Last 30 days', date('Y-m-d', strtotime('-29 days')), $hoy],
     '90d' => ['Last 90 days', date('Y-m-d', strtotime('-89 days')), $hoy],
     'month' => ['This month', date('Y-m-01'), $hoy],
     'lastmonth' => ['Last month', date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('last day of last month'))],
+    '365d' => ['Last year', date('Y-m-d', strtotime('-364 days')), $hoy],
+    'all' => ['Everything', max(cms_est_primer_dia(), date('Y-m-d', strtotime('-399 days'))), $hoy],
 ];
 $r = (string) ($_GET['r'] ?? '7d');
 $okFecha = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) !== false;
@@ -64,7 +67,13 @@ foreach ((array) ($_GET['f'] ?? []) as $k => $v) {
     }
 }
 
-$base = ['r' => $r];
+/* solapa a la vista, página elegida en "Antes y después" y qué usuarios se listan */
+$solapas = ['resumen' => 'Summary', 'paginas' => 'Pages', 'recorridos' => 'Journeys', 'usuarios' => 'Users', 'sesiones' => 'Session by session', 'acciones' => 'What they do'];
+$tab = isset($solapas[$_GET['tab'] ?? '']) ? (string) $_GET['tab'] : 'resumen';
+$pa = is_string($_GET['pa'] ?? null) ? mb_substr($_GET['pa'], 0, 200) : '';
+$us = in_array($_GET['us'] ?? '', ['vuelven', 'convierten'], true) ? (string) $_GET['us'] : '';
+
+$base = ['r' => $r, 'tab' => $tab] + ($pa !== '' ? ['pa' => $pa] : []) + ($us !== '' ? ['us' => $us] : []);
 if ($r === 'custom') {
     $base += ['desde' => $desde, 'hasta' => $hasta];
 }
@@ -163,7 +172,8 @@ if ((cms_config()['idioma_panel'] ?? 'es') !== 'en') {
         $mes = ['Jan' => 'ene', 'Feb' => 'feb', 'Mar' => 'mar', 'Apr' => 'abr', 'May' => 'may', 'Jun' => 'jun', 'Jul' => 'jul', 'Aug' => 'ago',
                 'Sep' => 'sep', 'Oct' => 'oct', 'Nov' => 'nov', 'Dec' => 'dic', 'Mon' => 'lun', 'Tue' => 'mar', 'Wed' => 'mié', 'Thu' => 'jue',
                 'Fri' => 'vie', 'Sat' => 'sáb', 'Sun' => 'dom'];
-        return (string) preg_replace_callback('/(?<=[>\s(])(' . implode('|', array_keys($mes)) . ')\b(?=[^<]*<)/', fn($m) => $mes[$m[1]], $html);
+        $html = (string) preg_replace_callback('/(?<=[>\s(])(' . implode('|', array_keys($mes)) . ')\b(?=[^<]*<)/', fn($m) => $mes[$m[1]], $html);
+        return (string) preg_replace('/(?<=[>\s])(' . implode('|', array_slice($mes, 0, 12)) . ') (\d{1,2}), (\d\d:\d\d)/', '$2 $1, $3', $html);
     });
 }
 
@@ -179,9 +189,23 @@ $hayVentasNunca = is_file(CMS_EST_VENTAS) && filesize(CMS_EST_VENTAS) > 0;
 $ahora    = cms_est_ahora();
 $hayDatos = (bool) glob(CMS_EST_DIR . '/*.jsonl');
 
-$paginas  = cms_est_paginas($visitas);
-$recorr   = cms_est_recorridos($visitas);
-$siguient = cms_est_siguientes($visitas);
+$paginas  = cms_est_paginas($visitas, 1000);
+$recorr   = cms_est_recorridos($visitas, 500);
+$siguient = cms_est_siguientes($visitas, 500);
+$titulos = [];
+foreach ($visitas as $s) foreach ($s['paginas'] as $pg) if ($pg['ti'] !== '') $titulos[$pg['p']] ??= $pg['ti'];
+if ($pa === '' && $paginas) $pa = $paginas[0]['nombre'];
+$alrededor = $pa !== '' ? cms_est_alrededor($visitas, $pa) : ['antes' => [], 'despues' => []];
+/* usuarios: todas las sesiones de una misma persona juntas, del más reciente al más viejo */
+$usuarios = [];
+foreach ($visitas as $s) $usuarios[$s['v']][] = $s;
+$nUsuarios = count($usuarios);
+$vuelven = array_filter($usuarios, fn($l) => count($l) > 1);
+$convierten = array_filter($usuarios, fn($l) => (bool) array_filter($l, fn($s) => $s['conv']));
+$usuariosVer = $us === 'vuelven' ? $vuelven : ($us === 'convierten' ? $convierten : $usuarios);
+$en = (cms_config()['idioma_panel'] ?? 'es') === 'en';
+$tr = fn(string $es, string $in) => $en ? $in : $es;
+$acciones = (array) (cms_config()['estadisticas_acciones'] ?? []);
 
 /* ---------- formato ---------- */
 $tiempo = function (int $s): string {
@@ -195,13 +219,24 @@ $plata = fn($n) => '$' . number_format((float) $n, floor((float) $n) == (float) 
 $nombreEvento = ['whatsapp' => 'WhatsApp click', 'instagram' => 'Instagram click', 'phone' => 'Phone call click', 'email' => 'Email click',
                  'form' => 'Form sent', 'booking' => 'Went to pay on Rezdy', 'calendar' => 'Opened the calendar page', 'outbound' => 'Link to another site',
                  'boton' => 'Button', 'link' => 'Link', 'descarga' => 'Download', 'video' => 'Video', 'busqueda' => 'Site search', 'scroll' => 'Read most of the page'];
+/** Cómo se lee un evento: [nombre, detalle]. */
+$leerEvento = function (array $ev) use ($nombreEvento, $acciones): array {
+    $h = (string) ($ev['h'] ?? '');
+    if ($ev['k'] === 'accion') {
+        $det = [];
+        foreach ((array) ($ev['x'] ?? []) as $c => $x) if ($c !== 'pagina') $det[] = str_replace('_', ' ', (string) $c) . ': ' . $x;
+        return [(string) ($acciones[$h] ?? ucfirst(str_replace(['_', '-'], ' ', $h))), implode(', ', $det)];
+    }
+    return [$nombreEvento[$ev['k']] ?? $ev['k'], in_array($ev['k'], ['boton', 'link', 'descarga', 'video', 'busqueda', 'outbound'], true) ? mb_strimwidth($h, 0, 80, '…') : ''];
+};
+$nombrePag = fn(string $p) => '<span class="st-step" title="' . $e($titulos[$p] ?? '') . '">' . $e($p) . '</span>';
 
 /** Tabla generica: columnas = [titulo => funcion(fila) => html]. */
 $tabla = function (array $filas, array $cols, string $vacio = 'No data for this period yet.') {
     if (!$filas) {
         return '<p class="st-empty">' . $vacio . '</p>';
     }
-    $h = '<div class="st-scroll"><table class="st-t"><thead><tr>';
+    $h = '<div class="st-scroll"><table class="st-t" data-ver="25"><thead><tr>';
     foreach (array_keys($cols) as $i => $t) {
         $h .= '<th' . ($i ? ' class="n"' : '') . '>' . $t . '</th>';
     }
@@ -245,6 +280,10 @@ body { margin:0; background:#f3f6f8; font:15px/1.5 -apple-system,BlinkMacSystemF
 <style>
 <?php readfile(__DIR__ . '/explorar.css'); ?>
 <?php if ($conNumeros) echo CMS_NUMEROS_SOLAPAS_CSS; ?>
+.st-pasos { list-style:none; margin:10px 0 4px; padding:0; } .st-pasos li { border-left:3px solid #d3dce3; padding:4px 0 4px 12px; overflow-wrap:anywhere; } .st-pasos li.ev { border-color:#22b573; } .st-pasos li small { color:#6b7a87; }
+.st-chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; } .st-chips a { padding:6px 12px; border:1px solid #d3dce3; border-radius:999px; font-size:13px; font-weight:600; color:#0B3C5D; text-decoration:none; } .st-chips a.on { background:#0B3C5D; color:#fff; border-color:#0B3C5D; }
+.st-elige { width:100%; max-width:520px; padding:8px 10px; border:1px solid #d3dce3; border-radius:8px; background:#fff; font:inherit; font-size:14px; margin:0 0 12px; }
+.st-card h3 { font-size:14px; margin:0 0 6px; color:#1f2d36; }
 .st-wrap { max-width:1200px; margin:0 auto; padding:24px 20px 60px; }
 .st-bar-top { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 14px; }
 .st-bar-top a.st-r { padding:6px 12px; border-radius:999px; background:#fff; border:1px solid #d3dce3; color:#0B3C5D; text-decoration:none; font-size:13px; font-weight:600; }
@@ -295,7 +334,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
   </div>
 </header>
 
-<main class="st-wrap">
+<main class="st-wrap" data-tab="<?php echo $tab; ?>">
   <?php if ($conNumeros) echo cms_numeros_solapas('visitas'); ?>
   <div class="sba-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
     <h1 style="margin:0 0 12px">Statistics <small style="font-size:15px;color:#6b7a87;font-weight:400"><?php echo $e($titulo); ?></small></h1>
@@ -312,10 +351,10 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 
   <div class="st-bar-top">
     <?php foreach ($rangos as $k => [$nom]): ?>
-      <a class="st-r<?php echo $r === $k ? ' on' : ''; ?>" href="<?php echo $e('?' . http_build_query(['r' => $k] + ($f ? ['f' => $f] : []))); ?>"><?php echo $e($nom); ?></a>
+      <a class="st-r<?php echo $r === $k ? ' on' : ''; ?>" href="<?php echo $e('?' . http_build_query(['r' => $k, 'tab' => $tab] + ($f ? ['f' => $f] : []))); ?>"><?php echo $e($nom); ?></a>
     <?php endforeach; ?>
     <form method="get">
-      <input type="hidden" name="r" value="custom">
+      <input type="hidden" name="r" value="custom"><input type="hidden" name="tab" value="<?php echo $tab; ?>">
       <?php foreach ($f as $k => $vs) foreach ($vs as $v): ?><input type="hidden" name="f[<?php echo $e($k); ?>][]" value="<?php echo $e($v); ?>"><?php endforeach; ?>
       <input type="date" name="desde" value="<?php echo $e($desde); ?>" max="<?php echo $hoy; ?>">
       <span>to</span>
@@ -324,29 +363,52 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
     </form>
   </div>
 
+  <nav class="st-tabs" aria-label="<?php echo $tr('Partes del informe', 'Report sections'); ?>">
+    <?php foreach ($solapas as $k => $nom): ?><a href="<?php echo $e($url(['tab' => $k])); ?>" data-tab="<?php echo $k; ?>"<?php echo $k === $tab ? ' aria-current="page"' : ''; ?>><?php echo $e($nom); ?></a><?php endforeach; ?>
+  </nav>
+
   <div id="st-exp" class="ex"></div>
   <script type="application/json" id="st-exp-datos"><?php echo json_encode([
-      'q' => $base, 'f' => (object) $f, 'dias' => $dias, 'ventas' => $conVentas, 'admin' => $esAdmin, 'csrf' => $csrf,
+      'q' => $base, 'acciones' => (object) $acciones, 'embudo' => array_values((array) (cms_config()['estadisticas_embudo'] ?? [])), 'f' => (object) $f, 'dias' => $dias, 'ventas' => $conVentas, 'admin' => $esAdmin, 'csrf' => $csrf,
       'en' => (cms_config()['idioma_panel'] ?? 'es') === 'en', 'vista' => cms_est_vista($usuario['username']), 'zona' => CMS_EST_TZ,
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?></script>
+  <script src="../../assets/tablas.js?v=<?php echo filemtime(dirname(__DIR__, 2) . '/assets/tablas.js'); ?>" defer></script>
   <script src="explorar.js?v=<?php echo filemtime(__DIR__ . '/explorar.js'); ?>" defer></script>
 
   <div id="st-resto">
   <!-- ================= PAGINAS ================= -->
-  <section class="st-card" id="pages">
+  <section class="st-card" id="pages" data-t="paginas">
     <h2>Pages</h2>
-    <p class="st-help"><b>Views</b>: times the page was opened. <b>Sessions</b>: sessions that saw it at least once. <b>Time</b>: average time looking at it.
-      <b>Entrances</b>: sessions that started there. <b>Exits</b>: sessions that left the site from there. Click a page to see only the sessions that went through it.</p>
+    <p class="st-help"><?php echo $tr('<b>Vistas</b>: veces que se abrió. <b>Entradas</b> y <b>Salidas</b>: sesiones que empezaron o terminaron ahí. <b>Bajaron hasta</b>: cuánto de la página recorrieron, en promedio. <b>Convirtieron</b>: de los usuarios que la vieron, cuántos hicieron una conversión en algún momento. Tocá una página para ver todo el informe solo con las sesiones que pasaron por ella.',
+      '<b>Views</b>: times it was opened. <b>Entrances</b> and <b>Exits</b>: sessions that started or ended there. <b>Scrolled to</b>: how much of the page they went through, on average. <b>Converted</b>: of the users who saw it, how many converted at some point. Click a page to see the whole report only with the sessions that went through it.'); ?></p>
     <?php echo $tabla($paginas, [
         'Page' => fn($r) => $filtroLink('pagina', $r['nombre'], $r['nombre']) . $pagLink($r['nombre']) . '<span class="st-sub">' . $e($r['titulo']) . '</span>',
-        'Views' => fn($r) => $num($r['vistas']), 'Sessions' => fn($r) => $num($r['unicas']), 'Time' => fn($r) => $tiempo($r['tiempo']),
+        'Views' => fn($r) => $num($r['vistas']), 'Users' => fn($r) => $num($r['usuarios']), 'Sessions' => fn($r) => $num($r['unicas']), 'Time' => fn($r) => $r['segN'] ? $tiempo($r['tiempo']) : '–',
+        $tr('Bajaron hasta', 'Scrolled to') => fn($r) => $r['bajo'] === null ? '–' : $r['bajo'] . '%',
         'Entrances' => fn($r) => $num($r['entradas']), 'Exits' => fn($r) => $num($r['salidas']) . ' <small>(' . $r['salidaPct'] . '%)</small>',
         'Conversions here' => fn($r) => $num($r['conv']),
+        $tr('Convirtieron', 'Converted') => fn($r) => $num($r['usuariosConv']) . ' <small>(' . round($r['usuariosConv'] * 100 / max(1, $r['usuarios'])) . '%)</small>',
     ]); ?>
   </section>
 
   <!-- ================= RECORRIDOS ================= -->
-  <div class="st-grid2" id="journeys">
+  <section class="st-card" id="alrededor" data-t="recorridos">
+    <h2><?php echo $tr('Antes y después de una página', 'Before and after a page'); ?></h2>
+    <p class="st-help"><?php echo $tr('Elegí una página: a la izquierda, de dónde llegaron; a la derecha, a dónde fueron después.', 'Choose a page: on the left, where they came from; on the right, where they went next.'); ?></p>
+    <select class="st-elige" data-pon="pa" aria-label="<?php echo $tr('Página', 'Page'); ?>">
+      <?php foreach ($paginas as $x): ?><option value="<?php echo $e($x['nombre']); ?>"<?php echo $x['nombre'] === $pa ? ' selected' : ''; ?>><?php echo $e($x['nombre'] . ' (' . $x['vistas'] . ')'); ?></option><?php endforeach; ?>
+    </select>
+    <div class="st-grid2"><?php
+      foreach ([[$tr('Antes venían de…', 'Before, they came from…'), 'antes'], [$tr('Después fueron a…', 'Next, they went to…'), 'despues']] as [$tit, $lado]) {
+          echo '<div><h3>' . $tit . '</h3>' . $tabla(array_map(null, array_map('strval', array_keys($alrededor[$lado])), $alrededor[$lado]), [
+              'Page' => fn($x) => $x[0][0] === '@' ? '<b>' . $tr('Entraron por acá', 'Landed here') . '</b> <small>' . $e(substr($x[0], 1)) . '</small>'
+                  : ($x[0][0] === '/' ? '<a class="st-f" data-pon="pa=' . $e($x[0]) . '" href="' . $e($url(['pa' => $x[0]])) . '">' . $e($x[0]) . '</a>' : '<b>' . $e($x[0]) . '</b>'),
+              $tr('Veces', 'Times') => fn($x) => $num($x[1]),
+          ]) . '</div>';
+      }
+    ?></div>
+  </section>
+  <div class="st-grid2" id="journeys" data-t="recorridos">
     <section class="st-card">
       <h2>Most common journeys</h2>
       <p class="st-help">The order of pages people follow (first 4 steps, sessions with 2+ pages).</p>
@@ -358,7 +420,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
               }
               return $h . ($r['mas'] ? '<span class="st-arrow">&#8594; ...</span>' : '') . '</span>';
           },
-          'Sessions' => fn($r) => $num($r['visitas']), 'Conversions' => fn($r) => $num($r['conv']),
+          'Users' => fn($r) => $num(count($r['v'])), 'Sessions' => fn($r) => $num($r['visitas']), 'Conversions' => fn($r) => $num($r['conv']),
       ], 'No sessions with more than one page yet.'); ?>
     </section>
     <section class="st-card">
@@ -380,7 +442,7 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 
   <!-- ================= VENTAS ================= -->
   <?php if ($conVentas): ?>
-  <section class="st-card" id="sales">
+  <section class="st-card" id="sales" data-t="resumen">
     <h2>Sales from Rezdy</h2>
     <p class="st-help">Each booking paid on Rezdy after coming from the website, with the session that brought it. Bookings made by agents,
       OTAs or directly in Rezdy are not here. Revenue = the order total in Rezdy.</p>
@@ -408,12 +470,46 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
 
   <?php endif; ?>
 
+  <!-- ================= USUARIOS ================= -->
+  <section class="st-card" id="users" data-t="usuarios">
+    <h2>Users</h2>
+    <p class="st-help"><?php echo $tr('Cada fila es una persona (un navegador), con todas sus sesiones del período juntas. Si alguien entra desde el celular y desde la compu, cuenta como dos. Son anónimos.', 'Each row is a person (one browser) with all their sessions in the period. Someone who uses a phone and a computer counts as two. They are anonymous.'); ?></p>
+    <div class="st-chips">
+      <?php foreach (['' => [$tr('Todos', 'All'), $nUsuarios], 'vuelven' => [$tr('Volvieron', 'Came back'), count($vuelven)], 'convierten' => [$tr('Convirtieron', 'Converted'), count($convierten)]] as $k => [$nom, $n]): ?>
+        <a href="<?php echo $e($url(['us' => $k])); ?>" data-pon="us=<?php echo $k; ?>" class="<?php echo $us === $k ? 'on' : ''; ?>"><?php echo $nom . ' (' . $num($n) . ')'; ?></a>
+      <?php endforeach; ?>
+    </div>
+    <?php if (!$usuariosVer): ?><p class="st-empty"><?php echo $tr('No hay usuarios así en este período.', 'No users like that in this period.'); ?></p><?php endif; ?>
+    <?php foreach (array_slice($usuariosVer, 0, 150, true) as $idU => $l):
+      $ult = $l[0]; $pri = end($l); $hizo = [];
+      foreach (array_reverse($l) as $s) foreach ($s['eventos'] as $ev) if (!in_array($ev['k'], ['scroll', 'boton', 'link'], true)) { $n = $leerEvento($ev)[0]; $hizo[$n] = ($hizo[$n] ?? 0) + 1; } ?>
+      <details class="st-ses">
+        <summary>
+          <strong><?php echo $tr('Usuario ', 'User ') . $e(strtoupper(substr((string) $idU, 0, 5))); ?></strong>
+          <span class="st-meta"><?php echo $tr('última vez ', 'last seen ') . $e(date('M j, H:i', $ult['ts'])); ?></span>
+          <?php foreach (array_unique(array_column($l, 'canal')) as $c): ?><span class="st-tag"><?php echo $e($c); ?></span><?php endforeach; ?>
+          <span class="st-meta"><?php echo $e(cms_est_nombre_pais($ult['pais'])); ?> &middot; <?php echo $e($ult['disp']); ?> &middot; <?php echo $e($ult['nav']); ?></span>
+          <span class="st-meta"><?php echo count($l) . ' ' . $tr(count($l) > 1 ? 'sesiones' : 'sesión', count($l) > 1 ? 'sessions' : 'session') . ' &middot; ' . array_sum(array_map(fn($s) => count($s['paginas']), $l)) . ' ' . $tr('vistas', 'views') . ' &middot; ' . $tiempo((int) array_sum(array_column($l, 'dur'))); ?></span>
+          <?php if (!$pri['nuevo']): ?><span class="st-tag"><?php echo $tr('ya venía de antes', 'came before'); ?></span><?php endif; ?>
+          <?php if (array_filter($l, fn($s) => $s['conv'])): ?><span class="st-tag ok">converted</span><?php endif; ?>
+        </summary>
+        <ul class="st-pasos">
+          <?php foreach (array_reverse($l) as $s): ?><li><b><?php echo $e(date('M j, H:i', $s['ts'])); ?></b> <span class="st-tag"><?php echo $e($s['canal']); ?></span> <small><?php echo $tiempo($s['dur']); ?></small>
+            <div class="st-path" style="margin-top:4px"><?php echo implode('<span class="st-arrow">&#8594;</span>', array_map(fn($pg) => $nombrePag($pg['p']), $s['paginas'])); ?></div></li><?php endforeach; ?>
+          <?php if ($hizo): ?><li class="ev"><?php echo $e(implode(' · ', array_map(fn($n, $c) => $n . ($c > 1 ? ' (' . $c . ')' : ''), array_keys($hizo), $hizo))); ?></li><?php endif; ?>
+        </ul>
+        <a class="st-f" href="<?php echo $e($url(['f' => ['v' => $idU], 'tab' => 'sesiones'])); ?>" data-fija><?php echo $tr('Ver sus sesiones paso a paso', 'See their sessions step by step'); ?></a>
+      </details>
+    <?php endforeach; ?>
+    <?php if (count($usuariosVer) > 150): ?><p class="st-help"><?php echo $tr('Se muestran los 150 más recientes.', 'Showing the 150 most recent.'); ?></p><?php endif; ?>
+  </section>
+
   <!-- ================= VISITA POR VISITA ================= -->
-  <section class="st-card" id="recent">
+  <section class="st-card" id="recent" data-t="sesiones">
     <h2>Session by session</h2>
-    <p class="st-help">The last 100 sessions of the period. Open one to see every page in order, how long they stayed and what they clicked. Users are anonymous.</p>
+    <p class="st-help">The last 200 sessions of the period. Open one to see every page in order, how long they stayed and what they clicked. Users are anonymous.</p>
     <?php if (!$visitas): ?><p class="st-empty">No sessions in this period yet.</p><?php endif; ?>
-    <?php foreach (array_slice($visitas, 0, 100) as $s): ?>
+    <?php foreach (array_slice($visitas, 0, 200) as $s): ?>
       <details class="st-ses">
         <summary>
           <strong><?php echo $e(date('M j, H:i', $s['ts'])); ?></strong>
@@ -426,22 +522,22 @@ details.st-ses .st-path { margin:8px 0 2px 0; }
           <?php if (isset($s['tipos']['booking'])): ?><span class="st-tag">went to pay</span><?php endif; ?>
           <?php foreach ($ventaDeVisita[$s['id']] ?? [] as $vv): ?><span class="st-tag ok">&#128176; booked <?php echo $plata($vv['total']); ?></span><?php endforeach; ?>
         </summary>
-        <div class="st-path">
+        <ul class="st-pasos">
           <?php
-          $evPorPag = [];
-          foreach ($s['eventos'] as $ev) {
-              if ($ev['k'] === 'scroll') continue;
-              $det = in_array($ev['k'], ['boton', 'link', 'descarga', 'video', 'busqueda'], true) ? ': ' . mb_strimwidth((string) ($ev['h'] ?? ''), 0, 40, '…') : '';
-              $evPorPag[$ev['p']][] = ($nombreEvento[$ev['k']] ?? $ev['k']) . $det;
-          }
-          foreach ($s['paginas'] as $i => $pg): ?>
-            <?php if ($i): ?><span class="st-arrow">&#8594;</span><?php endif; ?>
-            <span class="st-step" title="<?php echo $e($pg['ti'] . ' - ' . date('H:i:s', $pg['ts'])); ?>"><?php echo $e($pg['p']); ?><em><?php echo $pg['seg'] !== null ? $tiempo((int) $pg['seg']) : ''; ?></em></span>
-            <?php foreach (array_unique($evPorPag[$pg['p']] ?? []) as $k): unset($evPorPag[$pg['p']]); ?>
-              <span class="st-step st-ev"><?php echo $e($k); ?></span>
-            <?php endforeach; ?>
-          <?php endforeach; ?>
-        </div>
+          $pasos = [];
+          foreach ($s['paginas'] as $i => $pg) $pasos[] = [$pg['ts'], 0, $i, $pg];
+          foreach ($s['eventos'] as $i => $ev) if ($ev['k'] !== 'scroll') $pasos[] = [$ev['ts'], 1, $i, $ev];
+          usort($pasos, fn($a, $b) => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+          foreach ($pasos as [$cuando, $esEv, , $x]):
+            if ($esEv): [$n, $det] = $leerEvento($x); ?>
+              <li class="ev"><small><?php echo date('H:i', $cuando); ?></small> <?php echo $e($n) . ($det !== '' ? ': <small>' . $e($det) . '</small>' : ''); ?></li>
+            <?php else: ?>
+              <li><small><?php echo date('H:i', $cuando); ?></small> <b><?php echo $e($x['ti'] !== '' ? $x['ti'] : $x['p']); ?></b> <small><?php echo $e($x['p']);
+                echo $x['seg'] !== null ? ' &middot; ' . $tiempo((int) $x['seg']) : ''; echo $x['sc'] !== null ? ' &middot; ' . $tr('bajó hasta el ', 'scrolled to ') . $x['sc'] . '%' : ''; ?></small></li>
+            <?php endif;
+          endforeach; ?>
+        </ul>
+        <a class="st-f" href="<?php echo $e($url(['f' => ['v' => $s['v']], 'tab' => 'sesiones'])); ?>" data-fija><?php echo $tr('Ver todas las sesiones de este usuario', 'See all sessions of this user'); ?></a>
         <?php if ($s['ref'] !== ''): ?><div class="st-meta" style="word-break:break-all">Came from: <?php echo $e($s['ref']); ?></div><?php endif; ?>
       </details>
     <?php endforeach; ?>

@@ -10,11 +10,16 @@
     var rid = function () { return Math.random().toString(36).slice(2, 10) + now.toString(36); };
 
     var v = ls.getItem('cms_v'), nuevo = 0;
-    if (!v) { v = rid(); ls.setItem('cms_v', v); nuevo = 1; }
+    /* si el sitio ya tenía su propio número para cada persona (window.cmsPersona = { v: número, n: veces que entró }), se usa ese */
+    var pr = W.cmsPersona || {}, pv = /^[a-z0-9]{6,24}$/.test(pr.v || '') ? pr.v : '';
+    if (!v) { v = pv || rid(); ls.setItem('cms_v', v); nuevo = pr.n > 1 ? 0 : 1; }
+    else if (pv && pv !== v) { v = pv; ls.setItem('cms_v', v); }
+    if (pr.n > 1 && !ls.getItem('cms_ns')) ls.setItem('cms_ns', pr.n - 1);
 
     /* una visita termina tras 30 minutos sin actividad (igual que Google Analytics) */
     var s = ls.getItem('cms_s'), ult = +ls.getItem('cms_t') || 0, n;
-    if (!s || now - ult > 1800000) { s = rid(); ls.setItem('cms_s', s); n = 1; }
+    var ns = +ls.getItem('cms_ns') || 0;   /* cuántas veces entró; quien ya venía de antes de contarlas queda en 0 (no se sabe) */
+    if (!s || now - ult > 1800000) { s = rid(); ls.setItem('cms_s', s); n = 1; if (ns || nuevo) ls.setItem('cms_ns', ++ns); }
     else { n = (+ls.getItem('cms_n') || 0) + 1; }
     ls.setItem('cms_n', n); ls.setItem('cms_t', now);
 
@@ -36,27 +41,33 @@
        y con eso se une cada venta de Rezdy con la visita que la origino (ver cms/modulos/estadisticas/venta.php) */
     var ga = (D.cookie.match(/(?:^|;\s*)_ga=GA\d\.\d\.(\d+\.\d+)/) || [])[1] || '';
 
-    send({ t: 'pv', nv: nuevo, ti: (D.title || '').slice(0, 120), r: ref.slice(0, 300), u: q,
+    send({ t: 'pv', nv: nuevo, ns: ns, ti: (D.title || '').slice(0, 120), r: ref.slice(0, 300), u: q,
            w: screen.width || 0, l: (navigator.language || '').slice(0, 10), tz: tz, g: ga });
 
     /* Todo lo que hace la persona pasa por acá. El mismo toque dos veces en menos de un segundo cuenta una.
        "cms:evento" lo escucha el módulo Integraciones, para avisar a Google, Meta y demás. */
     var ultimo = '', cuando = 0;
-    var evento = function (k, h) {
+    var evento = function (k, h, x) {
       h = String(h || '').replace(/\s+/g, ' ').trim().slice(0, 200);
       var t = Date.now(); if (ultimo === k + h && t - cuando < 800) return;
       ultimo = k + h; cuando = t;
-      send({ t: 'ev', k: k, h: h, g: ga });
+      send(x ? { t: 'ev', k: k, h: h, x: x, g: ga } : { t: 'ev', k: k, h: h, g: ga });
       try { D.dispatchEvent(new CustomEvent('cms:evento', { detail: { k: k, h: h } })); } catch (e) {}
     };
-    /* el calendario abre Rezdy con window.open: avisa con esto (calendar/assets/calendar.js) */
+    /* el calendario abre Rezdy con window.open: avisa con esto (calendar/assets/calendar.js).
+       Acciones propias del sitio: cmsEstadistica('accion', 'tasacion_resultado', { barrio: 'Palermo' }) */
     W.cmsEstadistica = W.sbaStatsEvent = evento;
 
     /* tiempo mirando la pagina (solo cuenta con la pestana visible) */
+    var hasta = 0, medir = function () {
+      var alto = D.documentElement.scrollHeight - W.innerHeight;
+      hasta = Math.max(hasta, alto > 20 ? Math.min(100, Math.round((W.scrollY || 0) * 100 / alto)) : 100);
+    };
+    W.addEventListener('scroll', medir, { passive: true });
     var visible = 0, desde = D.visibilityState === 'visible' ? Date.now() : 0, enviado = 0;
     var fin = function () {
       if (desde) { visible += Date.now() - desde; desde = 0; }
-      if (visible > 500 && visible - enviado > 1000) { enviado = visible; send({ t: 'end', d: Math.round(visible) }); }
+      if (visible > 500 && visible - enviado > 1000) { enviado = visible; medir(); send({ t: 'end', d: Math.round(visible), sc: hasta }); }
     };
     D.addEventListener('visibilitychange', function () {
       if (D.visibilityState === 'hidden') fin(); else { desde = Date.now(); ls.setItem('cms_t', Date.now()); }

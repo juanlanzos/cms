@@ -125,6 +125,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
       <a class="btn icon" id="btnView" target="_blank" rel="noopener" title="Ver la página publicada en otra pestaña"><?= $tr('M14 4h6v6M20 4l-9 9M18 14v6H4V6h6') ?></a>
       <button class="btn icon" id="btnUndo" title="Deshacer (Ctrl+Z)" disabled><?= $tr('M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3') ?></button>
       <button class="btn icon" id="btnRedo" title="Rehacer (Ctrl+Y)" disabled><?= $tr('M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3') ?></button>
+      <button class="btn" id="btnBorrador" title="Guarda los cambios sin publicarlos y te da un link para mostrarlos" hidden>Guardar sin publicar</button>
       <button class="btn publish" id="btnPublish" title="Publicar los cambios en el sitio (Ctrl+S)" disabled>Publicar</button>
     </header>
     <main class="work">
@@ -140,6 +141,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
   <script src="assets/notas.js?v=<?= @filemtime(__DIR__ . '/assets/notas.js') ?>"></script>
   <script src="assets/mcp.js?v=<?= @filemtime(__DIR__ . '/assets/mcp.js') ?>"></script>
   <script src="assets/movil.js?v=<?= @filemtime(__DIR__ . '/assets/movil.js') ?>"></script>
+  <script src="assets/notas-sistema.js?v=<?= @filemtime(__DIR__ . '/assets/notas-sistema.js') ?>"></script>
   <script src="assets/diseno.js?v=<?= @filemtime(__DIR__ . '/assets/diseno.js') ?>"></script>
   <script src="assets/admin.js?v=<?= @filemtime(__DIR__ . '/assets/admin.js') ?>"></script>
 <?php endif; ?>

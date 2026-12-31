@@ -285,7 +285,15 @@
   }
 
   /** Publicar, deshacer y rehacer viven arriba a la derecha (como en Elementor). */
+  /** Hay cambios que se perderían al salir: ni publicados ni guardados sin publicar. */
+  function sinGuardar() { return S.dirty && JSON.stringify(S.content) !== S.enBorrador; }
+
   function topButtons() {
+    var bor = document.getElementById('btnBorrador');
+    if (bor) {
+      bor.hidden = !S.literal || !S.editor;
+      bor.disabled = !sinGuardar() || !!S.saving;
+    }
     var pub = document.getElementById('btnPublish');
     if (pub) {
       pub.disabled = !S.dirty || !S.saveFn || !!S.saving;
@@ -298,6 +306,8 @@
 
   (function () {
     var pub = document.getElementById('btnPublish');
+    var bor = document.getElementById('btnBorrador');
+    if (bor) bor.addEventListener('click', guardarBorrador);
     if (pub) pub.addEventListener('click', function () { if (S.saveFn && S.dirty) S.saveFn(); });
     var u = document.getElementById('btnUndo'), r = document.getElementById('btnRedo');
     if (u) u.addEventListener('click', function () { goHistory(-1); });
@@ -313,7 +323,7 @@
     });
   })();
 
-  window.addEventListener('beforeunload', function (e) { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (sinGuardar()) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- arranque ---------- */
 
@@ -381,7 +391,7 @@
   }
 
   pageSel.addEventListener('change', function () {
-    if (S.dirty && !confirm('Hay cambios sin guardar. ¿Salir igual?')) { pageSel.value = S.page; return; }
+    if (sinGuardar() && !confirm('Hay cambios sin guardar. ¿Salir igual?')) { pageSel.value = S.page; return; }
     S.page = pageSel.value;
     S.focus = null;
     loadPage();
@@ -402,6 +412,9 @@
       S.hidden = d.hidden || [];
       S.sectionsKey = d.sections || '';
       S.marca = d.marca || '';
+      S.borrador = d.borrador || null;
+      S.enBorrador = null;
+      S.usaBorrador = false;
       if (Array.isArray(S.schema)) S.schema = {};
       if (Array.isArray(S.content)) S.content = {};
       if (Array.isArray(S.lists)) S.lists = {};
@@ -461,6 +474,66 @@
           toast('Recuperado ✔ Revisalo y tocá Publicar');
         } } }, ['Recuperar lo último']),
         h('button', { class: 'btn small', on: { click: function () { S.draft = null; clearDraft(); render(); } } }, ['Descartar'])
+      ])
+    ]);
+  }
+
+  /* ---------- guardar sin publicar (editor nuevo) ----------
+     Queda en el servidor, con un link para mostrarlo. La página publicada no cambia. */
+
+  function copiarLink(b) {
+    var u = new URL(b.link, location.href).href;
+    var bien = function () { toast('Link copiado ✔ Quien lo tenga ve la página con los cambios'); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(u).then(bien, function () { prompt('Copiá el link:', u); });
+    else prompt('Copiá el link:', u);
+  }
+  function guardarBorrador() {
+    if (S.saving || !S.dirty) return;
+    if (S.borrador && !S.usaBorrador && !confirm('Esta página ya tiene cambios guardados sin publicar (' + (S.borrador.quien || '') + ', ' + hace(Date.parse(S.borrador.fecha)) + '). ¿Los reemplazo por estos?')) return;
+    var con = JSON.stringify(S.content);
+    S.saving = true;
+    topButtons();
+    api('borrador_guardar', { content: JSON.parse(con), schema: partesNuevas(), marca: S.marca }).then(function (d) {
+      S.borrador = d;
+      S.usaBorrador = true;
+      S.enBorrador = con;
+      if (JSON.stringify(S.content) === con) clearDraft();
+      S.draft = null;
+      render();
+      toast('Guardado sin publicar ✔ La página del sitio no cambió. El link para mostrarlo está en el panel.');
+    }).catch(function (e) { toast(e.message, true); }).then(function () { S.saving = false; topButtons(); });
+  }
+  function borradorCard() {
+    var b = S.borrador;
+    if (!b || !S.literal) return null;
+    return h('div', { class: 'card draft borr' }, [
+      h('p', { html: '📝 <b>Cambios guardados sin publicar</b>' }),
+      h('p', { class: 'muted small', text: (b.quien ? b.quien + ', ' : '') + hace(Date.parse(b.fecha)) + '. ' + (b.vencido ? 'El link venció: guardalo otra vez para renovarlo.' : 'El link para mostrarlos sirve hasta el ' + new Date(b.vence).toLocaleDateString('es-AR') + '.') }),
+      h('div', { class: 'row2' }, [
+        S.usaBorrador ? null : h('button', { class: 'btn primary small', on: { click: function () {
+          if (sinGuardar() && !confirm('Lo que cambiaste recién se pierde. ¿Seguir con lo guardado?')) return;
+          api('borrador_abrir').then(function (d) {
+            S.content = Array.isArray(d.content) ? {} : d.content;
+            Object.keys(d.schema || {}).forEach(function (k) { if (!S.schema[k]) { S.schema[k] = d.schema[k]; S.schema[k].nueva = 1; } });
+            S.marca = d.marca;
+            S.usaBorrador = true;
+            S.enBorrador = JSON.stringify(S.content);
+            S.draft = null;
+            S.sel = null;
+            setDirty(true);
+            clearDraft();
+            refresh();
+            render();
+            toast('Listo: seguí desde acá. Cuando esté, tocá Publicar');
+          }).catch(function (e) { toast(e.message, true); });
+        } } }, ['Seguir con esto']),
+        b.vencido ? null : h('button', { class: 'btn small', on: { click: function () { copiarLink(b); } } }, ['Copiar link']),
+        b.vencido ? null : h('a', { class: 'btn small', href: b.link, target: '_blank', rel: 'noopener' }, ['Ver']),
+        h('button', { class: 'btn small', on: { click: function () {
+          if (!confirm('¿Borrar lo guardado sin publicar? El link deja de andar. La página del sitio no cambia.')) return;
+          api('borrador_borrar').then(function () { S.borrador = null; S.enBorrador = null; S.usaBorrador = false; writeDraft(); render(); topButtons(); toast('Borrado'); })
+            .catch(function (e) { toast(e.message, true); });
+        } } }, ['Borrar'])
       ])
     ]);
   }
@@ -533,7 +606,7 @@
         '\n\nTenés: ' + corto(r.current) + '  →  Nueva: ' + corto(r.latest) +
         '\n\nNo se tocan los contenidos, usuarios ni fotos, y queda copia del código viejo.\n¿Actualizar ahora?';
       if (!confirm(msg)) return;
-      if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir igual?')) return;
+      if (sinGuardar() && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir igual?')) return;
       toast('Actualizando…');
       return api('update_apply', { sha: r.latest.sha }).then(function (u) {
         toast('Actualizado ✔ (' + u.changed.length + ' archivos). Recargando…');
@@ -683,6 +756,14 @@
     render();
   }
 
+  function guardarBloque(k, texto) {
+    var nombre = prompt('¿Qué nombre le ponemos al bloque?', String(texto || '').slice(0, 40));
+    if (nombre === null || !nombre.trim()) return;
+    api('bloque_guardar', { k: k, nombre: nombre, content: S.content, schema: partesNuevas(), marca: S.marca }).then(function (d) {
+      toast('«' + d.nombre + '» guardado ✔ Está en Agregar → Guardados');
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
   /** ctx: { info: la parte tocada (o null), lists: bloques de listas que la contienen, de adentro hacia afuera } */
   function openCtx(ctx, x, y) {
     closeCtx();
@@ -726,6 +807,22 @@
       op('🖌', 'Pegar estilo', function () { setStyle(k, S.clipStyle); toast('Estilo pegado ✔ (falta Publicar)'); }, !S.clipStyle);
       op('↺', 'Restablecer estilo', function () { setStyle(k, {}); }, !Object.keys(styleOf(k)).length);
     }
+    if (S.literal && (k || (sec && sec.k))) {
+      sep();
+      var cual = k || sec.k;
+      op('★', 'Guardar como bloque', function () { guardarBloque(cual, info && info.text); });
+      op('☆', 'Poner un bloque guardado acá', function () { S.tras = cual; S.insertAfter = sec ? sec.pos : null; S.libTab = 'guardados'; S.view = 'library'; render(); });
+    }
+    if (window.CMSNotasSistema) {
+      sep();
+      op('💬', 'Dejar una nota acá', function () {
+        var p = S.pages[S.page] || {};
+        window.CMSNotasSistema.abrir({ x: x, y: y, donde: {
+          pantalla: p.url || '/' + S.page, parte: String((info && info.text) || titulo).slice(0, 200), selector: k || (sec && sec.k) || '', bloque: sec && sec.k || '',
+          titulo: p.title || S.page, equipo: { t: 'tablet', m: 'celular' }[S.device] || 'compu'
+        } });
+      });
+    }
     if (sec) {
       sep();
       op('⬆', 'Agregar sección arriba', function () { S.insertAfter = sec.pos - 1; S.view = 'library'; render(); });
@@ -759,7 +856,7 @@
   function render() {
     window.CMSNotas.cerrar(); /* si había una nota abierta, lo escrito queda guardado en el navegador */
     side.innerHTML = '';
-    if (S.view !== 'library') S.insertAfter = null; /* el "agregar aca" vale solo para esa vez */
+    if (S.view !== 'library') { S.insertAfter = null; S.tras = null; } /* el "agregar aca" vale solo para esa vez */
     S.saveFn = null; /* solo las vistas de edicion tienen algo para publicar */
     /* al cambiar de vista (o de modulo) el panel arranca arriba */
     var vista = S.view + '|' + (S.focus || '') + '|' + (S.sel ? 1 : 0);
@@ -803,6 +900,8 @@
     if (mods && intro) intro.parentNode.insertBefore(mods, intro.nextSibling);
     var dc = draftCard();
     if (dc) side.insertBefore(dc, side.firstChild);
+    var bc = borradorCard();
+    if (bc) side.insertBefore(bc, side.firstChild);
     var st = pageStatus();
     if (st) side.insertBefore(st, bar);
     if (S.literal) side.insertBefore(cardVersiones(), st || bar);
@@ -963,7 +1062,7 @@
       side.appendChild(h('div', { class: 'card' }, [
         h('p', { text: 'Las secciones de esta página todavía no se pueden mover.' }),
         h('button', { class: 'btn primary', on: { click: function (e) {
-          if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
+          if (sinGuardar() && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
           e.target.disabled = true;
           api('sections_enable').then(function () {
             done('Secciones activadas ✔');
@@ -1064,8 +1163,11 @@
     S.saving = true;
     topButtons();
     var orig = S.savedContent ? JSON.parse(S.savedContent) : null;
-    api('save_content', { content: JSON.parse(con), orig: orig, schema: partesNuevas(), marca: S.marca }).then(function (d) {
+    api('save_content', { content: JSON.parse(con), orig: orig, schema: partesNuevas(), marca: S.marca, borrador: S.usaBorrador ? 1 : 0 }).then(function (d) {
       S.marca = d.marca || '';
+      S.borrador = d.borrador || null;
+      S.enBorrador = null;
+      S.usaBorrador = false;
       var nuevo = Array.isArray(d.content) ? {} : d.content;
       S.lists = Array.isArray(d.lists) ? {} : (d.lists || {});
       if (S.literal && JSON.stringify(S.content) !== con && con.indexOf('"_items"') >= 0) {
@@ -1129,12 +1231,13 @@
     S.libTab = S.libTab || 'basicos';
     var lib = null;
 
+    var tras = S.tras || (S.sel && S.sel.k) || null;
     function agregar(datos, nombre) {
-      if (S.dirty && !confirm('Hay cambios sin publicar que se van a perder. ¿Seguir?')) return;
+      if (sinGuardar() && !confirm('Hay cambios sin publicar que se van a perder. ¿Seguir?')) return;
       var after = donde.value === '' ? null : parseInt(donde.value, 10);
       toast('Agregando ' + nombre + '…');
       api('insert_block', Object.assign({ after: after, after_item: after != null && after >= 0 ? arr[after] : null }, datos)).then(function (d) {
-        done(nombre + ' agregado ✔ — ya está publicado; ahora cambiá sus fotos y textos');
+        done(nombre + ' agregado ✔ — ya está publicado' + (datos.bloque ? '' : '; ahora cambiá sus fotos y textos'));
         /* ir hasta el bloque nuevo */
         var Lk = d.sections || S.sectionsKey;
         var src = parseInt(String(d.k).split('.').pop(), 10);
@@ -1142,18 +1245,48 @@
         if (!its.length) its = (d.lists && d.lists[Lk]) || [];
         var pos = its.findIndex(function (x) { return x.src === src && !x.id; });
         S.insertAfter = null;
+        if (datos.tras) { loadPage(d.k); return; }
         S.scrollItem = { list: Lk, pos: pos };
         loadPage();
       }).catch(function (e) { toast(e.message, true); });
     }
 
+    /** Bloques guardados con clic derecho → Guardar como bloque. */
+    function guardados() {
+      if (!lib.guardados.length) {
+        cont.appendChild(h('p', { class: 'muted', text: 'Todavía no guardaste ninguno. En la página, tocá con el botón derecho la parte que te gusta y elegí «Guardar como bloque».' }));
+        return;
+      }
+      var lista = h('div', { class: 'plist' });
+      lib.guardados.forEach(function (b) {
+        var cambiar = function (accion, datos) {
+          api(accion, Object.assign({ id: b.id }, datos)).then(function (l) { lib.guardados = l; pintar(); }).catch(function (e) { toast(e.message, true); });
+        };
+        lista.appendChild(h('div', { class: 'libfila' }, [
+          h('button', { class: 'libitem', title: 'Ponerlo en esta página', on: { click: function () {
+            if (!b.seccion && !tras) { toast('Este es un bloque chico: en la página, botón derecho donde lo querés → «Poner un bloque guardado acá»', true); return; }
+            if (!confirm('«' + b.nombre + '» se agrega a la página ' + (b.seccion ? '' : 'debajo de la parte que tocaste ') + 'y queda publicado enseguida. ¿Lo pongo?')) return;
+            agregar(b.seccion ? { bloque: b.id } : { bloque: b.id, tras: tras }, '«' + b.nombre + '»');
+          } } }, [
+            b.foto ? h('img', { src: b.foto, alt: '', loading: 'lazy' }) : h('span', { class: 'libic', text: b.seccion ? '▤' : '¶' }),
+            h('span', { class: 'pl' }, [b.nombre, h('small', { class: 'muted', text: b.seccion ? 'Sección' : 'Bloque chico' })])
+          ]),
+          h('button', { class: 'btn icon', title: 'Cambiar el nombre', on: { click: function () { var n = prompt('Nombre del bloque', b.nombre); if (n && n.trim()) cambiar('bloque_renombrar', { nombre: n }); } } }, ['✎']),
+          h('button', { class: 'btn icon', title: 'Borrar de los guardados', on: { click: function () { if (confirm('¿Borrar «' + b.nombre + '» de los guardados? Donde ya lo pusiste, queda.')) cambiar('bloque_borrar', {}); } } }, ['🗑'])
+        ]));
+      });
+      cont.appendChild(lista);
+      cont.appendChild(h('p', { class: 'muted small', text: 'Se pone una copia: cambiarla no toca el bloque guardado ni las otras páginas.' }));
+    }
+
     function pintar() {
       tabs.innerHTML = '';
-      [['basicos', '✦', 'Básicos'], ['sitio', '▤', 'De este sitio']].forEach(function (t) {
+      [['basicos', '✦', 'Básicos'], ['sitio', '▤', 'De este sitio']].concat(S.literal ? [['guardados', '★', 'Guardados']] : []).forEach(function (t) {
         tabs.appendChild(h('button', { class: S.libTab === t[0] ? 'on' : '', on: { click: function () { S.libTab = t[0]; pintar(); } } }, [h('span', { class: 'ic', text: t[1] }), t[2]]));
       });
       cont.innerHTML = '';
       if (!lib) { cont.appendChild(h('p', { class: 'muted', text: 'Cargando…' })); return; }
+      if (S.libTab === 'guardados') { guardados(); return; }
       if (S.libTab === 'basicos') {
         var g = h('div', { class: 'wgrid' });
         lib.widgets.forEach(function (w) {
@@ -1216,7 +1349,7 @@
     ids.forEach(function (id) {
       var on = (S.hidden || []).indexOf(id) < 0;
       var sw = h('input', { type: 'checkbox', checked: on, on: { change: function (e) {
-        if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) { e.target.checked = !e.target.checked; return; }
+        if (sinGuardar() && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) { e.target.checked = !e.target.checked; return; }
         var usar = {}; usar[S.page] = e.target.checked;
         setModulePages(id, usar).then(function () {
           done(S.globals[id].label + (e.target.checked ? ' se muestra en esta página ✔' : ' oculto en esta página ✔'));
@@ -1287,7 +1420,7 @@
             /* se abre en una pagina donde se ve (la actual si se ve ahi) */
             var p = m.pages[S.page] ? S.page : (ps.filter(function (x) { return m.pages[x]; })[0] || ps[0]);
             if (!p) return;
-            if (S.dirty && p !== S.page && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return;
+            if (sinGuardar() && p !== S.page && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return;
             S.focus = id;
             if (p !== S.page) { S.page = p; pageSel.value = p; S.scrollTo = id; loadPage(); }
             else focusModule(id);
@@ -1427,7 +1560,7 @@
           h('div', {}, [h('b', { text: s.label }), h('br'), h('small', { class: 'muted', text: s.text + ' · en ' + s.pages + ' de ' + s.total + ' páginas' }),
             s.distintas ? h('p', { class: 'devnote', text: '⚠ No dice lo mismo en ' + s.distintas + (s.distintas === 1 ? ' página' : ' páginas') + ' (por ejemplo, otro idioma). Si lo hacés módulo, lo que cambies se pone igual en todas.' }) : null]),
           h('button', { class: 'btn small', on: { click: function () {
-            if (S.dirty && !confirm('Hay cambios sin publicar que se van a perder. ¿Seguir?')) return;
+            if (sinGuardar() && !confirm('Hay cambios sin publicar que se van a perder. ¿Seguir?')) return;
             hacerModulo(s.k, s.label);
           } } }, ['🧩 Hacerlo módulo'])
         ]));
@@ -1466,7 +1599,7 @@
     if (sel.type !== 'bloque') return h('span');
     return h('div', { class: 'gmake' }, [
       h('button', { class: 'btn small', title: 'Para el menú, el pie de página o cualquier bloque que se repite igual en todas las páginas', on: { click: function () {
-        if (S.dirty && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
+        if (sinGuardar() && !confirm('Hay cambios sin guardar que se van a perder. ¿Seguir?')) return;
         var label = prompt('Nombre del módulo (ej: Encabezado, Menú, Pie de página):', sel.tag === 'footer' ? 'Pie de página' : (sel.tag === 'header' || sel.tag === 'nav' ? 'Menú' : ''));
         if (label === null) return;
         hacerModulo(k, label);
@@ -1962,7 +2095,7 @@
     slug.addEventListener('input', function () { tocado = true; prev.textContent = S.site + (slugify(slug.value) || '…') + '/'; });
     var btn = h('button', { class: 'btn primary', on: { click: function () {
       if (!title.value.trim()) { toast('Poné un título', true); return; }
-      if (S.dirty && !confirm('Hay cambios sin guardar en la página actual que se van a perder. ¿Seguir?')) return;
+      if (sinGuardar() && !confirm('Hay cambios sin guardar en la página actual que se van a perder. ¿Seguir?')) return;
       btn.disabled = true;
       api('create_page', { from: from.value, title: title.value, slug: slugify(slug.value), draft: borr.checked }).then(function (d) {
         done(borr.checked ? 'Página creada en borrador ✔ (activala cuando esté lista)' : 'Página creada y publicada ✔');
@@ -2012,7 +2145,7 @@
           h('span', { class: 'badge ' + (p.draft ? 'b-draft' : 'b-live'), text: p.draft ? 'Borrador' : 'Publicada' }),
           h('div', { class: 'pact' }, [
             h('button', { class: 'btn small', title: 'Abrir en el editor', on: { click: function () {
-              if (S.dirty && k !== S.page && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return;
+              if (sinGuardar() && k !== S.page && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return;
               S.page = k; pageSel.value = k; loadPage();
             } } }, ['✎ Editar']),
             esDueno() ? h('button', { class: 'btn small', title: 'Título, descripción y foto para Google y redes', on: { click: function () { abrirMeta(k); } } }, ['🔎 Metadatos']) : null,
@@ -2730,6 +2863,7 @@
     side.appendChild(h('div', { class: 'tarjetas' }, secciones().filter(function (x) { return x.id !== 'inicio'; }).map(function (x) {
       return h('button', { type: 'button', class: 'tarjeta', on: { click: x.ir } }, [h('span', { class: 'tic' }, [icono(x.ic)]), h('b', { text: x.titulo }), h('span', { class: 'muted', text: x.desc })]);
     })));
+    if (window.CMSNotasSistema) window.CMSNotasSistema.lista(side);
   }
 
   /* ===== Blog (assets/notas.js) y Biblioteca de fotos (assets/medios.js) ===== */

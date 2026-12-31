@@ -322,7 +322,8 @@ function cms_marco_armar(string $html, string $titulo, string $activo, array $us
         . '<body><div id="app" class="panel pmarco">' . cms_marco_cabecera($user, (string) ($o['csrf'] ?? ''), $cms, !empty($o['central']))
         . '<div class="pcuerpo">' . cms_marco_menu($user, $activo)
         . '<section class="psec" aria-label="' . $e($titulo) . '"><div class="pmarco-cont' . $e($clase) . '">' . $b[2] . '</div></section></div></div>'
-        . '<script src="' . $e($cms) . '/assets/movil.js?v=' . @filemtime(__DIR__ . '/assets/movil.js') . '"></script></body></html>';
+        . '<script src="' . $e($cms) . '/assets/movil.js?v=' . @filemtime(__DIR__ . '/assets/movil.js') . '"></script>'
+        . '<script src="' . $e($cms) . '/assets/notas-sistema.js?v=' . @filemtime(__DIR__ . '/assets/notas-sistema.js') . '"></script></body></html>';
 }
 
 /**

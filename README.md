@@ -56,6 +56,10 @@ Ojo: si la estructura de la página cambió mucho, conviene revisar las partes h
 
 `index.html`, `nosotros.html`, `css/` e `img/` son un sitio de prueba ("Café La Esquina") para ver el sistema andando. En `docs/capturas/` hay fotos de cómo se ve.
 
+## Novedades v0.39.1: sin barritas sueltas en las solapas de Estadísticas
+
+En Windows aparecía una barra de desplazamiento vertical chiquita al lado de las solapas. Las solapas siguen deslizándose al costado en el celular.
+
 ## Novedades v0.39.0: Estadísticas en solapas, con lo mejor de las dos pantallas de Tasador
 - Solapas Resumen, Páginas, Recorridos, Usuarios, Sesión por sesión y Qué hacen. Embudo con pasos a elección, cuánto bajan en
   cada página, qué hizo cada usuario paso a paso, y períodos Esta semana, Último año y Todo.

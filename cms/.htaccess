@@ -6,3 +6,9 @@
 <IfModule mod_setenvif.c>
   SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 </IfModule>
+# El contador de visitas se renueva en una hora: si no, algunos hostings y Cloudflare siguen entregando el viejo una semana
+<IfModule mod_headers.c>
+  <FilesMatch "^contar\.js$">
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
+</IfModule>
